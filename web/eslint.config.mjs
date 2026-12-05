@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // taste-skill kit files, copied verbatim; never edited.
+    "public/assets/**",
+    // checker working files (taste-skill Chrome profiles, impeccable captures)
+    ".taste-skill/**",
+    ".impeccable/**",
   ]),
 ]);
 

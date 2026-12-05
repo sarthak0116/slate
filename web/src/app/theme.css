@@ -1,0 +1,582 @@
+/* Slate tokens. Palette and type dealt by taste-skill (start.mjs: swap-pastels + funnel, radius round);
+   dark mode takes the second palette of the same AI deal (green-black-bone). Everything else comes
+   from the kit in /public/assets (system.css, cards.css, motion.css, layout.css). */
+
+html:root {
+  --p-bg: #c3d7e5; --p-surface: #d0e0eb; --p-ink: #141414; --p-muted: #4a5068;
+  --p-accent: #0f5257; --p-accent-ink: #ffffff; --p-action: #0f5257; --p-action-ink: #ffffff;
+  --p-inv-bg: #141414; --p-inv-surface: #1e1f20; --p-inv-ink: #c3d7e5; --p-inv-muted: #808b94;
+  --p-inv-accent: #c3d7e5; --p-inv-accent-ink: #141414; --p-inv-action: #c3d7e5; --p-inv-action-ink: #141414;
+  --font-display: var(--font-funnel-display), system-ui, sans-serif;
+  --font-text: var(--font-funnel-sans), system-ui, sans-serif;
+  --display-weight: 400;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+  --ly-scale: 0.98;
+
+  /* Slate's own signals, used inside visuals only */
+  --sl-proved: #0f5257;
+  --sl-missing: #b23a3a;
+}
+
+html:root[data-theme="dark"] {
+  --p-bg: #161c1a; --p-surface: #1f2725; --p-ink: #e3e2da; --p-muted: #8e948d;
+  --p-accent: #9fc7b8; --p-accent-ink: #161c1a; --p-action: #9fc7b8; --p-action-ink: #161c1a;
+  --p-inv-bg: #0e1211; --p-inv-surface: #161c1a; --p-inv-ink: #e3e2da; --p-inv-muted: #8e948d;
+  --p-inv-accent: #9fc7b8; --p-inv-accent-ink: #161c1a; --p-inv-action: #9fc7b8; --p-inv-action-ink: #161c1a;
+  --ground-bg: #1f2725; --ground-surface: #283230; --ground-ink: #e3e2da; --ground-muted: #a3a9a2; --ground-accent: #9fc7b8;
+  --sl-proved: #9fc7b8;
+  --sl-missing: #e08a7e;
+  color-scheme: dark;
+}
+
+html { color-scheme: light; }
+
+/* Theme switch: colours cross-fade once, nothing moves. */
+html.theme-fading,
+html.theme-fading body,
+html.theme-fading :is(section, header, footer, .card, .btn, .frame) {
+  transition: background-color 360ms var(--ease), color 360ms var(--ease), border-color 360ms var(--ease);
+}
+
+::selection { background: color-mix(in oklab, var(--p-accent) 28%, transparent); color: var(--p-ink); }
+
+/* A scene's box: its canvas fills it. */
+.stage3d {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  touch-action: pan-y;
+}
+
+/* ------------------------------------------------------------ nav: theme switch */
+.theme-switch {
+  inline-size: var(--btn-h, 44px);
+  block-size: var(--btn-h, 44px);
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--r-btn);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color var(--m-in, 150ms) var(--ease), border-color var(--m-in, 150ms) var(--ease);
+}
+
+.theme-switch:hover { background: color-mix(in oklab, var(--bg) 92%, var(--ink)); }
+.theme-switch svg { width: 18px; height: 18px; }
+
+/* ------------------------------------------------------------ nav: the section in view
+   Marked like the kit's current page (system.css), on aria-current="true" because a section is not a page. */
+.nav__link[aria-current="true"]::after { content: ""; position: absolute; left: var(--s-3); right: var(--s-3); bottom: -2px; height: 2px; border-radius: 999px; background: currentColor; }
+@media (min-width: 1024px) and (max-width: 1279px) { .nav__link[aria-current="true"]::after { left: var(--s-2); right: var(--s-2); } }
+@media (max-width: 1023px) { .nav.is-open .nav__link[aria-current="true"]::after { left: 0; right: auto; width: 24px; bottom: 10px; } }
+
+/* ------------------------------------------------------------ hero stage */
+.hero--product .hero__stage { position: relative; }
+
+.scene-pause {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 999px;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--bg);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.scene-pause svg { width: 12px; height: 12px; }
+
+/* ------------------------------------------------------------ fit window (the app frame)
+   The kit's lit panel holds the app window, as taste-skill shows product UI. */
+.app.frame { --ratio: 0px; padding: 0; display: grid; align-items: stretch; box-shadow: 0 24px 48px -28px color-mix(in oklab, var(--ink) 45%, transparent); }
+.app.frame::before { content: none; }
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.app__side {
+  padding: var(--s-6);
+  border-right: 1px solid var(--line);
+  display: grid;
+  align-content: start;
+  gap: var(--s-4);
+}
+
+.app__main {
+  padding: var(--s-6) var(--s-7);
+  display: grid;
+  align-content: start;
+  gap: var(--s-5);
+}
+
+.app__label { font-size: var(--t-label); font-weight: 500; color: var(--muted); }
+
+.evidence { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+
+/* One row a skill: the skill, then the resume line it came from. */
+.evidence li {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s-3);
+  padding-block: var(--s-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.evidence li:last-child { border-bottom: 0; }
+.evidence b { font-weight: 500; }
+.evidence span { font-size: var(--t-small); color: var(--muted); }
+
+/* The chosen role ties back to the resume: skills it asks for keep a "proved" mark, the rest step back. */
+.evidence b::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 999px;
+  vertical-align: 0.15em;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.evidence li[data-used="true"] b::before { background: var(--sl-proved); box-shadow: none; }
+.evidence li[data-used="false"] b { color: var(--muted); font-weight: 400; }
+
+/* Role picker: a radio group whose indicator travels on a critically damped spring (no overshoot). */
+.roles {
+  --spring: linear(0, 0.092, 0.293, 0.512, 0.69, 0.814, 0.893, 0.94, 0.967, 0.982, 0.99, 0.995, 0.998, 1);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  margin: 0;
+  border: 0;
+  border-radius: calc(var(--r-sm) + 4px);
+  background: var(--surface);
+}
+
+.roles__thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--w, 0px);
+  height: var(--h, 0px);
+  translate: var(--x, 0px) var(--y, 0px);
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  transition: translate 520ms var(--spring), width 520ms var(--spring), height 520ms var(--spring);
+  pointer-events: none;
+}
+
+.roles button {
+  border: 0;
+  background: none;
+  font: inherit;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-sm);
+  font-size: var(--t-small);
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: color 240ms var(--ease);
+}
+
+.roles button[aria-checked="true"] { color: var(--bg); }
+
+.fit-figure {
+  font: var(--display-weight) var(--t-stat)/1 var(--font-display);
+  letter-spacing: var(--display-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.fit-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--action);
+  transform-origin: left;
+  transform: scaleX(var(--fill, 0));
+  transition: transform 640ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.skills { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+
+.skill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 32px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  font-size: var(--t-small);
+  border: 1px solid var(--line-strong);
+}
+
+.skill--have { background: color-mix(in oklab, var(--sl-proved) 14%, transparent); border-color: color-mix(in oklab, var(--sl-proved) 45%, transparent); }
+.skill--miss { border-style: dashed; color: var(--muted); }
+.skill i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.skill--have i { background: var(--sl-proved); }
+
+/* A role change re-deals the result: the count rolls in, the chips settle one after another. */
+.fit-num { display: inline-block; }
+
+/* Only after the visitor picks a role ([data-dealt]), never on the way into view. */
+@media (prefers-reduced-motion: no-preference) {
+  .evidence b { transition: color 240ms var(--ease); }
+  [data-dealt] .fit-num { animation: fit-roll 420ms cubic-bezier(.22, 1, .36, 1) both; }
+  [data-dealt] .skills .skill { animation: chip-in 320ms cubic-bezier(.22, 1, .36, 1) calc(var(--i, 0) * 45ms) backwards; }
+  [data-dealt] .fit-reason { animation: fit-fade 240ms var(--ease) both; }
+}
+
+@keyframes fit-roll { from { transform: translateY(0.35em); opacity: 0; } }
+@keyframes chip-in { from { transform: translateY(6px); opacity: 0; } }
+@keyframes fit-fade { from { opacity: 0; } }
+
+@media (max-width: 1023px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .evidence li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .app__side { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+@media (max-width: 639px) {
+  .app__side, .app__main { padding: var(--s-5); }
+  .app__side .evidence li:nth-child(n + 4) { display: none; }
+}
+
+/* ------------------------------------------------------------ scan + constellation (the big scene)
+   Two screens live: the stage sticks for one screen of scroll while the scene plays. */
+main > section.scan { position: relative; padding: 0; }
+.scan > .wrap { display: block; }
+
+.scan__pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  padding-top: var(--padt);
+  padding-bottom: var(--padb);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s-5);
+}
+
+.scan__head { display: grid; gap: var(--s-4); max-width: 760px; }
+.scan__stage { position: relative; min-height: 0; }
+
+.scan__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.scan__state { font-size: var(--t-small); color: var(--muted); min-height: 1.5em; }
+
+@media (max-width: 767px) {
+  .scan__pin { position: relative; height: 100%; grid-template-rows: auto minmax(320px, 1fr) auto; }
+}
+
+/* ------------------------------------------------------------ lens */
+.lens-grid { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+.lens-copy { display: grid; align-content: start; gap: var(--s-5); }
+
+.lens-read {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  min-height: 132px;
+}
+
+.lens-read__verdict { display: flex; align-items: center; gap: var(--s-2); font-weight: 500; }
+.lens-read__verdict i { width: 8px; height: 8px; border-radius: 999px; background: var(--sl-proved); }
+.lens-read[data-state="missing"] .lens-read__verdict i { background: var(--sl-missing); }
+.lens-read[data-state="idle"] .lens-read__verdict i { background: var(--muted); }
+.lens-read q { font-size: var(--t-lead); line-height: 1.4; quotes: "\201C" "\201D"; }
+.lens-read p { color: var(--muted); font-size: var(--t-small); }
+
+.lens-stage {
+  position: relative;
+  min-height: 420px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+  cursor: none;
+}
+
+@media (hover: none) { .lens-stage { cursor: auto; } }
+@media (max-width: 1023px) { .lens-stage { min-height: 0; width: 100%; height: auto; align-self: start; aspect-ratio: 560 / 440; } }
+
+/* FAQ split: the heading beside the answers from 1024 (stacked below that, as the grid does). */
+.faq-split { align-items: start; }
+@media (min-width: 1024px) { .faq-split > .section-head { margin-bottom: 0; } }
+
+/* Tablet held upright: the three promise cards stack into two screens (the kit's one page rule). */
+@media (min-width: 640px) and (max-width: 1023px) {
+  #promises { --h: 2; }
+  #fit { --h: 2; }
+}
+
+/* ------------------------------------------------------------ promise cards (pointer-following)
+   The card leans toward the pointer on a damped spring (script), a light sheet follows the
+   pointer across its face, and its shadow moves opposite the lean so depth stays believable. */
+.lean {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  --lift: 0;
+  position: relative;
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(calc(var(--lift) * 18px));
+  transform-style: preserve-3d;
+  will-change: transform;
+  box-shadow:
+    calc(var(--ry) * -0.9) calc(8px + var(--rx) * 0.9) calc(24px + var(--lift) * 20px) -12px color-mix(in oklab, var(--ink) 22%, transparent);
+}
+
+.lean::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(420px circle at var(--mx) var(--my), rgb(255 255 255 / calc(var(--lift) * 0.22)), transparent 60%);
+  mix-blend-mode: soft-light;
+}
+
+#promises .grid { align-items: stretch; }
+
+.lean__figure {
+  display: block;
+  margin-bottom: var(--s-6);
+  transform: translateZ(36px);
+}
+
+/* Each promise card shows the promise working: a tiny piece of Slate's own UI on the card's face,
+   floated forward so it parts from the card as the card leans. */
+.mini {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 24px -16px color-mix(in oklab, var(--ink) 40%, transparent);
+}
+
+.mini__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--t-small);
+  font-weight: 500;
+}
+
+.mini__row i { width: 8px; height: 8px; border-radius: 999px; background: var(--sl-proved); flex: none; }
+.mini__row--no i { background: var(--sl-missing); }
+.mini__row--wait i { background: var(--sl-proved); box-shadow: inset 0 0 0 1.5px transparent; }
+.mini__row span { margin-left: auto; font-weight: 400; color: var(--muted); }
+/* The skill that isn't on the resume: a coral line drawn through the word. */
+.mini__row--no s { position: relative; text-decoration: none; }
+.mini__line {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 52%;
+  height: 1.5px;
+  border-radius: 999px;
+  background: var(--sl-missing);
+  transform-origin: left center;
+}
+
+/* Draft 4's two states share one place: "needs approval" gives way to "approved by you". */
+.mini__swap { display: grid; justify-items: end; }
+.mini__swap > span { grid-area: 1 / 1; margin-left: 0; }
+.mini__swap > span:first-child { opacity: 0; }
+
+.mini__btn {
+  margin: var(--s-1) 0 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-btn);
+  background: var(--action);
+  color: var(--action-ink);
+  font-size: var(--t-small);
+  font-weight: 500;
+  justify-self: start;
+}
+
+.mini__wave { display: flex; align-items: center; gap: 4px; height: 64px; }
+.mini__wave span { flex: 1; border-radius: 999px; background: color-mix(in oklab, var(--action) 70%, transparent); }
+.mini__nums { margin: 0; font-size: var(--t-small); color: var(--muted); }
+.mini__nums b { color: var(--ink); font-weight: 500; }
+
+/* Promise loops (the kit's [data-m-loop]: one cycle in --m-cycle, paused off screen, restarted on
+   hover, held at --m-still on phones and under reduced motion). The rules above are each card's
+   finished picture; the loops play the promise being kept. */
+#promises .lean .panel[data-m-loop] { padding-bottom: var(--m-safe); }
+/* Phones hold the finished picture and get no pause button, so no band is kept for one. */
+@media (max-width: 639px) { #promises .lean .panel[data-m-loop] { padding-bottom: var(--s-5); } }
+#promises .mini__line { animation: mini-strike var(--m-cycle) cubic-bezier(.22, 1, .36, 1) infinite; }
+#promises .mini__row--no i { animation: mini-flag var(--m-cycle) var(--ease) infinite; }
+#promises .mini__row--no > span { animation: mini-note var(--m-cycle) var(--ease) infinite; }
+#promises .mini__btn { animation: mini-press var(--m-cycle) var(--ease) infinite; opacity: 0.35; }
+#promises .mini__row--wait i { animation: mini-approve var(--m-cycle) var(--ease) infinite; }
+#promises .mini__swap > span:first-child { animation: mini-was var(--m-cycle) var(--ease) infinite; }
+#promises .mini__swap > span:last-child { animation: mini-now var(--m-cycle) var(--ease) infinite; }
+#promises .mini__wave span { animation: mini-speak var(--m-cycle) ease-in-out calc(var(--b, 0) * -0.23s) infinite; }
+
+/* Tableau: a plain row, then struck through, flagged and labelled, then back. */
+@keyframes mini-strike { 0%, 35% { transform: scaleX(0); opacity: 1; } 55%, 88% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes mini-flag { 0%, 38% { background-color: color-mix(in oklab, var(--ink) 30%, transparent); } 50%, 88% { background-color: var(--sl-missing); } 100% { background-color: color-mix(in oklab, var(--ink) 30%, transparent); } }
+@keyframes mini-note { 0%, 45% { opacity: 0; } 58%, 88% { opacity: 1; } 100% { opacity: 0; } }
+/* Draft 4: edited, the button pressed, approved, then edited again. */
+@keyframes mini-press { 0%, 30% { transform: none; opacity: 1; } 34% { transform: scale(0.96); opacity: 1; } 40% { transform: none; opacity: 1; } 46%, 85% { transform: none; opacity: 0.35; } 92%, 100% { transform: none; opacity: 1; } }
+@keyframes mini-approve { 0%, 38% { background-color: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); } 46%, 85% { background-color: var(--sl-proved); box-shadow: inset 0 0 0 1.5px transparent; } 92%, 100% { background-color: transparent; box-shadow: inset 0 0 0 1.5px var(--ink); } }
+@keyframes mini-was { 0%, 38% { opacity: 1; } 46%, 85% { opacity: 0; } 92%, 100% { opacity: 1; } }
+@keyframes mini-now { 0%, 38% { opacity: 0; } 46%, 85% { opacity: 1; } 92%, 100% { opacity: 0; } }
+/* The waveform moves like speech; the numbers beside it stay put. */
+@keyframes mini-speak { 0%, 100% { transform: scaleY(1); } 20% { transform: scaleY(0.45); } 45% { transform: scaleY(0.9); } 70% { transform: scaleY(0.35); } 85% { transform: scaleY(0.75); } }
+
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  .lean { transform: none; will-change: auto; box-shadow: none; }
+  .lean::after { display: none; }
+}
+
+/* ------------------------------------------------------------ sign-in */
+.auth {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--nav) + var(--s-7)) var(--gut) var(--s-8);
+}
+
+.auth-card {
+  width: min(440px, 100%);
+  display: grid;
+  gap: var(--s-5);
+  padding: var(--s-7);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  view-transition-name: entry;
+}
+
+.auth-card h1 { font-size: var(--t-h2); line-height: 1.05; }
+.auth-card .roles { width: 100%; }
+.auth-card .roles button { flex: 1 1 0; justify-content: center; }
+
+.field { display: grid; gap: var(--s-2); }
+.field label { font-size: 14px; font-weight: 500; }
+
+.field input {
+  height: 48px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1 var(--font-text);
+  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+
+.field input:focus-visible { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent); }
+.field__hint { font-size: var(--t-small); color: var(--muted); }
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+
+.form__status:not(:empty) {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-sm);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  font-size: var(--t-small);
+}
+
+.auth-card .btn { width: 100%; }
+
+@media (max-width: 639px) {
+  .auth-card { padding: var(--s-6) var(--s-5); }
+}
+
+/* Cross-document morph: the hero's main button grows into the sign-in card. */
+@view-transition { navigation: auto; }
+.hero .btn--primary.vt-entry { view-transition-name: entry; }
+::view-transition-group(entry) { animation-duration: 480ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  .roles__thumb, .fit-bar > i { transition: none; }
+}
+
+/* The hero's view stays inside its stage: the canvas paints the page ground there, so it must not
+   reach up under the buttons (the kit lets a still render overhang by 7%). */
+.hero--product .hero__stage > .stage3d, .hero--product .hero__stage > .stage3d[data-product] { position: absolute; inset: 0; }
+.stage3d canvas { display: block; }
+
+
+/* The main action is drawn one way everywhere, the footer's lit ground included. */
+.footer--statement .btn--primary { background: var(--p-action); color: var(--p-action-ink); }
+
+/* The display face's ascenders need room in the kit's wide closing word. */
+.close__word { line-height: 1.12; padding-block: 0.04em; overflow: visible; }
+
+/* A phone shows the scan as its finished still, so its section is one screen there. */
+@media (max-width: 767px) {
+  main > section.scan { --h: 1; --hm: 1; }
+}
+
+/* Promise cards: words first, then the proof on the kit's lit panel. */
+#promises .lean .panel { --p-h: auto; padding: var(--s-5); display: grid; align-content: center; }
+#promises .lean .panel .mini { transform: translateZ(36px); background: none; border: 0; box-shadow: none; padding: 0; }
+@media (max-width: 639px) { #promises { --hm: 2; } }
+
+/* Scene stills: shown until the scene draws, and for good if WebGL or a shader fails. */
+.scene-still { position: absolute; inset: 0; transition: opacity 400ms var(--ease); }
+.scene-still picture { position: absolute; inset: 0; }
+.scene-still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.stage3d[data-scene-state="live"] .scene-still { opacity: 0; }
+.stage3d canvas { position: absolute !important; inset: 0; }
+.scene-still--dark { display: none; }
+html[data-theme="dark"] .scene-still--light { display: none; }
+html[data-theme="dark"] .scene-still--dark { display: block; }
+
+/* Words on a lit panel stay in ink for contrast. */
+#promises .panel .mini__row span, #promises .panel .mini__nums { color: var(--ink); }

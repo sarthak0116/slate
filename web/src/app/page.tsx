@@ -1,92 +1,86 @@
-import Link from "next/link";
-import { ViewTransition } from "react";
 import { Nav } from "@/components/Nav";
-import { Stage } from "@/components/Stage";
-import { FitDemo } from "@/components/FitDemo";
-import { Tilt } from "@/components/Tilt";
+import { Hero } from "@/components/Hero";
+import { FitWindow } from "@/components/FitWindow";
+import { ScanSection } from "@/components/ScanSection";
+import { LensSection } from "@/components/LensSection";
+import { LeanCards } from "@/components/LeanCards";
+import { Closing } from "@/components/Closing";
 
-const STEPS = [
-  { title: "Upload your resume", body: "A PDF or pasted text. Slate shows every skill it found and the line it came from. Fix anything it got wrong." },
-  { title: "See how you fit", body: "Paste a job description or browse roles. You get matched and missing skills, and one plain sentence on why." },
-  { title: "Draft the application", body: "Slate tailors your resume and a cover note. Any claim your resume can't back up is flagged before you see it." },
-  { title: "Approve it yourself", body: "Nothing leaves Slate until you approve that exact version. Edit it and the approval resets." },
-  { title: "Practise the interview", body: "Answer by typing or speaking. Slate asks follow-ups, scores each answer, and remembers what to revisit next time." },
-];
-
-const PROMISES = [
-  { claim: "Add a skill you never listed", body: "Drafts are checked line by line against your resume. Anything you add yourself is labelled as yours." },
-  { claim: "Send anything without you", body: "Approval happens on the server, for one exact version. There is no auto-apply." },
-  { claim: "Upload your interview audio", body: "Pace, pauses and filler words are measured in your browser. Only the numbers are sent." },
+const FAQ = [
+  {
+    q: "Is Slate only for Indian students?",
+    a: "No. It is built around campus placements in India, but anyone with a resume can upload it and compare it with a job.",
+  },
+  {
+    q: "Can Slate write experience I don’t have?",
+    a: "No. Every draft is checked against your resume, and a claim it cannot back blocks approval until you fix it.",
+  },
+  {
+    q: "Which jobs can I compare against?",
+    a: "Any job description you paste in, plus a few example roles. Live job listings come later.",
+  },
+  {
+    q: "Does the app record my mock interview?",
+    a: "No audio leaves your browser. Slate measures pace, pauses and filler words on your device and sends only those numbers.",
+  },
+  {
+    q: "Can I use the app today?",
+    a: "Not yet. Accounts are being connected now, and the sign-in screen says so until they work.",
+  },
 ];
 
 export default function Home() {
   return (
     <>
       <Nav />
-      <main>
-        <section className="hero wrap">
-          <h1>Your resume, read closely.</h1>
-          <p className="hero-lede">
-            Slate finds what your resume proves, shows how you fit each role, drafts
-            applications that claim only what you can back up, and runs mock
-            interviews until you&apos;re ready for placements.
-          </p>
-          <div className="hero-actions">
-            <ViewTransition name="entry" share="morph" default="none">
-              <Link href="/signin" className="btn btn-ink">Use Slate</Link>
-            </ViewTransition>
-            <a href="#how" className="btn btn-ghost">See how it works</a>
-          </div>
-          <Stage />
-        </section>
+      <main id="top">
+        <Hero />
 
-        <section id="fit" className="section wrap">
-          <div className="section-head">
-            <h2>Know where you stand before you apply.</h2>
-            <p>Switch roles to see how one resume compares. The score and the sentence come from the same skill list, so they always agree.</p>
-          </div>
-          <FitDemo />
-        </section>
-
-        <section id="how" className="section wrap">
-          <div className="section-head">
-            <h2>From resume to interview, in order.</h2>
-          </div>
-          <ol className="steps">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="step">
-                <span className="step-n">{i + 1}</span>
-                <h3><span>{s.title}</span></h3>
-                <p>{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section id="promise" className="section wrap">
-          <div className="section-head">
-            <h2>What Slate won&apos;t do.</h2>
-            <p>Recruiters check claims. Slate checks them first.</p>
-          </div>
-          <div className="promises">
-            {PROMISES.map((p) => (
-              <Tilt key={p.claim} className="promise">
-                <strong><s>{p.claim}</s></strong>
-                <p>{p.body}</p>
-              </Tilt>
-            ))}
+        <section className="section" id="fit" aria-labelledby="fit-h">
+          <div className="wrap">
+            <div className="section-head">
+              <h2 id="fit-h">Compare your resume with any role</h2>
+              <p>Pick a role. Slate compares the skills it asks for with the ones your resume proves and names what is missing.</p>
+            </div>
+            <FitWindow />
           </div>
         </section>
 
-        <section className="closing wrap">
-          <h2>Start with the resume you already have.</h2>
-          <Link href="/signin" className="btn btn-ink">Use Slate</Link>
+        <ScanSection />
+
+        <LensSection />
+
+
+        <section className="section ground-surface" id="promises" aria-labelledby="promises-h">
+          <div className="wrap">
+            <div className="section-head">
+              <h2 id="promises-h">Three things the app will not do</h2>
+              <p>Recruiters check what you claim. Slate checks it first, and leaves the sending to you.</p>
+            </div>
+            <LeanCards />
+          </div>
+        </section>
+
+        <section className="section" id="questions" aria-labelledby="questions-h">
+          {/* The heading holds the left five columns, the answers the right seven: the lens section's split. */}
+          <div className="wrap">
+            <div className="grid faq-split">
+              <div className="span-5 section-head">
+                <h2 id="questions-h">Questions before you upload</h2>
+              </div>
+              <div className="span-7 faq">
+                {FAQ.map((f) => (
+                  <div className="faq__item" key={f.q}>
+                    <h3>{f.q}</h3>
+                    <p>{f.a}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
       </main>
-      <footer className="wrap footer">
-        <span>Slate, placement prep for students.</span>
-        <span>Sample data shown on this page.</span>
-      </footer>
+      <Closing />
     </>
   );
 }
