@@ -1,0 +1,236 @@
+# Slate: product and implementation spec
+
+Status: rebuild spec, written 2026-12-05 from the previous codebase (last commit `17feb9f` on `main`, recoverable from git history). This document replaces that code. It records what Slate is meant to achieve, the rules the old build learned the hard way, and how the rebuild should be implemented.
+
+## 1. What Slate is
+
+Slate is a placement-preparation copilot for students and early-career job seekers. It takes a real resume and helps the person:
+
+1. understand what their resume actually says (parse and review),
+2. see which jobs fit and why (matching with explanations),
+3. produce tailored application drafts that never invent facts (tailoring with claim checks),
+4. control what leaves the app (a backend-enforced human approval gate),
+5. close skill gaps (a roadmap built from real gaps),
+6. practise interviews with feedback that remembers past weak spots (mock interview with memory).
+
+The same features are available on the website (responsive, works on phones) and a CLI. Both call one versioned API; neither client holds business logic.
+
+### Core promise
+
+Slate never puts words in the user's mouth. Every claim in a draft must trace back to the user's own source material or to something the user explicitly stated about themselves, and nothing is exported until a human approves that exact version.
+
+## 2. Goals and non-goals
+
+### Goals
+
+- One continuous demo flow without restarts or manual fixes: upload resume, see matches, tailor a draft, approve it, generate a roadmap, run a mock interview, read feedback.
+- Honest output: limits are shown in the UI and docs; nothing unbuilt is presented as working.
+- Per-user privacy: each user sees only their own data; raw resumes and audio never leave the server or browser unnecessarily.
+- Cheap to run: free tiers for hosting, database, auth and LLM at demo scale.
+- Deterministic fallback for every AI feature, so the app works with no API keys.
+
+### Non-goals (for now)
+
+- Sending applications or contacting employers.
+- Live job scraping. Start with curated sample listings plus user-pasted job descriptions.
+- Verifying that claims are true. Slate checks claims against the source; it does not fact-check the source.
+- Personality, emotion, honesty or hiring-suitability assessment from voice or video.
+- Native mobile apps. The responsive web app (installable as a PWA) is the mobile surface.
+
+## 3. Users and surfaces
+
+- **Website**: the main surface. Separate pages per part: Resume, Targets, Draft, Comparisons (job matches), Roadmap, Interview. Desktop and phone widths (down to 320px).
+- **CLI**: parity for the core flow (parse, jobs, tailor, approve or reject, export, roadmap, interview). It reads its token from hidden input or an environment variable, never from arguments.
+- **API**: `/v1`, JSON, camelCase, one error shape: `{"error": {"code": "...", "message": "..."}}`.
+
+## 4. Features and acceptance criteria
+
+### 4.1 Resume upload and parse
+
+- Accept a PDF (max 5 MB, 20 pages, 200,000 extracted characters) or pasted text (max 200,000 characters). DOCX is a later addition.
+- Extract: name candidate, skills with evidence, education, experience, and literal section previews.
+- Every skill records *how* it was found: known phrase, explicit skills list, or user statement. Negated or aspirational mentions ("learning Docker", "no SQL experience") go to `uncertainSkills`, not `skills`.
+- Strip template instructions such as `(Tip: ...)` before parsing.
+- Each parse is an immutable resume version. Changing the text creates a new version; old drafts keep pointing at the version they were built from.
+- **Skill review**: the user can confirm, remove or add skills with an explicit `confirm: true`. This creates a new version. Added skills are labelled self-reported, never attributed to the document. Approved drafts built on earlier versions in that lineage drop back to draft.
+- Broken or unsupported files return the standard error shape, never a crash.
+- Use the LLM (when configured) to improve structured extraction of education and experience, but only keep values that literally appear in the source text. The deterministic parser is the fallback and the baseline for tests.
+
+### 4.2 Job matches
+
+- `GET /v1/jobs?query=&location=&resumeId=` returns job cards: title, company, location, deadline, url, `matchScore` (0-1), `matchedSkills`, `missingSkills`, a one-sentence `reason`, and `freshness` (`active`, `stale`, `no_longer_listed`, `unknown`, `closed`).
+- Score and reason come from the same matched/missing split, so they always agree. Matching ignores case and whitespace; a repeated required skill counts once.
+- Location matching handles aliases (Bangalore finds Bengaluru) and multi-city labels. "Remote, India" is not matched by a plain "Remote" search.
+- Same input, same scores.
+- Source: a curated sample set first, stored in the database (not hardcoded) so real sources can be added later.
+
+### 4.3 Targets (user-pasted job descriptions)
+
+- The user can paste a job description with title, organization and an optional URL. The URL is displayed only, never fetched.
+- Stored exactly as pasted, hashed (SHA-256), labelled `user_pasted_not_verified`.
+- Revising a target creates a new version and resets approvals of drafts tied to earlier versions.
+- Target text is context, never applicant evidence.
+
+### 4.4 Tailoring (drafts)
+
+Three draft modes, all producing an unapproved draft:
+
+1. **Template**: deterministic draft from parsed fields plus matched skills, with a neutral cover note.
+2. **Source-preserving**: the original resume text, byte-exact, followed by a labelled addendum of self-reported skills. Bound by hash to the resume version and the target. The preserved block cannot be edited in place.
+3. **AI** (opt-in, needs an LLM key): the model sees numbered source blocks (`[S1]..[Sn]` for resume lines, `[J]` for the job) and must cite a block on every line. The resume section may not cite `[J]`.
+
+Draft responses include `claimsChecked`, `skillGaps`, any `violations`, and `requiresApproval: true`.
+
+### 4.5 Claim checks and grounding
+
+Rule-based checks, fail-closed:
+
+- every known skill named in a draft must be on the resume version;
+- "N years/months" claims must not exceed the resume's total experience;
+- percentages and GPA values must appear in the source text;
+- degrees named must appear in the source's qualification lines.
+
+AI drafts additionally pass grounding checks:
+
+- every line cites at least one existing block;
+- numbers and capitalised names in a line appear in the cited blocks;
+- at least 50% of a line's content words appear in the cited blocks.
+
+Checks run at generate, edit, approve and export. Template and source-preserving drafts that fail at generate are not created. AI drafts are saved with their violations shown, but cannot be approved until fixed. Docs and UI must say what these checks cannot catch: paraphrase, qualifier inflation ("advanced Excel"), invented employers or projects in free text.
+
+### 4.6 Approval gate
+
+- `POST /v1/approvals` with `approve` or `reject`. Enforced in the backend; a direct API call cannot bypass it.
+- Editing any draft creates a new draft id with status `draft`. The parent's approval is cleared.
+- A rejected draft is terminal.
+- Export or download is allowed only for an approved draft, after re-running all checks on the exact stored version.
+- The download is plain text labelled "application draft, not a full original CV", with draft and source ids, the source SHA-256, skill provenance, and pasted-target context in its own clearly labelled section.
+- Approvals are stored as events (who, when, which version, decision), not just a status field.
+
+### 4.7 Roadmap
+
+- `POST /v1/roadmap` with `resumeId` and `targetRole` returns ordered milestones: title, why, resources, etaWeeks, skill.
+- Milestones come from real gaps: skills the target role's listings want that the resume lacks, ordered by how many listings ask for them.
+- Unknown role returns `role_unknown`. Optionally the LLM can suggest resources, but the gap list stays deterministic.
+
+### 4.8 Mock interview
+
+- `POST /v1/interview/mock` with `targetRole`, `mode` (`text` or `voice`) and optional `resumeId`.
+- The coach asks role-specific questions, scores each answer from 1 to 5 against a fixed rubric, may ask one chained follow-up based on what the candidate said, and proposes a distinct next question. The session ends only when the user ends it.
+- Only bounded structured resume facts (name, skills, education, experience) go to the LLM, never raw resume text.
+- **Voice mode**: browser speech recognition and speech synthesis. The browser computes delivery metrics locally (words per minute, pause ratio, filler words, volume variation, pitch range) and sends only those numbers. Raw audio is never uploaded.
+- Optional webcam is a local self-preview only: not uploaded, recorded or analysed.
+- **Fallback**: a fixed question bank per role, a rule-based content score, and a labelled rule-based delivery estimate.
+- **Feedback**: summary, average score, weak areas, strengths, improvements, per-answer reviews, and coach mode (`llm`, `mixed`, `deterministic_fallback`).
+- **Memory**: weak areas from earlier sessions for the same role carry into the next one.
+
+### 4.9 Accounts and data
+
+- Sign-in required for all `/v1` data routes. The user id comes only from the verified token.
+- Local dev sign-in (`dev:<email>` tokens) exists for development and tests only. It is refused whenever a real auth provider is configured.
+- Users can list, reopen, export and delete their data (resumes, targets, drafts, interviews). Account deletion removes everything.
+
+## 5. Rules learned from the first build (keep these)
+
+- One route table, thin clients. Web and CLI never reimplement logic.
+- Every derived artifact is bound to the exact source version it came from. New source means new version, never silent migration.
+- Late responses must not paint stale state: the UI tags requests with the current account, source and draft and drops responses that no longer match.
+- Signing out or switching accounts clears all private state in the tab.
+- Never trigger mutations from a URL (no `#demo-approve` style links).
+- Render all user and model text as text, never as HTML.
+- Bound every request body before parsing (2 MB JSON, about 5 MB PDF, 20-second read deadline). Parse PDFs in a worker thread, not on the event loop.
+- `Cache-Control: no-store` on all `/v1` responses.
+- API keys stay server-side. Model failures fall back; they never break the flow.
+- Never commit `.env`, databases or uploads.
+
+## 6. Architecture
+
+```
+Next.js web (Vercel)          Typer CLI
+        \                      /
+         HTTPS, Bearer <Supabase JWT>
+                   |
+          FastAPI service (/v1)
+     auth -> request limits -> routes
+                   |
+        domain services (pure Python)
+   resume | jobs | targets | drafts | claims
+   approvals | roadmap | interview | llm
+                   |
+     Postgres (Supabase)    LLM provider (Gemini)
+```
+
+- **Domain layer**: plain Python modules with no FastAPI imports, so they can be unit-tested and reused by workers. One service per feature; a single `LLMClient` interface with `GeminiClient` and `FakeLLM` implementations.
+- **API layer**: FastAPI routers, Pydantic v2 request and response models generated into an OpenAPI spec. The web client's TypeScript types are generated from that spec, so contracts cannot drift.
+- **Persistence**: normalized tables via SQLAlchemy 2 and Alembic migrations. No whole-document JSON blobs.
+- **Concurrency**: database transactions and row-level constraints instead of in-process locks, so multiple workers are safe.
+- **No agent framework yet.** The flows are short, deterministic pipelines with at most one model call each; plain functions are simpler and cheaper than LangGraph. Revisit only if multi-step agent loops appear.
+
+### Data model (first cut)
+
+- `users(id, email, created_at)`
+- `resumes(id, user_id, parent_id, root_id, source_text, source_sha256, parsed jsonb, review_status, created_at)`, immutable rows
+- `resume_skills(resume_id, skill, source, review_status, evidence_text)`
+- `jobs(id, source, source_id, title, company, location, deadline, url, skills text[], updated_at)`
+- `targets(id, user_id, parent_id, title, organization, raw_text, raw_sha256, source_url, created_at)`, immutable rows
+- `drafts(id, user_id, parent_id, resume_id, job_id null, target_id null, mode, tailored_resume, cover_note, content_sha256, status, ai_generated, created_at)`
+- `approval_events(id, draft_id, user_id, decision, content_sha256, created_at)`
+- `interview_sessions(id, user_id, role, role_key, mode, resume_id null, coach_mode, ended_at, created_at)`
+- `interview_turns(id, session_id, question, is_follow_up, answer, score, review jsonb, delivery_metrics jsonb, created_at)`
+
+Every user-owned query filters by `user_id` in the repository layer; tests assert that another user's id returns 404.
+
+## 7. Tech stack (industry standard, cheapest to run)
+
+| Layer | Choice | Cost at demo scale |
+| --- | --- | --- |
+| Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, pypdf | free |
+| Database and auth | Supabase (Postgres, Auth with Google and email, Storage if needed); SQLite plus dev auth locally | free tier |
+| LLM | Gemini Flash via the Gemini API, behind `LLMClient`; one provider for drafts, extraction and interviews | free tier |
+| Web | Next.js (App Router), TypeScript, Tailwind CSS | free on Vercel Hobby |
+| API hosting | Google Cloud Run or Render free tier, Docker image | free tier |
+| CLI | Typer plus httpx | free |
+| Tooling | uv, ruff, pytest, mypy; pnpm, ESLint, Vitest, Playwright | free |
+| CI | GitHub Actions: lint, type-check, tests, Playwright smoke | free for this repo size |
+
+Environment variables (update `.env.example` when the rebuild starts): `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET` or JWKS URL, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SLATE_DEV_AUTH` (local only), `CORS_ORIGINS`.
+
+## 8. Repository layout (target)
+
+```
+api/                 FastAPI app
+  slate/domain/      pure logic: resume, skills, jobs, targets, drafts, claims, grounding, approvals, roadmap, interview
+  slate/llm/         LLMClient, GeminiClient, FakeLLM, prompts
+  slate/db/          models, repositories, Alembic migrations
+  slate/api/         routers, schemas, auth, request limits
+  tests/             unit (domain), integration (API with SQLite), isolation
+web/                 Next.js app, generated API types, Playwright tests
+cli/                 Typer client
+docs/                setup, architecture, demo script
+.github/workflows/   CI
+SPEC.md              this file
+```
+
+## 9. Build plan
+
+Each phase ends with tests passing in CI and a working demo of what exists.
+
+1. **Skeleton**: repo layout, uv and pnpm projects, ruff, pytest, CI, `/v1/health`, error shape, request limits, dev auth, SQLite with Alembic. Verify: CI green, health check test.
+2. **Resume**: text and PDF parse, skill evidence, uncertain skills, immutable versions, skill review, list and reopen. Verify: parser unit tests built from the old suite's cases, per-user isolation test.
+3. **Jobs**: seeded sample listings, matching with reason, freshness, location aliases. Verify: determinism and alias tests.
+4. **Drafts and gate**: template and source-preserving drafts, claim checks, edit-creates-version, approval events, export and download. Verify: a bypass test that calls approve and export directly, and a test that editing invalidates approval.
+5. **Targets**: pasted targets, versioning, approval reset on revision.
+6. **Roadmap**: gap-based milestones.
+7. **Interview**: fallback coach first, then the Gemini coach, memory across sessions, voice metrics contract. Verify: tests with `FakeLLM`; no network in tests.
+8. **AI drafts**: grounded prompt, grounding checks, approval blocking.
+9. **Web**: pages per part, sign-in, stale-response guards, text-only rendering, responsive layout. Show design mockups before committing to a visual direction. Verify: Playwright end-to-end demo flow at 1440px and 390px.
+10. **CLI**: core flow parity. Verify: CLI tests against the test API.
+11. **Deploy**: Supabase project, Cloud Run or Render, Vercel; production auth refuses dev mode. Verify: the deployed demo flow end to end.
+12. **Data controls**: delete resume, delete account, export all data.
+
+## 10. Open questions
+
+- Real job source: which feed or API, and its terms of use?
+- DOCX upload support, and whether to render tailored drafts as PDF or DOCX.
+- Retention period for uploaded resumes and interview transcripts.
+- Whether the CLI needs interview voice mode or text only.
