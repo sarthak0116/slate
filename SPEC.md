@@ -185,7 +185,7 @@ Every user-owned query filters by `user_id` in the repository layer; tests asser
 | Layer | Choice | Cost at demo scale |
 | --- | --- | --- |
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, pypdf | free |
-| Database and auth | Supabase (Postgres, Auth with Google and email, Storage if needed); SQLite plus dev auth locally | free tier |
+| Database and auth | Supabase (Postgres, Auth with Google and email, Storage if needed); a free Supabase project for development, a throwaway Postgres for tests, dev auth in tests only | free tier |
 | LLM | Gemini Flash via the Gemini API, behind `LLMClient`; one provider for drafts, extraction and interviews | free tier |
 | Web | Next.js (App Router), TypeScript, Tailwind CSS | free on Vercel Hobby |
 | API hosting | Google Cloud Run or Render free tier, Docker image | free tier |
@@ -203,7 +203,7 @@ api/                 FastAPI app
   slate/llm/         LLMClient, GeminiClient, FakeLLM, prompts
   slate/db/          models, repositories, Alembic migrations
   slate/api/         routers, schemas, auth, request limits
-  tests/             unit (domain), integration (API with SQLite), isolation
+  tests/             unit (domain), integration (API with Postgres), isolation
 web/                 Next.js app, generated API types, Playwright tests
 cli/                 Typer client
 docs/                setup, architecture, demo script
@@ -215,7 +215,7 @@ SPEC.md              this file
 
 Each phase ends with tests passing in CI and a working demo of what exists.
 
-1. **Skeleton**: repo layout, uv and pnpm projects, ruff, pytest, CI, `/v1/health`, error shape, request limits, dev auth, SQLite with Alembic. Verify: CI green, health check test.
+1. **Skeleton**: repo layout, uv and pnpm projects, ruff, pytest, CI, `/v1/health`, error shape, request limits, dev auth, Postgres with Alembic. Verify: CI green, health check test.
 2. **Resume**: text and PDF parse, skill evidence, uncertain skills, immutable versions, skill review, list and reopen. Verify: parser unit tests built from the old suite's cases, per-user isolation test.
 3. **Jobs**: seeded sample listings, matching with reason, freshness, location aliases. Verify: determinism and alias tests.
 4. **Drafts and gate**: template and source-preserving drafts, claim checks, edit-creates-version, approval events, export and download. Verify: a bypass test that calls approve and export directly, and a test that editing invalidates approval.
