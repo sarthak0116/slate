@@ -14,20 +14,29 @@ export function AuthCard() {
   const [mode, setMode] = useState<string>(params.get("new") ? "signup" : "signin");
   const [status, setStatus] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [email, setEmail] = useState("");
   const signup = mode === "signup";
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const next: Record<string, string> = {};
-    if (signup && !String(f.get("name") || "").trim()) next.name = "Write your name.";
-    if (!/^\S+@\S+\.\S+$/.test(String(f.get("email") || ""))) next.email = "Write an email address with an @.";
-    if (String(f.get("password") || "").length < 8) next.password = "Use at least 8 characters for the password.";
+    if (email) {
+      if (!/^\d{6}$/.test(String(f.get("code") || "").trim())) next.code = "Write the 6-digit code from the email.";
+    } else {
+      if (signup && !String(f.get("name") || "").trim()) next.name = "Write your name.";
+      if (!/^\S+@\S+\.\S+$/.test(String(f.get("email") || ""))) next.email = "Write an email address with an @.";
+    }
     setErrors(next);
     if (Object.keys(next).length) {
       setStatus(`${Object.keys(next).length} field${Object.keys(next).length > 1 ? "s" : ""} to fix.`);
       const first = Object.keys(next)[0];
       e.currentTarget.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+    if (!email) {
+      setEmail(String(f.get("email")).trim());
+      setStatus("Accounts are not connected yet, so no code was sent. Sign-in opens in the next release.");
       return;
     }
     setStatus("Accounts are not connected yet, so nothing was sent. Sign-in opens in the next release.");
@@ -66,6 +75,7 @@ export function AuthCard() {
           setMode(v);
           setStatus("");
           setErrors({});
+          setEmail("");
         }}
       />
       <button
@@ -83,10 +93,30 @@ export function AuthCard() {
       </button>
       <p className="or">or with email</p>
       <form className="stack-4" onSubmit={submit} noValidate>
-        {signup && field("name", "Name", { autoComplete: "name" })}
-        {field("email", "Email", { type: "email", autoComplete: "email", inputMode: "email", spellCheck: false })}
-        {field("password", "Password", { type: "password", autoComplete: signup ? "new-password" : "current-password" }, signup ? "At least 8 characters." : undefined)}
-        <button type="submit" className="btn btn--primary">{signup ? "Create account" : "Sign in"}</button>
+        {email ? (
+          <>
+            {field("code", "6-digit code", { autoComplete: "one-time-code", inputMode: "numeric", maxLength: 6, autoFocus: true }, `We email the code to ${email}.`)}
+            <button type="submit" className="btn btn--primary">{signup ? "Create account" : "Sign in"}</button>
+            <button
+              key="back"
+              type="button"
+              className="btn btn--secondary"
+              onClick={() => {
+                setEmail("");
+                setStatus("");
+                setErrors({});
+              }}
+            >
+              Use a different email
+            </button>
+          </>
+        ) : (
+          <>
+            {signup && field("name", "Name", { autoComplete: "name" })}
+            {field("email", "Email", { type: "email", autoComplete: "email", inputMode: "email", spellCheck: false })}
+            <button type="submit" className="btn btn--primary">Email me a code</button>
+          </>
+        )}
         <p className="form__status" role="status">{status}</p>
       </form>
     </div>
