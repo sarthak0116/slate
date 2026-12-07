@@ -1,0 +1,134 @@
+import uuid
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+import jwt
+from fastapi import Depends, Request
+from sqlalchemy import Engine, func
+from sqlalchemy.dialects.postgresql import insert
+
+from slate.api.errors import ApiError
+from slate.db.engine import make_engine, session_scope
+from slate.db.models import User
+from slate.settings import Settings
+
+
+@dataclass(frozen=True)
+class Principal:
+    id: uuid.UUID
+    email: str | None
+    is_anonymous: bool
+
+
+class JwksSource(Protocol):
+    def signing_key(self, token: str) -> Any: ...
+
+
+class PyJwksSource:
+    def __init__(self, url: str) -> None:
+        self._client = jwt.PyJWKClient(url)
+
+    def signing_key(self, token: str) -> Any:
+        return self._client.get_signing_key_from_jwt(token).key
+
+
+def _unauthorized() -> ApiError:
+    return ApiError(401, "unauthorized", "Sign in to continue.")
+
+
+def _verify_dev_token(token: str, settings: Settings) -> Principal:
+    if not settings.slate_dev_auth or settings.supabase_url:
+        raise _unauthorized()
+    if token.startswith("dev-guest:"):
+        n = token.removeprefix("dev-guest:").strip()
+        if not n:
+            raise _unauthorized()
+        return Principal(uuid.uuid5(settings.slate_dev_namespace, f"guest:{n}"), None, True)
+    email = token.removeprefix("dev:").strip()
+    if not email:
+        raise _unauthorized()
+    return Principal(uuid.uuid5(settings.slate_dev_namespace, email), email, False)
+
+
+def verify_token(token: str, settings: Settings, jwks: JwksSource | None) -> Principal:
+    if token.startswith(("dev:", "dev-guest:")):
+        return _verify_dev_token(token, settings)
+    if not settings.supabase_url or jwks is None:
+        raise _unauthorized()
+    try:
+        key = jwks.signing_key(token)
+        claims = jwt.decode(
+            token,
+            key,
+            algorithms=["RS256", "ES256"],
+            audience=settings.supabase_audience,
+            issuer=f"{settings.supabase_url.rstrip('/')}/auth/v1",
+            options={"require": ["exp", "sub", "aud", "iss"]},
+        )
+        user_id = uuid.UUID(str(claims["sub"]))
+    except jwt.PyJWKClientConnectionError:
+        raise ApiError(503, "auth_unavailable", "Sign-in is unavailable right now. Try again soon.") from None
+    except (jwt.PyJWTError, ValueError):
+        raise _unauthorized() from None
+    email = claims.get("email") or None
+    return Principal(user_id, email if isinstance(email, str) else None, claims.get("is_anonymous") is True)
+
+
+def get_settings(request: Request) -> Settings:
+    state = request.app.state
+    if state.settings is None:
+        state.settings = Settings()
+    settings: Settings = state.settings
+    return settings
+
+
+def get_engine(request: Request, settings: Settings = Depends(get_settings)) -> Engine:
+    state = request.app.state
+    if state.engine is None:
+        state.engine = make_engine(settings.database_url)
+    engine: Engine = state.engine
+    return engine
+
+
+def get_jwks(request: Request, settings: Settings = Depends(get_settings)) -> JwksSource | None:
+    state = request.app.state
+    if state.jwks is None and settings.supabase_url:
+        url = (
+            settings.supabase_jwks_url or f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
+        )
+        state.jwks = PyJwksSource(url)
+    jwks: JwksSource | None = state.jwks
+    return jwks
+
+
+def current_user(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    engine: Engine = Depends(get_engine),
+    jwks: JwksSource | None = Depends(get_jwks),
+) -> Principal:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    token = token.strip()
+    if scheme.lower() != "bearer" or not token:
+        raise _unauthorized()
+    principal = verify_token(token, settings, jwks)
+    statement = insert(User).values(
+        id=principal.id, email=principal.email, is_anonymous=principal.is_anonymous
+    )
+    statement = statement.on_conflict_do_update(
+        index_elements=[User.id],
+        set_={
+            "last_seen_at": func.now(),
+            "email": func.coalesce(statement.excluded.email, User.email),
+            "is_anonymous": statement.excluded.is_anonymous,
+        },
+    )
+    with session_scope(engine) as session:
+        session.execute(statement)
+    return principal
+
+
+def require_account(principal: Principal = Depends(current_user)) -> Principal:
+    if principal.is_anonymous:
+        raise ApiError(403, "account_required", "Create an account to use this.")
+    return principal
