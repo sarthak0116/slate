@@ -63,6 +63,7 @@ def test_unhandled_error() -> None:
     assert r.json()["error"]["code"] == "internal_error"
     assert "RuntimeError" not in r.text
     assert "secret detail" not in r.text
+    assert r.headers["cache-control"] == "no-store"
 
 
 def test_api_error() -> None:

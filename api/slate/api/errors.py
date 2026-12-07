@@ -44,7 +44,10 @@ async def _validation_error(_: Request, exc: Exception) -> JSONResponse:
 
 
 async def _unhandled_error(_: Request, exc: Exception) -> JSONResponse:
-    return error_response(500, "internal_error", "Something went wrong on our side.")
+    # Runs in Starlette's outermost middleware, past the app's no-store middleware.
+    response = error_response(500, "internal_error", "Something went wrong on our side.")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def install_error_handlers(app: FastAPI) -> None:
