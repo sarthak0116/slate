@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, Request, Response
 
 from slate.api.errors import install_error_handlers
+from slate.api.limits import BodyLimitMiddleware
 from slate.api.routes import health
 
 
@@ -17,5 +18,6 @@ def create_app() -> FastAPI:
             response.headers["Cache-Control"] = "no-store"
         return response
 
+    app.add_middleware(BodyLimitMiddleware)
     app.include_router(health.router, prefix="/v1")
     return app
