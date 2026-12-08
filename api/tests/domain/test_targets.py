@@ -1,9 +1,12 @@
+import copy
 import hashlib
+from dataclasses import dataclass
+from uuid import UUID, uuid4
 
 import pytest
 
 from slate.domain.errors import DomainError
-from slate.domain.targets import LABEL, TargetError, create_target
+from slate.domain.targets import LABEL, TargetError, create_target, drafts_needing_reset, revise_target
 
 RAW = "We need someone with customer service experience."
 
@@ -123,3 +126,49 @@ def test_rejects_unsafe_or_invalid_urls(url: str) -> None:
     with pytest.raises(TargetError) as err:
         create_target("Role", "Org", RAW, url)
     assert err.value.code == "invalid_source_url"
+
+
+def test_revision_is_a_new_version_and_parent_is_unchanged() -> None:
+    one = create_target("Shop assistant", "Local Employer", RAW, "https://example.com/posting")
+    before = copy.deepcopy(one)
+    two = revise_target(one, "New title", "Different organization", "New requirements")
+    three = revise_target(two, "New title", "Different organization", "Newer requirements")
+    assert one == before
+    assert len({one.id, two.id, three.id}) == 3
+    assert (two.parent_id, two.root_id) == (one.id, one.id)
+    assert (three.parent_id, three.root_id) == (two.id, one.id)
+    assert (two.title, two.organization, two.source_url) == ("New title", "Different organization", None)
+    assert two.raw_sha256 == hashlib.sha256(b"New requirements").hexdigest()
+
+
+def test_revision_is_validated_like_a_new_target() -> None:
+    one = create_target("Role", "Org", RAW)
+    with pytest.raises(TargetError) as err:
+        revise_target(one, "Role", "Org", "   ")
+    assert err.value.code == "invalid_raw_text"
+
+
+@dataclass(frozen=True)
+class Draft:
+    id: UUID
+    target_id: UUID | None
+    status: str
+
+
+def test_approved_drafts_on_earlier_versions_need_reset() -> None:
+    one = create_target("Role", "Org", RAW)
+    two = revise_target(one, "Role", "Org", "Revised text.")
+    three = revise_target(two, "Role", "Org", "Revised again.")
+    on_one, on_two, on_three = (Draft(uuid4(), t.id, "approved") for t in (one, two, three))
+    drafts = [
+        on_one,
+        on_two,
+        on_three,
+        Draft(uuid4(), one.id, "draft"),
+        Draft(uuid4(), one.id, "rejected"),
+        Draft(uuid4(), None, "approved"),
+        Draft(uuid4(), uuid4(), "approved"),
+    ]
+    lineage = [one.id, two.id, three.id]
+    assert drafts_needing_reset(lineage, three.id, drafts) == (on_one.id, on_two.id)
+    assert drafts_needing_reset(lineage, three.id, []) == ()

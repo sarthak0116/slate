@@ -6,8 +6,9 @@ source URL is display metadata only and is never fetched. Target text is never a
 
 import hashlib
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Protocol
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -42,6 +43,34 @@ class Target:
 def create_target(title: str, organization: str, raw_text: str, source_url: str | None = None) -> Target:
     """Validate and snapshot a pasted target. `raw_text` is stored and hashed exactly as given."""
     return _build(None, title, organization, raw_text, source_url)
+
+
+def revise_target(
+    parent: Target, title: str, organization: str, raw_text: str, source_url: str | None = None
+) -> Target:
+    """A new version of `parent` with the given content, validated like a new target. The parent is
+    not changed; callers reset approvals with `drafts_needing_reset`."""
+    return _build(parent, title, organization, raw_text, source_url)
+
+
+class DraftRef(Protocol):
+    """What `drafts_needing_reset` reads from a draft."""
+
+    @property
+    def id(self) -> UUID: ...
+    @property
+    def target_id(self) -> UUID | None: ...
+    @property
+    def status(self) -> str: ...
+
+
+def drafts_needing_reset(
+    lineage_ids: Iterable[UUID], current_target_id: UUID, drafts: Iterable[DraftRef]
+) -> tuple[UUID, ...]:
+    """Ids of approved drafts tied to a version of this target lineage other than the current one,
+    in input order. Their approval must be cleared; rejected drafts stay terminal."""
+    earlier = set(lineage_ids) - {current_target_id}
+    return tuple(d.id for d in drafts if d.status == "approved" and d.target_id in earlier)
 
 
 def _build(
