@@ -10,6 +10,7 @@ from slate.settings import Settings
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 TIMEOUT_SECONDS = 15.0
+MAX_RESPONSE_BYTES = 1_000_000
 
 
 class LLMUnavailable(Exception):
@@ -60,11 +61,14 @@ class GeminiClient:
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                data = json.loads(response.read())
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise LLMUnavailable("Gemini reply was too large")
+            data = json.loads(raw)
             reply = json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
         except (OSError, http.client.HTTPException) as exc:
             raise LLMUnavailable(f"Gemini request failed: {exc}") from None
-        except (ValueError, LookupError, TypeError):
+        except (ValueError, LookupError, TypeError, RecursionError):
             raise LLMUnavailable("Gemini reply was not usable JSON") from None
         if not isinstance(reply, dict):
             raise LLMUnavailable("Gemini reply was not a JSON object")

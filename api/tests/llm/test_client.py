@@ -94,8 +94,10 @@ def test_gemini_without_key_is_unavailable_and_sends_nothing(monkeypatch: pytest
         io.BytesIO(b'{"promptFeedback": {"blockReason": "SAFETY"}}'),
         gemini_reply("not json"),
         gemini_reply("[1, 2]"),
+        gemini_reply("[" * 100_000),
+        gemini_reply('{"resume": "' + "a" * 1_100_000 + '"}'),
     ],
-    ids=["http", "network", "timeout", "body", "no-candidates", "blocked", "text", "array"],
+    ids=["http", "network", "timeout", "body", "no-candidates", "blocked", "text", "array", "deep", "huge"],
 )
 def test_gemini_failures_are_unavailable(monkeypatch: pytest.MonkeyPatch, result: object) -> None:
     monkeypatch.setattr(urllib.request, "urlopen", Recorder(result))
