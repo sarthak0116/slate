@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from slate.api.app import create_app
 from slate.api.limits import BodyLimitMiddleware
+from slate.domain.resume import MAX_PDF_BYTES
 
 Message = dict[str, Any]
 
@@ -78,6 +79,23 @@ def test_multipart_allows_4mb() -> None:
     r = client.post("/v1/test/echo", files={"file": ("resume.pdf", b"x" * 4_000_000)})
     assert r.status_code == 200
     assert r.json()["size"] > 4_000_000
+
+
+def test_multipart_allows_largest_resume_pdf() -> None:
+    # The resume module accepts up to MAX_PDF_BYTES; multipart framing must not push that over the cap.
+    r = client.post("/v1/test/echo", files={"file": ("resume.pdf", b"x" * MAX_PDF_BYTES)})
+    assert r.status_code == 200
+    assert r.json()["size"] > MAX_PDF_BYTES
+
+
+def test_multipart_over_limit_by_header() -> None:
+    async def receive() -> Message:
+        raise AssertionError("body must not be read")
+
+    headers = [(b"content-type", b"multipart/form-data; boundary=x"), (b"content-length", b"5500001")]
+    status, body = status_and_body(call(BodyLimitMiddleware(read_body_app), headers, receive))
+    assert status == 413
+    assert body["error"]["code"] == "body_too_large"
 
 
 def test_slow_body() -> None:
