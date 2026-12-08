@@ -104,3 +104,35 @@ def test_ungrounded_line() -> None:
 def test_content_words_prefix_match() -> None:
     """'internship' matches 'Intern'; tag-only and blank lines are skipped."""
     assert check_grounding("My internship at ExampleCo [S3]\n[S1]\n\n", BLOCKS, section="resume") == []
+
+
+MARKETING = {"S1": "Asha Verma", "S2": "Digital marketing", "S3": "GPA: 3.5/4"}
+
+
+def test_number_must_match_a_whole_number_in_the_source() -> None:
+    assert codes(check_grounding("GPA 3 [S3]", MARKETING, section="resume")) == ["number_not_in_source"]
+    assert codes(check_grounding("GPA 5 [S3]", MARKETING, section="resume")) == ["number_not_in_source"]
+    assert check_grounding("GPA 3.5/4 [S3]", MARKETING, section="resume") == []
+
+
+def test_name_must_match_on_token_boundaries() -> None:
+    violations = check_grounding("Git [S2]", MARKETING, section="resume")
+    assert Violation("name_not_in_source", "Git", "Git") in violations
+
+
+def test_tag_only_lines_still_get_citation_checks() -> None:
+    assert codes(check_grounding("[S1] [J]", MARKETING, section="resume")) == ["job_cited_in_resume"]
+    assert check_grounding("[S9]", MARKETING, section="resume") == [Violation("unknown_citation", "", "S9")]
+    assert check_grounding("[S1]", MARKETING, section="resume") == []
+
+
+def test_short_names_and_names_after_punctuation_are_checked() -> None:
+    blocks = {"S1": "Audit intern at a firm"}
+    violations = check_grounding("Audit intern at EY (Stripe) / Wise, -Acme [S1]", blocks, section="resume")
+    names = [v.detail for v in violations if v.code == "name_not_in_source"]
+    assert names == ["EY", "Stripe", "Wise", "Acme"]
+
+
+def test_line_without_long_words_needs_one_overlapping_token() -> None:
+    assert "low_overlap" in codes(check_grounding("Go dev [S2]", MARKETING, section="resume"))
+    assert check_grounding("GPA 3.5 [S3]", MARKETING, section="resume") == []

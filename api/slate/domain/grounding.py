@@ -27,9 +27,10 @@ more most other some any all can could would should not no do does did done""".s
 )
 MIN_OVERLAP = 0.5
 CITATION = re.compile(r"\[(S\d+|J)\]")
-NUMBER = re.compile(r"\d+(?:\.\d+)?")
+# A whole number: "3" is not part of "3.5", and "5" is not part of "3.5" or "A5".
+NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?!\.?\d)")
 # A dot belongs to a name only inside it ("B.Tech"), never at its end ("Git.").
-NAME = re.compile(r"(?:^|(?<=[.\s]))([A-Z](?:[\w&+]|\.(?=\w)){2,}(?: [A-Z](?:[\w&+]|\.(?=\w))+)*)")
+NAME = re.compile(r"(?<!\w)([A-Z](?:[\w&+]|\.(?=\w))*(?: [A-Z](?:[\w&+]|\.(?=\w))+)*)")
 
 Section = Literal["resume", "cover_note"]
 
@@ -84,7 +85,9 @@ def _content_words(text: str) -> list[str]:
 def _overlap_ok(line: str, evidence: str) -> bool:
     words = _content_words(line)
     if not words:
-        return True  # nothing checkable: short lines, headers, names
+        # Short lines, headers and names still need one content token from the cited blocks.
+        tokens = {token for token in re.findall(r"[a-z0-9]+", line.lower()) if token not in STOP}
+        return bool(tokens & set(re.findall(r"[a-z0-9]+", evidence.lower())))
     stems = {word[:6] for word in re.findall(r"[a-z]+", evidence.lower())}
     hits = sum(1 for word in words if word[:6] in stems)
     return hits / len(words) >= MIN_OVERLAP
@@ -97,25 +100,33 @@ def check_grounding(draft: str, blocks: Mapping[str, str], *, section: Section) 
     for raw in draft.splitlines():
         cited = CITATION.findall(raw)
         line = CITATION.sub("", raw).strip()
-        if not line:
-            continue
+        # Citation checks run on tag-only lines too.
         if section == "resume" and "J" in cited:
             violations.append(Violation("job_cited_in_resume", line, "J"))
-            continue
-        if not cited:
-            violations.append(Violation("missing_citation", line, ""))
             continue
         unknown = [key for key in cited if key not in blocks]
         if unknown:
             violations.extend(Violation("unknown_citation", line, key) for key in unknown)
             continue
+        if not line:
+            continue
+        if not cited:
+            violations.append(Violation("missing_citation", line, ""))
+            continue
         evidence = " ".join(blocks[key] for key in cited)
         evidence_low = " ".join(evidence.lower().split())
+        source_numbers = set(NUMBER.findall(evidence_low))
         for number in NUMBER.findall(line):
-            if not re.search(r"(?<![\d.])" + re.escape(number) + r"(?!\d)", evidence_low):
+            if number not in source_numbers:
                 violations.append(Violation("number_not_in_source", line, number))
+        found: dict[str, bool] = {}
         for name in NAME.findall(line):
-            if name.lower() not in STOP and name.lower() not in evidence_low:
+            low = name.lower()
+            if low in STOP:
+                continue
+            if low not in found:
+                found[low] = re.search(r"(?<!\w)" + re.escape(low) + r"(?!\w)", evidence_low) is not None
+            if not found[low]:
                 violations.append(Violation("name_not_in_source", line, name))
         if not _overlap_ok(line, evidence):
             violations.append(Violation("low_overlap", line, ""))
