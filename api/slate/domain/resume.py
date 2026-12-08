@@ -155,7 +155,7 @@ _DEGREE = re.compile(r"(?<![a-z])(b\.?tech|m\.?tech|bca|mca|b\.?sc|m\.?sc|bachel
 _JOB_TITLE = re.compile(r"(intern|developer|analyst|engineer)\b", re.I)
 _JOB_SEPARATOR = re.compile(r"at|,|-", re.I)
 _JOB_ORG = re.compile(r" *([A-Za-z0-9 &.]+)")
-_JOB_MONTHS = re.compile(r"\((\d+) *months?\)", re.I)
+_JOB_MONTHS = re.compile(r"\((\d{1,4}) *months?\)", re.I)
 _TIP = re.compile(r"\(\s*tip\s*:", re.I)
 
 
@@ -165,6 +165,11 @@ def parse_text(text: str) -> ParsedResume:
         raise ResumeError("resume_too_short", "Resume text is empty or too short to parse.")
     if len(text) > MAX_RESUME_CHARS:
         raise ResumeError("resume_too_long", "Resume text is too long (200,000 characters max).")
+    try:
+        source = text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        message = "Resume text contains characters that are not valid text."
+        raise ResumeError("resume_unreadable", message) from exc
     clean = strip_template_tips(text)
     lines = [line.strip() for line in clean.splitlines() if line.strip()]
     if not lines:
@@ -179,7 +184,7 @@ def parse_text(text: str) -> ParsedResume:
         experience=experience,
         education_preview=_preview(clean, _EDUCATION_HEADINGS),
         experience_preview=_preview(clean, _EXPERIENCE_HEADINGS),
-        source_sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        source_sha256=hashlib.sha256(source).hexdigest(),
     )
 
 

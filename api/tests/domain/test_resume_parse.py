@@ -490,3 +490,17 @@ def test_pathological_long_lines_parse_in_linear_time() -> None:
     for line in PATHOLOGICAL_LINES:
         parse_text("Alex Example\n" + line)
     assert time.perf_counter() - started < 1.0
+
+
+def test_huge_month_count_is_not_a_duration_and_does_not_crash() -> None:
+    parsed = parse_text("Alex Example\nWork Experience\nIntern at Acme (" + "9" * 5_000 + " months)")
+    assert all(e.months is None or e.months < 10_000 for e in parsed.experience)
+    parsed = parse_text("Alex Example\nWork Experience\nIntern at Acme (9999 months)")
+    assert [e.months for e in parsed.experience] == [9999]
+
+
+def test_lone_surrogate_is_a_resume_error() -> None:
+    with pytest.raises(ResumeError) as caught:
+        parse_text("Jane\ud800 Python, SQL and Git")
+    assert caught.value.code == "resume_unreadable"
+    assert caught.value.message.endswith(".")
