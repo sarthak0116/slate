@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from slate.domain.errors import DomainError
+from slate.domain.resume import Education, Experience, ParsedResume
 
 _DATA = json.loads((Path(__file__).parent / "data" / "interview_questions.json").read_text("utf-8"))
 _ROLE_MODIFIERS = set("intern internship junior senior trainee graduate fresher entry level".split())
@@ -450,11 +451,25 @@ def _clean_list(value: object, max_items: int, max_chars: int) -> tuple[str, ...
     return tuple(unique.values())[:max_items]
 
 
-def bounded_resume_facts(parsed: Mapping[str, object]) -> ResumeFacts:
-    """The only resume data the LLM coach may see. Raw resume text never passes through."""
+def _education_line(item: Education) -> str:
+    parts = [item.degree, item.institute]
+    if item.year is not None and str(item.year) not in item.institute:
+        parts.append(str(item.year))
+    return ", ".join(part for part in parts if part.strip())
+
+
+def _experience_line(item: Experience) -> str:
+    line = f"{item.title} at {item.org}" if item.org.strip() else item.title
+    if item.months:
+        line += f" ({item.months} month{'' if item.months == 1 else 's'})"
+    return line
+
+
+def bounded_resume_facts(parsed: ParsedResume) -> ResumeFacts:
+    """The only resume data the LLM coach may see. Raw resume text and section previews never pass."""
     return ResumeFacts(
-        name=_clean(parsed.get("name"), 100) or None,
-        skills=_clean_list(parsed.get("skills"), 30, 50),
-        education=_clean_list(parsed.get("education"), 5, 200),
-        experience=_clean_list(parsed.get("experience"), 8, 240),
+        name=_clean(parsed.name, 100) or None,
+        skills=_clean_list(parsed.skill_names, 30, 50),
+        education=_clean_list([_education_line(e) for e in parsed.education], 5, 200),
+        experience=_clean_list([_experience_line(e) for e in parsed.experience], 8, 240),
     )
