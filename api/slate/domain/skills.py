@@ -1,0 +1,295 @@
+"""Known-skill catalog and skill evidence.
+
+Literal phrase matching, not a semantic assessment. Evidence shows where a skill is
+mentioned; it is not proof of proficiency or a verified claim.
+"""
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from typing import Literal
+
+SkillSource = Literal["known_phrase", "skills_list", "user_statement"]
+ReviewStatus = Literal["not_reviewed", "user_confirmed", "self_reported"]
+
+# Canonical skill -> spelling variants. Never equate broad subjects with tools
+# (maths is not statistics, business is not SQL).
+KNOWN_SKILLS: dict[str, tuple[str, ...]] = {
+    "python": (),
+    "sql": (),
+    "excel": ("microsoft excel",),
+    "statistics": (),
+    "fastapi": (),
+    "postgresql": ("postgres",),
+    "git": (),
+    "javascript": (),
+    "react": ("react.js", "reactjs"),
+    "typescript": (),
+    "css": (),
+    "pytorch": (),
+    "tableau": (),
+    "java": (),
+    "c++": (),
+    "docker": (),
+    "aws": ("amazon web services",),
+    "figma": (),
+    "communication": ("communications", "communication skills"),
+    "customer service": ("customer support", "served customers"),
+    "cash handling": ("handled cash", "cash register"),
+    "numeracy": ("numeracy skills",),
+    "teamwork": ("team work", "work as part of a team", "working as part of a team"),
+    "organisation": ("organization", "organisational skills", "organizational skills"),
+    "problem solving": ("solve problems", "solving problems"),
+    "responsibility": ("take responsibility",),
+    "coaching": ("assistant coach",),
+    "leadership": (),
+}
+
+MAX_LISTED_SKILLS = 64
+UNCERTAIN_REASON = "Negative, aspirational or instructional context; not counted without review."
+PLAIN_BLOCK_REASON = "Unbulleted skills-section text may be a list or wrapped prose; not counted without review."
+
+
+@dataclass(frozen=True)
+class SkillEvidence:
+    skill: str
+    source: SkillSource
+    evidence: str
+    review_status: ReviewStatus = "not_reviewed"
+
+
+@dataclass(frozen=True)
+class UncertainSkill:
+    skill: str
+    source: SkillSource
+    evidence: str
+    reason: str
+
+
+def normalize(text: str) -> str:
+    """Case-folded text with every whitespace run (line wraps, nonbreaking spaces) as one space."""
+    text = unicodedata.normalize("NFKC", text).casefold()
+    text = re.sub(r"[‐-―]", "-", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _phrase_pattern(phrase: str) -> re.Pattern[str]:
+    return re.compile(r"(?<![\w+#])" + re.escape(phrase).replace(r"\ ", r"[\s-]+") + r"(?![\w+#])")
+
+
+_CATALOG = tuple(
+    (skill, tuple(_phrase_pattern(p) for p in (skill, *aliases))) for skill, aliases in sorted(KNOWN_SKILLS.items())
+)
+
+
+def find_known_skills(text: str) -> list[SkillEvidence]:
+    """Every catalog skill mentioned anywhere in the text, with one matched phrase each, unfiltered."""
+    low = normalize(text)
+    found = []
+    for skill, patterns in _CATALOG:
+        for pattern in patterns:
+            match = pattern.search(low)
+            if match:
+                found.append(SkillEvidence(skill, "known_phrase", match.group(0)))
+                break
+    return found
+
+
+def canonical_skill(phrase: str) -> str | None:
+    """Canonical name of one short skill phrase, or None when it buries a known skill in other words."""
+    value = normalize(phrase)
+    for skill, patterns in _CATALOG:
+        if any(p.fullmatch(value) for p in patterns):
+            return skill
+    return None if find_known_skills(value) else value
+
+
+# Explicit section labels, not a promise of language understanding.
+_SKILL_HEADING = re.compile(
+    r"^(?:key skills|technical skills|core skills|professional skills|skills|"
+    r"competencies|compétences|habilidades|fähigkeiten|技能|कौशल)\s*[:：]?\s*(.*)$",
+    re.I,
+)
+_SECTION_HEADING = re.compile(
+    r"^(?:education|experience|work experience|employment|projects|qualifications|"
+    r"certifications|interests(?:/hobbies)?|referees|references|availability|"
+    r"career objective|summary|leadership roles|formation|expérience|educación|"
+    r"experiencia|ausbildung|berufserfahrung|教育|工作经历|शिक्षा|अनुभव)\s*[:：]?\s*$",
+    re.I,
+)
+_BULLET = re.compile(r"^[•*\-–]\s+")
+_LIST_SEPARATOR = re.compile(r"[,;|•]")
+_SENTENCE_WORD = re.compile(r"\b(?:I|my|when|through|demonstrated|seeking|proven)\b", re.I)
+_PROSE_WORD = re.compile(r"\b(?:I|my|when|through|demonstrated|seeking|proven|and|the|with|from|since|of)\b", re.I)
+
+
+def _listed_skills(text: str) -> list[SkillEvidence]:
+    """Short items under a recognized skills heading, inline or bulleted. No inference from prose."""
+    out: list[SkillEvidence] = []
+    seen: set[str] = set()
+    active = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            active = False
+            continue
+        heading = _SKILL_HEADING.fullmatch(line)
+        if heading:
+            active = True
+            content = heading.group(1)
+        elif _SECTION_HEADING.fullmatch(line):
+            active = False
+            continue
+        elif active:
+            # Wrapped narrative continuation lines are not standalone list items.
+            if not _BULLET.match(line) and not _LIST_SEPARATOR.search(line):
+                continue
+            content = re.sub(r"^[•*\-–]\s*", "", line)
+            # An unknown heading ends the section rather than consuming its text.
+            if content.endswith((":", "：")):
+                active = False
+                continue
+        else:
+            continue
+        for part in _LIST_SEPARATOR.split(content):
+            phrase = part.strip().strip(".")
+            if not phrase or len(phrase) > 70 or len(phrase.split()) > 5:
+                continue
+            # Reject sentence-like claims, dates, contact values and labels.
+            if any(c in phrase for c in "@:/<>\\") or _SENTENCE_WORD.search(phrase):
+                continue
+            if not any(c.isalpha() for c in phrase):
+                continue
+            # A known skill only counts here when the item is exactly that skill.
+            skill = canonical_skill(phrase)
+            if skill is None:
+                continue
+            if skill not in seen:
+                out.append(SkillEvidence(skill, "skills_list", phrase))
+                seen.add(skill)
+            if len(out) >= MAX_LISTED_SKILLS:
+                return out
+    return out
+
+
+def _plain_block_candidates(text: str) -> list[UncertainSkill]:
+    """An unbulleted skills block (at least two short lines) is shown for review, never counted.
+
+    PDF extraction can drop bullets, but short lines can also be wrapped prose.
+    """
+    pending: list[str] = []
+    out: list[UncertainSkill] = []
+
+    def flush() -> None:
+        if len(pending) >= 2:
+            for phrase in pending:
+                if not find_known_skills(phrase):
+                    out.append(UncertainSkill(normalize(phrase), "skills_list", phrase, PLAIN_BLOCK_REASON))
+        pending.clear()
+
+    active = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        heading = _SKILL_HEADING.fullmatch(line)
+        if heading:
+            flush()
+            active = not heading.group(1)
+            continue
+        if not active:
+            continue
+        if not line or _SECTION_HEADING.fullmatch(line) or line.endswith((":", "：")):
+            flush()
+            active = False
+            continue
+        if (
+            _BULLET.match(line)
+            or _LIST_SEPARATOR.search(line)
+            or len(line) > 70
+            or len(line.split()) > 5
+            or any(c in line for c in "@:/<>\\.?!")
+            or _PROSE_WORD.search(line)
+        ):
+            flush()
+            active = False
+            continue
+        if any(c.isalpha() for c in line):
+            pending.append(line)
+        if len(pending) >= MAX_LISTED_SKILLS:
+            flush()
+            active = False
+    flush()
+    return out[:MAX_LISTED_SKILLS]
+
+
+_UNCERTAIN = re.compile(
+    r"\b(?:no|not|never|without|lack|lacking|unfamiliar|want(?:s)? to learn|"
+    r"wish(?:es)? to learn|plan(?:s|ning)? to learn|learning|learn|seeking|"
+    r"aspir(?:e|es|ing)|interested in|hop(?:e|es|ing) to|instruction)\b",
+    re.I,
+)
+_INSTRUCTION_HEADING = re.compile(
+    r"^(?:required skills|desired skills|skills to learn|learning goals|"
+    r"example skills|job requirements|instructions|tips)\s*[:：]?\s*(.*)$",
+    re.I,
+)
+
+
+def _review_text(text: str) -> str:
+    """Normalized text that keeps line breaks and tags lines inside instruction sections."""
+    instruction, lines = False, []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if _INSTRUCTION_HEADING.fullmatch(line):
+            instruction = True
+        elif _SKILL_HEADING.fullmatch(line) or _SECTION_HEADING.fullmatch(line):
+            instruction = False
+        lines.append(("instruction: " if instruction else "") + line)
+    low = unicodedata.normalize("NFKC", "\n".join(lines)).casefold()
+    low = re.sub(r"[‐-―]", "-", low)
+    return re.sub(r"[^\S\n]+", " ", low)
+
+
+def _context(low: str, start: int, end: int) -> str:
+    """The clause around a match, bounded by line breaks and sentence punctuation."""
+    begin = max(low.rfind(c, 0, start) for c in "\n.!?;") + 1
+    ends = [i for i in (low.find(c, end) for c in "\n.!?;") if i >= 0]
+    return low[begin : min(ends, default=len(low))]
+
+
+def extract_skills(text: str) -> tuple[list[SkillEvidence], list[UncertainSkill]]:
+    """Split skill mentions into counted skills and uncertain ones, both sorted by skill.
+
+    A mention in a negated, aspirational or instructional clause is uncertain. A plain
+    mention elsewhere still counts. These context flags are conservative, not a guarantee.
+    """
+    low = _review_text(text)
+    accepted: dict[str, SkillEvidence] = {}
+    flagged: dict[str, UncertainSkill] = {}
+
+    def is_uncertain(match: re.Match[str]) -> bool:
+        return bool(_UNCERTAIN.search(_context(low, match.start(), match.end())))
+
+    def flag(e: SkillEvidence) -> None:
+        flagged.setdefault(e.skill, UncertainSkill(e.skill, e.source, e.evidence, UNCERTAIN_REASON))
+
+    for skill, patterns in _CATALOG:
+        for pattern in patterns:
+            for match in pattern.finditer(low):
+                e = SkillEvidence(skill, "known_phrase", match.group(0))
+                if is_uncertain(match):
+                    flag(e)
+                else:
+                    accepted.setdefault(skill, e)
+    for e in _listed_skills(text):
+        if e.skill in accepted:
+            continue
+        pattern = re.compile(re.escape(normalize(e.evidence)).replace(r"\ ", r"\s+"))
+        if any(not is_uncertain(m) for m in pattern.finditer(low)):
+            accepted[e.skill] = e
+        else:
+            flag(e)
+    for u in _plain_block_candidates(text):
+        flagged.setdefault(u.skill, u)
+    skills = [accepted[k] for k in sorted(accepted)]
+    uncertain = [flagged[k] for k in sorted(flagged) if k not in accepted]
+    return skills, uncertain
