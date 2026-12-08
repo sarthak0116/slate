@@ -47,7 +47,9 @@ KNOWN_SKILLS: dict[str, tuple[str, ...]] = {
 
 MAX_LISTED_SKILLS = 64
 UNCERTAIN_REASON = "Negative, aspirational or instructional context; not counted without review."
-PLAIN_BLOCK_REASON = "Unbulleted skills-section text may be a list or wrapped prose; not counted without review."
+PLAIN_BLOCK_REASON = (
+    "Unbulleted skills-section text may be a list or wrapped prose; not counted without review."
+)
 
 
 @dataclass(frozen=True)
@@ -78,7 +80,8 @@ def _phrase_pattern(phrase: str) -> re.Pattern[str]:
 
 
 _CATALOG = tuple(
-    (skill, tuple(_phrase_pattern(p) for p in (skill, *aliases))) for skill, aliases in sorted(KNOWN_SKILLS.items())
+    (skill, tuple(_phrase_pattern(p) for p in (skill, *aliases)))
+    for skill, aliases in sorted(KNOWN_SKILLS.items())
 )
 
 
@@ -120,7 +123,9 @@ _SECTION_HEADING = re.compile(
 _BULLET = re.compile(r"^[•*\-–]\s+")
 _LIST_SEPARATOR = re.compile(r"[,;|•]")
 _SENTENCE_WORD = re.compile(r"\b(?:I|my|when|through|demonstrated|seeking|proven)\b", re.I)
-_PROSE_WORD = re.compile(r"\b(?:I|my|when|through|demonstrated|seeking|proven|and|the|with|from|since|of)\b", re.I)
+_PROSE_WORD = re.compile(
+    r"\b(?:I|my|when|through|demonstrated|seeking|proven|and|the|with|from|since|of)\b", re.I
+)
 
 
 def _listed_skills(text: str) -> list[SkillEvidence]:
