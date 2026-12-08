@@ -1,0 +1,231 @@
+"""Job matching, location filtering, freshness and search. Pure functions, no I/O except the sample loader.
+
+Freshness vocabulary:
+    active            seen in the latest complete refresh and not past the stale cutoff
+    stale             still listed, but not updated for more than STALE_AFTER_DAYS (an age warning only)
+    no_longer_listed  absent after a successful complete refresh of its source; never "expired",
+                      because the posting may have been filled, paused, renamed or briefly removed
+    unknown           the last refresh failed or was partial, so there is no evidence either way
+    closed            the source confirmed it closed, or a source-stated deadline has provably passed
+
+Location limits: "Remote, US", "Remote - US" and "Remote (US)" are not treated as equal, and no
+place database is used, so a region and a city cannot be told apart.
+"""
+
+import json
+import re
+import unicodedata
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from importlib.resources import files
+from typing import Literal
+
+Freshness = Literal["active", "stale", "no_longer_listed", "unknown", "closed"]
+# What the latest refresh of the listing's source reported for it.
+Observation = Literal["present", "missing_after_complete_refresh", "fetch_failed", "source_closed"]
+
+STALE_AFTER_DAYS = 30
+
+_LOCATION_ALIASES = {
+    "bangalore": "bengaluru",
+    "gurgaon": "gurugram",
+    "bombay": "mumbai",
+    "new delhi": "delhi",
+}
+
+
+class JobsError(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A stored job listing. Identity is (source, source_id)."""
+
+    source: str
+    source_id: str
+    title: str
+    company: str
+    location: str
+    deadline: str | None
+    url: str
+    skills: tuple[str, ...]
+    updated_at: datetime | None = None
+    observed: Observation = "present"
+
+
+@dataclass(frozen=True)
+class Match:
+    match_score: float
+    matched_skills: tuple[str, ...]
+    missing_skills: tuple[str, ...]
+    reason: str
+
+
+@dataclass(frozen=True)
+class JobCard:
+    source: str
+    source_id: str
+    title: str
+    company: str
+    location: str
+    deadline: str | None
+    url: str
+    match_score: float
+    matched_skills: tuple[str, ...]
+    missing_skills: tuple[str, ...]
+    reason: str
+    freshness: Freshness
+
+
+# TODO: switch to slate.domain.skills.normalize once that module lands.
+def _normalize_skill(skill: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", skill).casefold().split())
+
+
+def match(resume_skills: Iterable[str], listing: Listing) -> Match:
+    """Split the listing's distinct required skills into matched and missing, then score and explain
+    that one split. Both lists keep the listing's own wording and first-seen order."""
+    if isinstance(resume_skills, str):
+        resume_skills = [resume_skills]
+    have = {_normalize_skill(s) for s in resume_skills}
+    matched: list[str] = []
+    missing: list[str] = []
+    seen: set[str] = set()
+    for skill in listing.skills:
+        key = _normalize_skill(skill)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        (matched if key in have else missing).append(skill.strip())
+    total = len(matched) + len(missing)
+    score = round(len(matched) / total, 2) if total else 0.0
+    return Match(score, tuple(matched), tuple(missing), _reason(matched, missing))
+
+
+def _reason(matched: Sequence[str], missing: Sequence[str]) -> str:
+    total = len(matched) + len(missing)
+    if total == 0:
+        return "This listing names no required skills, so there is nothing to match against."
+    noun = "skill" if total == 1 else "skills"
+    if not matched:
+        return f"Matches none of the {total} required {noun}. Missing: {', '.join(missing)}."
+    reason = f"Matches {len(matched)} of {total} required {noun}: {', '.join(matched)}."
+    if missing:
+        reason += f" Missing: {', '.join(missing)}."
+    return reason
+
+
+def location_candidates(location: str) -> tuple[str, ...]:
+    """Every canonical place a location label names, in order, without repeats.
+
+    "Pune, Mumbai" gives ("pune", "mumbai"); separators are comma, semicolon and slash, and aliases
+    apply per part. A label starting with "remote" is kept whole, so "remote, india" stays distinct
+    from plain "remote" and a region restriction is never dropped."""
+    text = " ".join(location.casefold().split())
+    if text.startswith("remote"):
+        return (text,)
+    out: list[str] = []
+    for part in re.split(r"[,;/]", text):
+        part = _LOCATION_ALIASES.get(part.strip(), part.strip())
+        if part and part not in out:
+            out.append(part)
+    return tuple(out)
+
+
+def _require_aware(now: datetime) -> None:
+    if now.tzinfo is None:
+        raise JobsError("now_not_timezone_aware", "The current time must carry a timezone.")
+
+
+def _deadline_passed(deadline: str | None, now: datetime) -> bool:
+    """True only when the deadline is provably past. A missing, unparseable, date-only or naive
+    deadline is unknown evidence, and a listing is never closed on unknown evidence."""
+    if not deadline:
+        return False
+    try:
+        then = datetime.fromisoformat(deadline)
+    except ValueError:
+        return False
+    return then.tzinfo is not None and now > then
+
+
+def freshness(listing: Listing, now: datetime) -> Freshness:
+    """Freshness state of one listing at `now`, which must be timezone-aware."""
+    _require_aware(now)
+    if listing.observed == "source_closed" or _deadline_passed(listing.deadline, now):
+        return "closed"
+    if listing.observed == "fetch_failed":
+        return "unknown"
+    if listing.observed == "missing_after_complete_refresh":
+        return "no_longer_listed"
+    # A naive updated_at has no knowable age, so it stays active like a missing one.
+    updated = listing.updated_at
+    if updated is not None and updated.tzinfo is not None:
+        if (now - updated).total_seconds() / 86400 > STALE_AFTER_DAYS:
+            return "stale"
+    return "active"
+
+
+def search_jobs(
+    query: str,
+    location: str,
+    resume_skills: Iterable[str],
+    listings: Iterable[Listing],
+    now: datetime | None = None,
+) -> tuple[JobCard, ...]:
+    """Listings whose title or a skill contains `query` and that name the first place in `location`,
+    best match first. Ties break on (source, source_id), so the order never depends on input order."""
+    now = now or datetime.now(UTC)
+    _require_aware(now)
+    if isinstance(resume_skills, str):
+        resume_skills = [resume_skills]
+    resume_skills = list(resume_skills)
+    q = _normalize_skill(query)
+    place = location_candidates(location)[:1]
+    cards: list[JobCard] = []
+    for item in listings:
+        if q and not any(q in _normalize_skill(text) for text in (item.title, *item.skills)):
+            continue
+        if place and place[0] not in location_candidates(item.location):
+            continue
+        m = match(resume_skills, item)
+        cards.append(
+            JobCard(
+                source=item.source,
+                source_id=item.source_id,
+                title=item.title,
+                company=item.company,
+                location=item.location,
+                deadline=item.deadline,
+                url=item.url,
+                match_score=m.match_score,
+                matched_skills=m.matched_skills,
+                missing_skills=m.missing_skills,
+                reason=m.reason,
+                freshness=freshness(item, now),
+            )
+        )
+    return tuple(sorted(cards, key=lambda c: (-c.match_score, c.source, c.source_id)))
+
+
+def load_sample_listings() -> tuple[Listing, ...]:
+    """The curated sample listings the database is seeded from."""
+    data = json.loads(files("slate.domain").joinpath("data/sample_jobs.json").read_text(encoding="utf-8"))
+    return tuple(
+        Listing(
+            source=row["source"],
+            source_id=row["sourceId"],
+            title=row["title"],
+            company=row["company"],
+            location=row["location"],
+            deadline=row["deadline"],
+            url=row["url"],
+            skills=tuple(row["skills"]),
+        )
+        for row in data["listings"]
+    )
