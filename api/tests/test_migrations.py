@@ -25,6 +25,20 @@ def test_upgrade_creates_users(engine: Engine) -> None:
     }
 
 
+def test_users_hidden_from_other_roles(engine: Engine) -> None:
+    # Supabase's REST API reaches public tables as the anon and authenticated roles.
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text("create role rest_client_test"))
+            connection.execute(text("grant select, insert on users to rest_client_test"))
+            connection.execute(text("insert into users (id, is_anonymous) values (gen_random_uuid(), true)"))
+            connection.execute(text("set local role rest_client_test"))
+            assert connection.execute(text("select count(*) from users")).scalar_one() == 0
+        finally:
+            transaction.rollback()
+
+
 def test_downgrade_then_upgrade(engine: Engine, migrated_url: str) -> None:
     config = alembic_config(migrated_url)
     command.downgrade(config, "base")
