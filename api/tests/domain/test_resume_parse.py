@@ -339,10 +339,26 @@ def test_real_history_around_separate_uncertain_lines_survives() -> None:
         ("I want to pursue Master in 2027", "master"),
         ("Required Qualifications\nB.Tech", "b.tech"),
         ("Career Objective\nMBA", "mba"),
+        ("I don't have a B.Tech yet", "b.tech"),
+        ("I haven’t finished my Master", "master"),
+        ("Cannot claim a bachelor degree", "bachelor"),
     ],
 )
 def test_degree_word_in_uncertain_source_is_not_qualification_evidence(source: str, degree: str) -> None:
     assert degree not in degree_evidence("Alex Example\n" + source + "\nSkills: Python, communication")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Pursuing B.Tech in CSE, Actual College, 2023-2027",
+        "Currently studying B.Tech CSE at Actual College (2023-2027)",
+    ],
+)
+def test_degree_in_progress_is_qualification_evidence(line: str) -> None:
+    text = "Alex Example\nEducation\n" + line + "\nSkills: Python"
+    assert "b.tech" in degree_evidence(text)
+    assert len(parse_text(text).education) == 1
 
 
 def test_positive_degree_mention_remains_qualification_evidence() -> None:

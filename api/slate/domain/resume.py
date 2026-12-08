@@ -146,9 +146,10 @@ _PREVIEW_STOPS = (
     }
 )
 _QUALIFICATION_UNCERTAIN = re.compile(
-    r"\b(?:no|not|never|without|lack|lacking|unfamiliar|seeking|aspir(?:e|es|ing)|"
+    r"\b(?:no|not|never|without|lack|lacking|unfamiliar|cannot|seeking|aspir(?:e|es|ing)|"
     r"want(?:s)? to|wish(?:es)? to|plan(?:s|ning)? to|hop(?:e|es|ing) to|"
-    r"interested in|learning|learn|instruction|example|pursuing|prospective)\b",
+    r"interested in|learning|learn|exploring|instruction|example|prospective)\b"
+    r"|n['’]t\b",
     re.I,
 )
 _DEGREE = re.compile(r"(?<![a-z])(b\.?tech|m\.?tech|bca|mca|b\.?sc|m\.?sc|bachelor|master)(?![a-z])", re.I)
