@@ -152,10 +152,10 @@ _QUALIFICATION_UNCERTAIN = re.compile(
     re.I,
 )
 _DEGREE = re.compile(r"(?<![a-z])(b\.?tech|m\.?tech|bca|mca|b\.?sc|m\.?sc|bachelor|master)(?![a-z])", re.I)
-_JOB = re.compile(
-    r"(intern|developer|analyst|engineer)\b.*?(?:at|,|-)\s*([A-Za-z0-9 &.]+?)\s*(?:\((\d+)\s*months?\)|$)",
-    re.I,
-)
+_JOB_TITLE = re.compile(r"(intern|developer|analyst|engineer)\b", re.I)
+_JOB_SEPARATOR = re.compile(r"at|,|-", re.I)
+_JOB_ORG = re.compile(r" *([A-Za-z0-9 &.]+)")
+_JOB_MONTHS = re.compile(r"\((\d+) *months?\)", re.I)
 _TIP = re.compile(r"\(\s*tip\s*:", re.I)
 
 
@@ -327,16 +327,36 @@ def _history(text: str) -> tuple[tuple[Education, ...], tuple[Experience, ...]]:
                     year=int(year.group(1)) if year else None,
                 )
             )
-        job = _JOB.search(line)
+        job = _job(line)
         if job and not re.search(r"b\.?tech|bachelor", line, re.I):
-            experience.append(
-                Experience(
-                    title=job.group(1).title(),
-                    org=job.group(2).strip(),
-                    months=int(job.group(3)) if job.group(3) else None,
-                )
-            )
+            experience.append(job)
     return tuple(education), tuple(experience)
+
+
+def _job(line: str) -> Experience | None:
+    """A job title, then the first "at", "," or "-" followed only by an organisation name and an
+    optional "(N months)". A scan, not one regex, so a long line cannot backtrack quadratically."""
+    line = " ".join(line.split())
+    title = _JOB_TITLE.search(line)
+    if not title:
+        return None
+    barrier = -1
+    for separator in _JOB_SEPARATOR.finditer(line, title.end()):
+        # Every separator inside an organisation run that already failed ends at the same place.
+        if separator.end() <= barrier:
+            continue
+        org = _JOB_ORG.match(line, separator.end())
+        if not org:
+            continue
+        barrier = org.end()
+        months = _JOB_MONTHS.match(line, barrier)
+        if barrier == len(line) or months:
+            return Experience(
+                title=title.group(1).title(),
+                org=org.group(1).strip(),
+                months=int(months.group(1)) if months else None,
+            )
+    return None
 
 
 def _preview(text: str, headings: set[str]) -> SectionPreview:

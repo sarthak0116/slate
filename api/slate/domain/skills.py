@@ -118,7 +118,7 @@ _SECTION_HEADING = re.compile(
     r"^(?:education|experience|work experience|employment|projects|qualifications|"
     r"certifications|interests(?:/hobbies)?|referees|references|availability|"
     r"career objective|summary|leadership roles|formation|expérience|educación|"
-    r"experiencia|ausbildung|berufserfahrung|教育|工作经历|शिक्षा|अनुभव)\s*[:：]?\s*$",
+    r"experiencia|ausbildung|berufserfahrung|教育|工作经历|शिक्षा|अनुभव)\s*(?:[:：]\s*)?$",
     re.I,
 )
 _BULLET = re.compile(r"^[•*\-–]\s+")
@@ -227,11 +227,11 @@ def _plain_block_candidates(text: str) -> list[UncertainSkill]:
     return out[:MAX_LISTED_SKILLS]
 
 
+# Searched only in case-folded text, so it needs no IGNORECASE (which makes it about twice as slow).
 _UNCERTAIN = re.compile(
-    r"\b(?:no|not|never|without|lack|lacking|unfamiliar|cannot|\w+n['’]t|want(?:s)? to learn|"
+    r"\b(?:no|not|never|without|lack|lacking|unfamiliar|cannot|want(?:s)? to learn|"
     r"wish(?:es)? to learn|plan(?:s|ning)? to|learning|learn|seeking|exploring|studying|"
-    r"aspir(?:e|es|ing)|interested in|hop(?:e|es|ing) to|instruction)\b",
-    re.I,
+    r"aspir(?:e|es|ing)|interested in|hop(?:e|es|ing) to|instruction)\b|n['’]t\b"
 )
 _INSTRUCTION_HEADING = re.compile(
     r"^(?:required skills|desired skills|skills to learn|learning goals|"
@@ -261,11 +261,16 @@ def _review_text(text: str) -> str:
     return re.sub(r"[^\S\n]+", " ", low)
 
 
+_CONTEXT_CHARS = 300
+
+
 def _context(low: str, start: int, end: int) -> str:
-    """The clause around a match, bounded by line breaks and sentence punctuation."""
-    begin = max(low.rfind(c, 0, start) for c in "\n.!?;") + 1
-    ends = [i for i in (low.find(c, end) for c in "\n.!?;") if i >= 0]
-    return low[begin : min(ends, default=len(low))]
+    """The clause around a match, bounded by line breaks, sentence punctuation and a window of
+    _CONTEXT_CHARS on each side, so one long line cannot make every match scan the whole text."""
+    low_bound, high_bound = max(0, start - _CONTEXT_CHARS), end + _CONTEXT_CHARS
+    begin = max(low_bound, *(low.rfind(c, low_bound, start) + 1 for c in "\n.!?;"))
+    ends = [i for i in (low.find(c, end, high_bound) for c in "\n.!?;") if i >= 0]
+    return low[begin : min(ends, default=high_bound)]
 
 
 def extract_skills(text: str) -> tuple[list[SkillEvidence], list[UncertainSkill]]:
@@ -287,6 +292,8 @@ def extract_skills(text: str) -> tuple[list[SkillEvidence], list[UncertainSkill]
     for skill, patterns in _CATALOG:
         for pattern in patterns:
             for match in pattern.finditer(low):
+                if skill in accepted:
+                    break  # later mentions cannot change an accepted skill
                 e = SkillEvidence(skill, "known_phrase", match.group(0))
                 if is_uncertain(match):
                     flag(e)

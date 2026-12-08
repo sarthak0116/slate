@@ -1,4 +1,5 @@
 import hashlib
+import time
 
 import pytest
 
@@ -471,3 +472,21 @@ def test_empty_or_tip_only_text_is_refused(text: str) -> None:
         parse_text(text)
     assert caught.value.code == "resume_too_short"
     assert caught.value.message
+
+
+PATHOLOGICAL_LINES = [
+    "Education" + " " * 150_000 + "x",
+    "Skills" + " " * 150_000 + "x",
+    "Intern at " + "at " * 50_000 + "!",
+    "intern " * 21_000 + "!",
+    "Intern at Acme" + " " * 150_000 + "!",
+    "python " * 21_000,
+]
+
+
+def test_pathological_long_lines_parse_in_linear_time() -> None:
+    assert all(len(line) >= 140_000 for line in PATHOLOGICAL_LINES)
+    started = time.perf_counter()
+    for line in PATHOLOGICAL_LINES:
+        parse_text("Alex Example\n" + line)
+    assert time.perf_counter() - started < 1.0
