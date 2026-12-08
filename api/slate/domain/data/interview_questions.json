@@ -1,0 +1,91 @@
+{
+  "roles": {
+    "human_resources": {
+      "label": "Human Resources",
+      "aliases": [
+        "hr",
+        "human resources",
+        "human resource",
+        "human relations",
+        "human relation",
+        "hr generalist",
+        "hr executive",
+        "human resource management"
+      ],
+      "questions": [
+        {"topic": "hiring requirements", "text": "A hiring manager says a vacancy must be filled urgently but keeps rejecting suitable candidates. How would you clarify the requirements and move the hiring process forward?"},
+        {"topic": "conflict resolution", "text": "Tell me about a time you handled a disagreement between two people. What did you do, and how did it end?"},
+        {"topic": "confidentiality", "text": "An employee tells you something sensitive about their manager and asks you not to share it. How would you respond?"},
+        {"topic": "attendance and wellbeing", "text": "How would you handle an employee who is consistently late but says the schedule is affecting their health or caregiving responsibilities?"},
+        {"topic": "onboarding", "text": "A new hire says their onboarding has been confusing and they do not know what is expected of them. What would you do?"},
+        {"topic": "performance process", "text": "A manager wants you to dismiss an employee immediately, but the documented performance process has not been followed. How would you handle that request?"},
+        {"topic": "complaint investigation", "text": "How would you investigate a complaint of unfair treatment while protecting confidentiality and giving everyone a fair chance to respond?"},
+        {"topic": "retention", "text": "What would you look at to understand why employees are leaving a team, and how would you turn that information into action?"},
+        {"topic": "interview design", "text": "Describe how you would plan an interview process for a role when several departments disagree about the ideal candidate."},
+        {"topic": "policy communication", "text": "An employee is upset about a policy change and says HR is not listening. How would you handle the conversation?"},
+        {"topic": "fair recruitment", "text": "How would you make sure a recruitment process is fair, consistent and accessible to different candidates?"},
+        {"topic": "unpopular decisions", "text": "Tell me about a time you had to communicate an unpopular decision or policy. How did you approach it?"}
+      ]
+    },
+    "data_analyst": {
+      "label": "Data Analyst",
+      "aliases": ["data analyst", "data analytics", "data analysis"],
+      "questions": [
+        {"topic": "sql", "text": "Walk me through a SQL query you wrote to answer a business question."},
+        {"topic": "data quality", "text": "How would you check a dataset for bad data before analysing it?"},
+        {"topic": "descriptive statistics", "text": "Explain the difference between mean and median and when each misleads."},
+        {"topic": "requirements gathering", "text": "A stakeholder asks for a dashboard but cannot explain what decision it should support. How would you clarify the requirement?"},
+        {"topic": "metric discrepancies", "text": "You discover two reports show different numbers for the same metric. How would you investigate the discrepancy?"},
+        {"topic": "influencing with data", "text": "Tell me about a time your analysis changed or challenged someone's assumption."},
+        {"topic": "communicating uncertainty", "text": "How would you explain an uncertain finding to a non-technical stakeholder?"},
+        {"topic": "missing data", "text": "A dataset has many missing values in an important column. How would you decide what to do?"},
+        {"topic": "significance testing", "text": "How would you test whether a change in a metric is meaningful or just normal variation?"},
+        {"topic": "prioritisation", "text": "Describe how you would prioritise several analysis requests with the same deadline."},
+        {"topic": "report reliability", "text": "What checks would you build to make a recurring report more reliable?"},
+        {"topic": "reflection", "text": "Tell me about an analysis you would approach differently if you did it again."}
+      ]
+    },
+    "applied_scientist": {
+      "label": "Applied Scientist",
+      "aliases": ["applied scientist", "applied science", "applied research scientist"],
+      "questions": [
+        {"topic": "data quality", "text": "You are given a dataset with millions of examples and noisy labels. How would you assess data quality before training a model?"},
+        {"topic": "evaluation metrics", "text": "How would you choose an evaluation metric for an imbalanced classification problem, and what trade-offs would you consider?"},
+        {"topic": "generalisation", "text": "A model performs well on the training set but poorly on unseen data. How would you investigate and address the gap?"},
+        {"topic": "experiment design", "text": "How would you design an experiment to compare a simple baseline with a more complex machine-learning model?"},
+        {"topic": "result reliability", "text": "A research result looks promising, but the improvement is small and varies across random seeds. How would you determine whether it is reliable?"},
+        {"topic": "data leakage", "text": "How would you detect data leakage in a machine-learning pipeline?"},
+        {"topic": "data cleaning", "text": "Describe how you would handle missing values, outliers and noisy labels in a real-world dataset."},
+        {"topic": "model choice", "text": "How would you decide whether a problem needs a machine-learning model or a simpler statistical or rule-based approach?"},
+        {"topic": "subgroup performance", "text": "A model has high overall accuracy but performs poorly for one important subgroup. How would you investigate this?"},
+        {"topic": "communicating uncertainty", "text": "How would you explain a model's limitations and uncertainty to a stakeholder who wants a definitive prediction?"},
+        {"topic": "research experience", "text": "Tell me about a machine-learning or research problem you worked on. What hypothesis did you test, and how did you evaluate the result?"},
+        {"topic": "experiment prioritisation", "text": "If you had one week to improve an existing model, how would you identify the highest-value experiment to run?"}
+      ]
+    }
+  },
+  "general": [
+    {"topic": "motivation", "text": "What interests you about this role, and which part of the work do you think will challenge you most?"},
+    {"topic": "learning", "text": "Tell me about a time you had to learn something unfamiliar to complete a task."},
+    {"topic": "teamwork", "text": "Describe a disagreement you had with a teammate and how you worked through it."},
+    {"topic": "receiving feedback", "text": "Tell me about a time you received difficult feedback. What did you do with it?"},
+    {"topic": "ambiguity", "text": "Describe a task with an unclear goal. How did you decide what to do first?"},
+    {"topic": "setbacks", "text": "Tell me about a time something did not go to plan. How did you respond?"},
+    {"topic": "prioritisation", "text": "How do you decide what to prioritise when several tasks are urgent?"},
+    {"topic": "explaining ideas", "text": "Give an example of how you explained a complex idea to someone with a different background."},
+    {"topic": "pride in work", "text": "What is a piece of work you are proud of, and what specifically made it successful?"},
+    {"topic": "decisions under uncertainty", "text": "Tell me about a decision you made with incomplete information."},
+    {"topic": "ownership", "text": "Describe a situation where you had to take responsibility for a mistake."},
+    {"topic": "first months", "text": "What would you want to learn in your first three months in this role?"}
+  ],
+  "angles": [
+    "Consider the same responsibility when you have very limited time.",
+    "Now consider a case where the people involved strongly disagree.",
+    "How would your approach change if the first solution did not work?",
+    "What would you do if important information was missing?",
+    "How would you handle this if the decision affected several stakeholders?",
+    "What would you measure afterwards to check whether your approach worked?",
+    "How would you explain your decision to someone who disagreed with it?",
+    "What risks would you look for before taking action?"
+  ]
+}
