@@ -16,7 +16,7 @@ import json
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from importlib.resources import files
 from typing import Literal
 
@@ -137,10 +137,20 @@ def _require_aware(now: datetime) -> None:
 
 
 def _deadline_passed(deadline: str | None, now: datetime) -> bool:
-    """True only when the deadline is provably past. A missing, unparseable, date-only or naive
-    deadline is unknown evidence, and a listing is never closed on unknown evidence."""
+    """True only when the deadline is provably past. A missing, unparseable or naive date-time
+    deadline is unknown evidence, and a listing is never closed on unknown evidence.
+
+    A date-only deadline has passed once that date has ended in every timezone (the last one is
+    UTC-12), that is from 12:00 UTC on the next day."""
     if not deadline:
         return False
+    try:
+        day = date.fromisoformat(deadline)
+    except ValueError:
+        pass
+    else:
+        # now >= (day + 1 day) at 12:00 UTC, written without building a datetime that could overflow.
+        return (now.astimezone(UTC) - timedelta(days=1, hours=12)).date() >= day
     try:
         then = datetime.fromisoformat(deadline)
     except ValueError:

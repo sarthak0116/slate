@@ -260,8 +260,32 @@ def test_offset_timezone_compared_correctly() -> None:
 
 
 def test_unprovable_deadline_never_closes() -> None:
-    for deadline in ("2020-01-01", "2020-01-01T00:00:00", "next Friday", "", None):
+    for deadline in ("2020-01-01T00:00:00", "next Friday", "", None):
         assert freshness(listing(deadline=deadline), NOW) == "active"
+
+
+# A date-only deadline has passed once that date has ended everywhere: the next day at 12:00 UTC.
+PAST_DEADLINE = listing(source_id="j_past", deadline="2026-11-30")
+
+
+def test_date_only_deadline_open_until_its_date_ends_everywhere() -> None:
+    assert freshness(PAST_DEADLINE, datetime(2026, 11, 30, 23, 59, tzinfo=UTC)) == "active"
+    assert freshness(PAST_DEADLINE, datetime(2026, 12, 1, 11, 59, 59, 999999, tzinfo=UTC)) == "active"
+
+
+def test_date_only_deadline_closes_at_noon_utc_the_next_day() -> None:
+    assert freshness(PAST_DEADLINE, datetime(2026, 12, 1, 12, 0, tzinfo=UTC)) == "closed"
+    assert freshness(PAST_DEADLINE, datetime(2026, 12, 8, 9, 0, tzinfo=UTC)) == "closed"
+
+
+def test_date_only_deadline_boundary_ignores_the_timezone_of_now() -> None:
+    ist = timezone(timedelta(hours=5, minutes=30))
+    assert freshness(PAST_DEADLINE, datetime(2026, 12, 1, 17, 29, tzinfo=ist)) == "active"
+    assert freshness(PAST_DEADLINE, datetime(2026, 12, 1, 17, 30, tzinfo=ist)) == "closed"
+
+
+def test_latest_possible_date_only_deadline_stays_active() -> None:
+    assert freshness(listing(deadline="9999-12-31"), NOW) == "active"
 
 
 def test_naive_now_is_rejected() -> None:
@@ -316,7 +340,8 @@ def test_closed_listings_are_not_dropped() -> None:
 
 
 def test_now_defaults_to_current_time() -> None:
-    assert search_jobs("", "", [], (listing(),))[0].freshness == "active"
+    assert search_jobs("", "", [], (listing(deadline="9999-12-31"),))[0].freshness == "active"
+    assert search_jobs("", "", [], (PAST_DEADLINE,))[0].freshness == "closed"
 
 
 # Sample data
@@ -339,5 +364,10 @@ def test_sample_search_breakdown_and_filters() -> None:
 
 
 def test_sample_listings_are_active() -> None:
-    # Sample deadlines are date-only, so they never prove a close.
     assert {c.freshness for c in search_jobs("", "", [], load_sample_listings(), now=NOW)} == {"active"}
+
+
+def test_sample_listings_are_active_today() -> None:
+    # The demo runs on these listings, so none may show closed in the current demo period.
+    today = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+    assert {c.freshness for c in search_jobs("", "", [], load_sample_listings(), now=today)} == {"active"}

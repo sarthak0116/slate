@@ -6,7 +6,7 @@
       "title": "Data Analyst",
       "company": "ExampleCo",
       "location": "Indore",
-      "deadline": "2026-11-30",
+      "deadline": "2027-02-28",
       "url": "https://example.com/jobs/001",
       "skills": ["python", "sql", "excel", "statistics"]
     },
@@ -16,7 +16,7 @@
       "title": "Backend Developer Intern",
       "company": "Lumen Labs",
       "location": "Remote",
-      "deadline": "2026-12-05",
+      "deadline": "2027-03-05",
       "url": "https://example.com/jobs/002",
       "skills": ["python", "fastapi", "postgresql", "git"]
     },
@@ -26,7 +26,7 @@
       "title": "Frontend Developer",
       "company": "Pixelwork",
       "location": "Bhopal",
-      "deadline": "2026-12-10",
+      "deadline": "2027-03-10",
       "url": "https://example.com/jobs/003",
       "skills": ["javascript", "react", "typescript", "css"]
     },
@@ -36,7 +36,7 @@
       "title": "Machine Learning Engineer",
       "company": "Northwind AI",
       "location": "Indore",
-      "deadline": "2026-12-15",
+      "deadline": "2027-03-15",
       "url": "https://example.com/jobs/004",
       "skills": ["python", "pytorch", "statistics", "sql"]
     },
@@ -46,7 +46,7 @@
       "title": "Business Analyst",
       "company": "Ledgerly",
       "location": "Pune",
-      "deadline": "2026-12-01",
+      "deadline": "2027-03-01",
       "url": "https://example.com/jobs/005",
       "skills": ["sql", "excel", "communication", "tableau"]
     }
