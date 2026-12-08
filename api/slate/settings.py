@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     supabase_jwks_url: str | None = None
     supabase_audience: str = "authenticated"
     cors_origins: Annotated[list[str], NoDecode] = []
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.8-flash"
 
     @field_validator("cors_origins", mode="before")
     @classmethod
