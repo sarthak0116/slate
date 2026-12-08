@@ -14,7 +14,6 @@ place database is used, so a region and a city cannot be told apart.
 
 import json
 import re
-import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,6 +21,7 @@ from importlib.resources import files
 from typing import Literal
 
 from slate.domain.errors import DomainError
+from slate.domain.skills import normalize
 
 Freshness = Literal["active", "stale", "no_longer_listed", "unknown", "closed"]
 # What the latest refresh of the listing's source reported for it.
@@ -81,22 +81,17 @@ class JobCard:
     freshness: Freshness
 
 
-# TODO: switch to slate.domain.skills.normalize once that module lands.
-def _normalize_skill(skill: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", skill).casefold().split())
-
-
 def match(resume_skills: Iterable[str], listing: Listing) -> Match:
     """Split the listing's distinct required skills into matched and missing, then score and explain
     that one split. Both lists keep the listing's own wording and first-seen order."""
     if isinstance(resume_skills, str):
         resume_skills = [resume_skills]
-    have = {_normalize_skill(s) for s in resume_skills}
+    have = {normalize(s) for s in resume_skills}
     matched: list[str] = []
     missing: list[str] = []
     seen: set[str] = set()
     for skill in listing.skills:
-        key = _normalize_skill(skill)
+        key = normalize(skill)
         if not key or key in seen:
             continue
         seen.add(key)
@@ -184,11 +179,11 @@ def search_jobs(
     if isinstance(resume_skills, str):
         resume_skills = [resume_skills]
     resume_skills = list(resume_skills)
-    q = _normalize_skill(query)
+    q = normalize(query)
     place = location_candidates(location)[:1]
     cards: list[JobCard] = []
     for item in listings:
-        if q and not any(q in _normalize_skill(text) for text in (item.title, *item.skills)):
+        if q and not any(q in normalize(text) for text in (item.title, *item.skills)):
             continue
         if place and place[0] not in location_candidates(item.location):
             continue

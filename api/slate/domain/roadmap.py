@@ -6,9 +6,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from importlib.resources import files
 
-# TODO: switch to slate.domain.skills.normalize once that module lands.
 from slate.domain.jobs import JobsError, Listing
-from slate.domain.jobs import _normalize_skill as normalize_skill
+from slate.domain.skills import normalize as normalize_skill
 
 
 @dataclass(frozen=True)

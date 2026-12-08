@@ -62,6 +62,12 @@ def test_case_and_whitespace_ignored_on_both_sides() -> None:
     assert match(["machine  learning"], listing(["Machine Learning"])).missing_skills == ()
 
 
+def test_skills_normalize_like_the_skill_catalog() -> None:
+    # One normalizer for resume and listing skills: dash variants fold to "-", as in slate.domain.skills.
+    assert match(["ci-cd"], listing(["CI\u2013CD"])).matched_skills == ("CI\u2013CD",)
+    assert ids(search_jobs("ci-cd", "", [], (listing(["CI\u2014CD"], source_id="jd"),), now=NOW)) == ["jd"]
+
+
 def test_listing_wording_is_kept_but_trimmed() -> None:
     assert match(["excel"], listing([" excel "])).matched_skills == ("excel",)
 

@@ -41,6 +41,11 @@ def test_resume_skills_match_ignoring_case_and_whitespace() -> None:
     ]
 
 
+def test_skills_normalize_like_the_skill_catalog() -> None:
+    listings = (listing("1", "Data Analyst", ["CI\u2013CD"]),)
+    assert build_roadmap(["ci-cd"], "Data Analyst", listings, LEARNING) == ()
+
+
 def test_skill_repeated_in_one_listing_counts_once() -> None:
     listings = (
         listing("1", "Analyst", ["excel", "Excel", "excel"]),
