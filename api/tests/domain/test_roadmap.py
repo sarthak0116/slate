@@ -72,6 +72,14 @@ def test_same_input_same_output_regardless_of_listing_order() -> None:
     assert first == build_roadmap(["git"], "Analyst", tuple(reversed(LISTINGS)), LEARNING)
 
 
+def test_role_matches_whole_title_tokens_only() -> None:
+    listings = (listing("1", "Retail Analyst", ["excel"]),)
+    with pytest.raises(JobsError) as err:
+        build_roadmap([], "AI", listings, LEARNING)
+    assert err.value.code == "role_unknown"
+    assert [m.skill for m in build_roadmap([], "analyst", listings, LEARNING)] == ["excel"]
+
+
 @pytest.mark.parametrize("role", ["Underwater Basket Weaver", "", "   "])
 def test_unknown_role_raises_role_unknown(role: str) -> None:
     with pytest.raises(JobsError) as err:

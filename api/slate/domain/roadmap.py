@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from importlib.resources import files
 
-from slate.domain.jobs import JobsError, Listing
+from slate.domain.jobs import JobsError, Listing, phrase_pattern
 from slate.domain.skills import normalize as normalize_skill
 
 
@@ -40,10 +40,11 @@ def build_roadmap(
 ) -> tuple[Milestone, ...]:
     """One milestone per missing skill, most-requested first, ties broken by skill name.
 
-    The role's listings are those whose title contains the role. A skill counts once per listing."""
+    The role's listings are those whose title contains the role as whole words. A skill counts once
+    per listing."""
     role = " ".join(target_role.split())
-    key = normalize_skill(role)
-    role_listings = [item for item in listings if key and key in normalize_skill(item.title)]
+    key = phrase_pattern(role) if normalize_skill(role) else None
+    role_listings = [item for item in listings if key and key.search(normalize_skill(item.title))]
     if not role_listings:
         raise JobsError("role_unknown", "No listings match that target role.")
     if isinstance(resume_skills, str):

@@ -140,10 +140,15 @@ def test_new_delhi_is_delhi() -> None:
 
 
 def test_remote_region_restriction_is_kept() -> None:
-    assert location_candidates("Remote, US") == ("remote, us",)
+    assert location_candidates("Remote, US") == ("remote us", "us")
     assert location_candidates("Remote, US") != location_candidates("Remote, India")
     assert location_candidates("Remote") == ("remote",)
-    assert location_candidates("remote,  us") == ("remote, us",)
+    assert location_candidates("remote,  us") == ("remote us", "us")
+
+
+def test_remote_is_tied_to_its_region_in_either_order() -> None:
+    assert location_candidates("India, Remote") == location_candidates("Remote, India")
+    assert location_candidates("Remote / Mumbai") == ("remote mumbai", "mumbai")
 
 
 def test_duplicates_removed_order_kept() -> None:
@@ -196,6 +201,20 @@ def test_plain_remote_does_not_match_remote_with_region() -> None:
     remote_india = (listing(source_id="j_rin", location="Remote, India"),)
     assert search_location("Remote", remote_india) == []
     assert search_location("remote, india", remote_india) == ["j_rin"]
+
+
+def test_remote_with_region_matches_in_either_order() -> None:
+    labels = (
+        listing(source_id="j_ri", location="Remote, India"),
+        listing(source_id="j_ir", location="India, Remote"),
+    )
+    assert search_location("Remote", labels) == []
+    assert search_location("Remote India", labels) == ["j_ir", "j_ri"]
+    assert search_location("India", labels) == ["j_ir", "j_ri"]
+
+
+def test_remote_or_city_label_matches_the_city() -> None:
+    assert search_location("Mumbai", (listing(source_id="j_rm", location="Remote / Mumbai"),)) == ["j_rm"]
 
 
 def test_remote_is_never_matched_by_a_place() -> None:
@@ -312,6 +331,14 @@ def test_query_matches_title_or_skill_ignoring_case() -> None:
     assert ids(search_jobs("python", "", [], listings, now=NOW)) == ["jx"]
     assert ids(search_jobs("  BACKEND ", "", [], listings, now=NOW)) == ["jx"]
     assert search_jobs("zzzz", "", [], listings, now=NOW) == ()
+
+
+def test_query_matches_whole_tokens_only() -> None:
+    listings = (listing(["JavaScript"], source_id="js", title="Frontend Developer"),)
+    assert search_jobs("java", "", [], listings, now=NOW) == ()
+    assert ids(search_jobs("javascript", "", [], listings, now=NOW)) == ["js"]
+    assert ids(search_jobs("frontend developer", "", [], listings, now=NOW)) == ["js"]
+    assert search_jobs("front", "", [], listings, now=NOW) == ()
 
 
 def test_sorted_by_score_then_identity() -> None:

@@ -118,17 +118,25 @@ def location_candidates(location: str) -> tuple[str, ...]:
     """Every canonical place a location label names, in order, without repeats.
 
     "Pune, Mumbai" gives ("pune", "mumbai"); separators are comma, semicolon and slash, and aliases
-    apply per part. A label starting with "remote" is kept whole, so "remote, india" stays distinct
-    from plain "remote" and a region restriction is never dropped."""
+    apply per part. A "remote" part is tied to each other part as its region, in either order:
+    "Remote, India" and "India, Remote" both give ("remote india", "india"), so a plain "remote"
+    search never drops a region restriction. A region and a city cannot be told apart, so
+    "Remote / Mumbai" gives ("remote mumbai", "mumbai") the same way."""
     text = " ".join(location.casefold().split())
-    if text.startswith("remote"):
-        return (text,)
-    out: list[str] = []
+    parts: list[str] = []
     for part in re.split(r"[,;/]", text):
         part = _LOCATION_ALIASES.get(part.strip(), part.strip())
-        if part and part not in out:
-            out.append(part)
-    return tuple(out)
+        if part and part not in parts:
+            parts.append(part)
+    if "remote" not in parts or len(parts) == 1:
+        return tuple(parts)
+    places = [part for part in parts if part != "remote"]
+    return (*(f"remote {place}" for place in places), *places)
+
+
+def phrase_pattern(phrase: str) -> re.Pattern[str]:
+    """Finds the normalized phrase as whole tokens only, so "java" never matches "javascript"."""
+    return re.compile(r"(?<![\w+#])" + re.escape(normalize(phrase)) + r"(?![\w+#])")
 
 
 def _require_aware(now: datetime) -> None:
@@ -182,18 +190,19 @@ def search_jobs(
     listings: Iterable[Listing],
     now: datetime | None = None,
 ) -> tuple[JobCard, ...]:
-    """Listings whose title or a skill contains `query` and that name the first place in `location`,
-    best match first. Ties break on (source, source_id), so the order never depends on input order."""
+    """Listings whose title or a skill contains `query` as whole words and that name the first place in
+    `location`, best match first. Ties break on (source, source_id), so the order never depends on
+    input order."""
     now = now or datetime.now(UTC)
     _require_aware(now)
     if isinstance(resume_skills, str):
         resume_skills = [resume_skills]
     resume_skills = list(resume_skills)
-    q = normalize(query)
+    q = phrase_pattern(query) if normalize(query) else None
     place = location_candidates(location)[:1]
     cards: list[JobCard] = []
     for item in listings:
-        if q and not any(q in normalize(text) for text in (item.title, *item.skills)):
+        if q and not any(q.search(normalize(text)) for text in (item.title, *item.skills)):
             continue
         if place and place[0] not in location_candidates(item.location):
             continue
