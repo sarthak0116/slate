@@ -50,3 +50,43 @@ def test_spec_negated_and_aspirational_examples_are_uncertain(text: str, skill: 
     skills, uncertain = extract_skills(text)
     assert skill not in {e.skill for e in skills}
     assert skill in {u.skill for u in uncertain}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I don't know Docker.",
+        "I don’t know Docker.",
+        "I cannot use Docker yet.",
+        "Planning to use Docker next year.",
+        "I plan to try Docker.",
+        "Exploring Docker on weekends.",
+        "Studying Docker.",
+        "Hoping to use Docker at work.",
+        "Skills I want to learn:\n- Docker",
+        "Currently learning:\n- Docker",
+        "Skills: Python\nCurrently learning:\n- Git\n- Docker",
+    ],
+)
+def test_contracted_planned_and_learning_mentions_are_uncertain(text: str) -> None:
+    skills, uncertain = extract_skills(text)
+    assert "docker" not in {e.skill for e in skills}
+    assert "docker" in {u.skill for u in uncertain}
+
+
+def test_uncertain_heading_block_ends_at_a_blank_line_or_heading() -> None:
+    skills, _ = extract_skills("Currently learning:\n- Docker\n\nUsed Git daily.")
+    assert {e.skill for e in skills} == {"git"}
+    skills, _ = extract_skills("Currently learning:\n- Docker\nExperience\nUsed Git daily.")
+    assert {e.skill for e in skills} == {"git"}
+
+
+def test_heading_with_words_before_its_colon_does_not_open_a_skills_list() -> None:
+    skills, _ = extract_skills("Skills I want to learn:\n- wound care")
+    assert "wound care" not in {e.skill for e in skills}
+
+
+def test_listed_skill_is_not_confirmed_by_a_longer_word() -> None:
+    skills, uncertain = extract_skills("Skills: Java, no experience\nJavaScript: daily use")
+    assert {e.skill for e in skills} == {"javascript"}
+    assert "java" in {u.skill for u in uncertain}

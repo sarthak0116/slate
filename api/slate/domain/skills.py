@@ -107,10 +107,11 @@ def canonical_skill(phrase: str) -> str | None:
     return None if find_known_skills(value) else value
 
 
-# Explicit section labels, not a promise of language understanding.
+# Explicit section labels, not a promise of language understanding. Inline items need a colon, so
+# "Skills I want to learn:" is not a skills heading.
 _SKILL_HEADING = re.compile(
     r"^(?:key skills|technical skills|core skills|professional skills|skills|"
-    r"competencies|compétences|habilidades|fähigkeiten|技能|कौशल)\s*[:：]?\s*(.*)$",
+    r"competencies|compétences|habilidades|fähigkeiten|技能|कौशल)(?:\s*[:：]\s*|\s*$)(.*)$",
     re.I,
 )
 _SECTION_HEADING = re.compile(
@@ -146,14 +147,14 @@ def _listed_skills(text: str) -> list[SkillEvidence]:
             active = False
             continue
         elif active:
+            # An unknown heading ends the section rather than consuming its text.
+            if line.endswith((":", "：")):
+                active = False
+                continue
             # Wrapped narrative continuation lines are not standalone list items.
             if not _BULLET.match(line) and not _LIST_SEPARATOR.search(line):
                 continue
             content = re.sub(r"^[•*\-–]\s*", "", line)
-            # An unknown heading ends the section rather than consuming its text.
-            if content.endswith((":", "：")):
-                active = False
-                continue
         else:
             continue
         for part in _LIST_SEPARATOR.split(content):
@@ -227,8 +228,8 @@ def _plain_block_candidates(text: str) -> list[UncertainSkill]:
 
 
 _UNCERTAIN = re.compile(
-    r"\b(?:no|not|never|without|lack|lacking|unfamiliar|want(?:s)? to learn|"
-    r"wish(?:es)? to learn|plan(?:s|ning)? to learn|learning|learn|seeking|"
+    r"\b(?:no|not|never|without|lack|lacking|unfamiliar|cannot|\w+n['’]t|want(?:s)? to learn|"
+    r"wish(?:es)? to learn|plan(?:s|ning)? to|learning|learn|seeking|exploring|studying|"
     r"aspir(?:e|es|ing)|interested in|hop(?:e|es|ing) to|instruction)\b",
     re.I,
 )
@@ -240,15 +241,21 @@ _INSTRUCTION_HEADING = re.compile(
 
 
 def _review_text(text: str) -> str:
-    """Normalized text that keeps line breaks and tags lines inside instruction sections."""
-    instruction, lines = False, []
+    """Normalized text that keeps line breaks and tags lines inside instruction sections.
+
+    A heading such as "Currently learning:" also tags the block under it, up to the next heading
+    or blank line. The tag is a word _UNCERTAIN matches, so no tagged mention is counted."""
+    instruction, aspiration, lines = False, False, []
     for raw in text.splitlines():
         line = raw.strip()
+        heading = bool(_SKILL_HEADING.fullmatch(line) or _SECTION_HEADING.fullmatch(line))
         if _INSTRUCTION_HEADING.fullmatch(line):
             instruction = True
-        elif _SKILL_HEADING.fullmatch(line) or _SECTION_HEADING.fullmatch(line):
+        elif heading:
             instruction = False
-        lines.append(("instruction: " if instruction else "") + line)
+        if not line or heading or line.endswith((":", "：")):
+            aspiration = line.endswith((":", "：")) and bool(_UNCERTAIN.search(normalize(line)))
+        lines.append(("instruction: " if instruction or aspiration else "") + line)
     low = unicodedata.normalize("NFKC", "\n".join(lines)).casefold()
     low = re.sub(r"[‐-―]", "-", low)
     return re.sub(r"[^\S\n]+", " ", low)
@@ -288,7 +295,7 @@ def extract_skills(text: str) -> tuple[list[SkillEvidence], list[UncertainSkill]
     for e in _listed_skills(text):
         if e.skill in accepted:
             continue
-        pattern = re.compile(re.escape(normalize(e.evidence)).replace(r"\ ", r"\s+"))
+        pattern = _phrase_pattern(normalize(e.evidence))
         if any(not is_uncertain(m) for m in pattern.finditer(low)):
             accepted[e.skill] = e
         else:
