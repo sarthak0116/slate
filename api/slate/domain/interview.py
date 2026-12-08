@@ -7,8 +7,8 @@ layer can store one row per session and one row per turn.
 import json
 import math
 import re
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +35,8 @@ def _questions(raw: list[dict[str, Any]]) -> tuple[Question, ...]:
 
 _ROLE_BANKS = {key: _questions(role["questions"]) for key, role in _DATA["roles"].items()}
 _ALIASES: dict[str, str] = {alias: key for key, role in _DATA["roles"].items() for alias in role["aliases"]}
+_GENERAL = _questions(_DATA["general"])
+_ANGLES: tuple[str, ...] = tuple(_DATA["angles"])
 
 
 def _words(text: str) -> list[str]:
@@ -278,4 +280,149 @@ def estimate_delivery(metrics: DeliveryMetrics, answer_words: int) -> DeliveryEs
             "Maintain this speaking pace." if 100 <= wpm <= 170 else "Aim for a steady, conversational pace.",
             "Reduce repeated filler words." if filler_heavy else "Keep filler words limited.",
         ),
+    )
+
+
+COACH_MODE = "deterministic_fallback"
+_MODES = ("text", "voice")
+_MAX_ANSWER_CHARS = 20_000
+_MAX_CARRIED = 5
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One interview_turns row. The last turn of an open session is the pending question."""
+
+    question: str
+    topic: str
+    is_follow_up: bool
+    answer: str | None = None
+    review: AnswerReview | None = None
+    delivery_metrics: DeliveryMetrics | None = None
+    delivery: DeliveryEstimate | None = None
+
+
+@dataclass(frozen=True)
+class Session:
+    role: str
+    role_key: str
+    mode: str
+    carried_weak_areas: tuple[str, ...]
+    turns: tuple[Turn, ...]
+    ended: bool = False
+    coach_mode: str = COACH_MODE
+
+
+@dataclass(frozen=True)
+class Feedback:
+    summary: str
+    average_score: float
+    weak_areas: tuple[str, ...]
+    strengths: tuple[str, ...]
+    improvements: tuple[str, ...]
+    answer_reviews: tuple[Turn, ...]
+    carried_weak_areas: tuple[str, ...]
+    coach_mode: str = COACH_MODE
+
+
+def _next_question(role_key: str, carried: tuple[str, ...], asked: set[str]) -> Question:
+    """Earlier weak areas first, then the role bank, then general questions, then varied scenarios."""
+    pool = _ROLE_BANKS[role_key] + _GENERAL
+    for area in carried:
+        for q in pool:
+            if q.topic == area and q.text not in asked:
+                return q
+    for q in pool:
+        if q.text not in asked:
+            return q
+    bank = _ROLE_BANKS[role_key]
+    i = 0
+    while True:
+        base = bank[(i // len(_ANGLES)) % len(bank)]
+        cycle = i // (len(_ANGLES) * len(bank))
+        text = f"{_ANGLES[i % len(_ANGLES)]} {base.text}" + (f" (variation {cycle + 1})" if cycle else "")
+        if text not in asked:
+            return Question(text, base.topic)
+        i += 1
+
+
+def start_session(target_role: str, mode: str, past_weak_areas: Sequence[str] = ()) -> Session:
+    """past_weak_areas: weak areas from earlier sessions for the same role key."""
+    role_key = resolve_role(target_role)
+    if mode not in _MODES:
+        raise InterviewError("invalid_mode", "Interview mode must be text or voice.")
+    cleaned = (area.strip().lower() for area in past_weak_areas)
+    carried = tuple(dict.fromkeys(area for area in cleaned if area))[:_MAX_CARRIED]
+    first = _next_question(role_key, carried, set())
+    return Session(
+        role=target_role.strip(),
+        role_key=role_key,
+        mode=mode,
+        carried_weak_areas=carried,
+        turns=(Turn(first.text, first.topic, is_follow_up=False),),
+    )
+
+
+def current_turn(session: Session) -> Turn | None:
+    last = session.turns[-1]
+    return None if session.ended or last.answer is not None else last
+
+
+def answer_question(session: Session, text: str, delivery_metrics: object = None) -> Session:
+    turn = current_turn(session)
+    if turn is None:
+        raise InterviewError("interview_ended", "This interview has ended.")
+    answer = text.strip()
+    if not answer:
+        raise InterviewError("answer_empty", "The answer is empty.")
+    if len(answer) > _MAX_ANSWER_CHARS:
+        raise InterviewError("answer_too_long", f"Answers are limited to {_MAX_ANSWER_CHARS} characters.")
+    metrics = delivery = None
+    if delivery_metrics is not None:
+        if session.mode != "voice":
+            raise InterviewError(
+                "invalid_delivery_metrics", "Delivery metrics are only accepted in voice mode."
+            )
+        metrics = parse_delivery_metrics(delivery_metrics)
+        delivery = estimate_delivery(metrics, len(_words(answer)))
+
+    review = score_answer(session.role_key, turn.question, answer, allow_follow_up=not turn.is_follow_up)
+    asked = {t.question for t in session.turns}
+    if review.follow_up in asked:
+        review = replace(review, follow_up=None)
+    answered = Turn(turn.question, turn.topic, turn.is_follow_up, answer, review, metrics, delivery)
+    if review.follow_up is not None:
+        nxt = Turn(review.follow_up, turn.topic, is_follow_up=True)
+    else:
+        q = _next_question(session.role_key, session.carried_weak_areas, asked)
+        nxt = Turn(q.text, q.topic, is_follow_up=False)
+    return replace(session, turns=(*session.turns[:-1], answered, nxt))
+
+
+def end_session(session: Session) -> Session:
+    return session if session.ended else replace(session, ended=True)
+
+
+def build_feedback(session: Session) -> Feedback:
+    reviewed = [(t, t.review) for t in session.turns if t.review is not None]
+    scores = [review.score for _, review in reviewed]
+    average = round(sum(scores) / len(scores), 1) if scores else 0.0
+    weak = tuple(dict.fromkeys(t.topic for t, review in reviewed if review.score <= 2))
+    practised = {t.topic for t, _ in reviewed}
+    carried = session.carried_weak_areas
+    improved = [f"Improved on {a} since last session." for a in carried if a in practised and a not in weak]
+    still_weak = [f"Keep practising {a}: it was a weak area last time too." for a in carried if a in weak]
+    strengths = [*improved, *(s for _, review in reviewed for s in review.strengths)]
+    improvements = [*still_weak, *(i for _, review in reviewed for i in review.improvements)]
+    summary = f"{len(reviewed)} answer(s) recorded; average score {average}/5."
+    if carried:
+        summary += f" Carried over from earlier sessions: {', '.join(carried)}."
+    return Feedback(
+        summary=summary,
+        average_score=average,
+        weak_areas=weak,
+        strengths=tuple(dict.fromkeys(strengths))[:8],
+        improvements=tuple(dict.fromkeys(improvements))[:8],
+        answer_reviews=tuple(t for t, _ in reviewed),
+        carried_weak_areas=carried,
     )
