@@ -5,7 +5,9 @@ layer can store one row per session and one row per turn.
 """
 
 import json
+import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -191,3 +193,89 @@ def score_answer(role_key: str, question: str, answer: str, allow_follow_up: boo
     if allow_follow_up and gap is not None and anchor is not None:
         follow_up = f'You mentioned "{anchor}". {_FOLLOW_UPS[gap]}'
     return AnswerReview(score, reasons, feedback, tuple(strengths), tuple(improvements), follow_up)
+
+
+# Inclusive bounds for the numbers the browser computes locally. Raw audio never reaches us.
+_METRIC_BOUNDS = {
+    "wordsPerMinute": (0.0, 600.0),
+    "pauseRatio": (0.0, 1.0),
+    "fillerWords": (0.0, 1000.0),
+    "volumeVariation": (0.0, 1.0),
+    "pitchRange": (0.0, 500.0),
+}
+
+
+@dataclass(frozen=True)
+class DeliveryMetrics:
+    words_per_minute: float
+    pause_ratio: float
+    filler_words: int
+    volume_variation: float
+    pitch_range: float
+
+
+@dataclass(frozen=True)
+class DeliveryEstimate:
+    score: int
+    note: str
+    improvements: tuple[str, ...]
+    method: str = "rule_based"
+
+
+def _invalid_metrics(message: str) -> InterviewError:
+    return InterviewError("invalid_delivery_metrics", message)
+
+
+def parse_delivery_metrics(raw: object) -> DeliveryMetrics:
+    if not isinstance(raw, Mapping):
+        raise _invalid_metrics("Delivery metrics must be an object.")
+    if set(raw) != set(_METRIC_BOUNDS):
+        raise _invalid_metrics(
+            "Delivery metrics must have exactly these keys: " + ", ".join(_METRIC_BOUNDS) + "."
+        )
+    values: dict[str, float] = {}
+    for key, (low, high) in _METRIC_BOUNDS.items():
+        value = raw[key]
+        # Ints are always finite; math.isfinite would overflow on a huge one.
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise _invalid_metrics(f"Delivery metric {key} must be a finite number.")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise _invalid_metrics(f"Delivery metric {key} must be a finite number.")
+        if not low <= value <= high:
+            raise _invalid_metrics(f"Delivery metric {key} must be between {low:g} and {high:g}.")
+        values[key] = float(value)
+    if not values["fillerWords"].is_integer():
+        raise _invalid_metrics("Delivery metric fillerWords must be a whole number.")
+    return DeliveryMetrics(
+        words_per_minute=values["wordsPerMinute"],
+        pause_ratio=values["pauseRatio"],
+        filler_words=int(values["fillerWords"]),
+        volume_variation=values["volumeVariation"],
+        pitch_range=values["pitchRange"],
+    )
+
+
+def estimate_delivery(metrics: DeliveryMetrics, answer_words: int) -> DeliveryEstimate:
+    """Score pace, pauses and filler words only. Volume and pitch are stored but not judged."""
+    wpm = metrics.words_per_minute
+    filler_heavy = metrics.filler_words / max(1, answer_words) > 0.06
+    score = 3
+    if 100 <= wpm <= 170:
+        score += 1
+    elif wpm < 70 or wpm > 210:
+        score -= 1
+    if filler_heavy:
+        score -= 1
+    if metrics.pause_ratio > 0.55 or metrics.pause_ratio < 0.03:
+        score -= 1
+    return DeliveryEstimate(
+        score=max(1, min(5, score)),
+        note=(
+            "Rule-based estimate from pace, pauses and filler-word frequency. Treat it as coaching "
+            "guidance, not a personality or confidence assessment."
+        ),
+        improvements=(
+            "Maintain this speaking pace." if 100 <= wpm <= 170 else "Aim for a steady, conversational pace.",
+            "Reduce repeated filler words." if filler_heavy else "Keep filler words limited.",
+        ),
+    )
