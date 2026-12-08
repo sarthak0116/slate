@@ -1,19 +1,27 @@
-import Link from "next/link";
+import { ThemeSwitch } from "./ThemeSwitch";
+import { NavLinks } from "./NavLinks";
 
-export function Nav() {
+/** nav-centre (dealt): the name left, four words in the middle, theme, sign-in and the main action right. */
+export function Nav({ home = true }: { home?: boolean }) {
   return (
-    <header className="nav">
-      <div className="wrap nav-inner">
-        <Link href="/" className="wordmark" aria-label="Slate home">
-          <span className="wordmark-tile" aria-hidden="true" />
+    <header className="nav nav--centre">
+      <div className="wrap nav__bar">
+        <a className="skip-link" href="#top">Skip to content</a>
+        <a className="nav__logo" translate="no" href={home ? "#top" : "/"}>
+          <span className="mark" data-mark="dots" aria-hidden="true" />
           Slate
-        </Link>
-        <nav className="nav-links" aria-label="Sections">
-          <a href="#fit">Try it</a>
-          <a href="#how">How it works</a>
-          <a href="#promise">What it won&apos;t do</a>
-        </nav>
-        <Link href="/signin" className="btn btn-ink nav-cta">Use Slate</Link>
+        </a>
+        <NavLinks home={home} />
+        <div className="nav__actions">
+          <ThemeSwitch />
+          <a className="nav__link" href="/signin">Sign in</a>
+          <a className="btn btn--primary" href="/signin?new=1">Start with your resume</a>
+        </div>
+        <button className="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M2 5h14M2 13h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        </button>
       </div>
     </header>
   );

@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local design-tool state (a headless Chrome profile and check screenshots)
+/.taste-skill/
+/.playwright-cli/

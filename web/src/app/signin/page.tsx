@@ -1,25 +1,22 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Suspense } from "react";
+import { Nav } from "@/components/Nav";
 import { AuthCard } from "@/components/AuthCard";
 
 export const metadata: Metadata = {
   title: "Sign in to Slate",
+  description: "Sign in or create a Slate account to keep your resumes, drafts and interview practice.",
 };
 
 export default function SignIn() {
   return (
-    <div className="auth">
-      <header className="nav">
-        <div className="wrap nav-inner">
-          <Link href="/" className="wordmark" aria-label="Slate home">
-            <span className="wordmark-tile" aria-hidden="true" />
-            Slate
-          </Link>
-        </div>
-      </header>
-      <main className="auth-main">
-        <AuthCard />
+    <>
+      <Nav home={false} />
+      <main id="top" className="auth">
+        <Suspense>
+          <AuthCard />
+        </Suspense>
       </main>
-    </div>
+    </>
   );
 }

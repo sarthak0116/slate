@@ -1,0 +1,717 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T09:58:07+00:00",
+  "title": "Design System: Slate",
+  "extensions": {
+    "colorMeta": {
+      "putty-blue": {
+        "role": "neutral",
+        "displayName": "Putty Blue",
+        "canonical": "#c3d7e5",
+        "tonalRamp": [
+          "oklch(15% 0.013 238)",
+          "oklch(26% 0.018 238)",
+          "oklch(38% 0.022 238)",
+          "oklch(50% 0.027 238)",
+          "oklch(62% 0.026 238)",
+          "oklch(74% 0.021 238)",
+          "oklch(85% 0.017 238)",
+          "oklch(95% 0.013 238)"
+        ]
+      },
+      "putty-blue-surface": {
+        "role": "neutral",
+        "displayName": "Putty Blue Surface",
+        "canonical": "#d0e0eb",
+        "tonalRamp": [
+          "oklch(15% 0.010 238)",
+          "oklch(26% 0.014 238)",
+          "oklch(38% 0.018 238)",
+          "oklch(50% 0.021 238)",
+          "oklch(62% 0.021 238)",
+          "oklch(74% 0.017 238)",
+          "oklch(85% 0.014 238)",
+          "oklch(95% 0.010 238)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#141414",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(50% 0.000 90)",
+          "oklch(62% 0.000 90)",
+          "oklch(74% 0.000 90)",
+          "oklch(85% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "slate-muted": {
+        "role": "neutral",
+        "displayName": "Slate Muted",
+        "canonical": "#4a5068",
+        "tonalRamp": [
+          "oklch(15% 0.018 274)",
+          "oklch(26% 0.024 274)",
+          "oklch(38% 0.031 274)",
+          "oklch(50% 0.038 274)",
+          "oklch(62% 0.037 274)",
+          "oklch(74% 0.030 274)",
+          "oklch(85% 0.024 274)",
+          "oklch(95% 0.018 274)"
+        ]
+      },
+      "deep-teal": {
+        "role": "primary",
+        "displayName": "Deep Teal",
+        "canonical": "#0f5257",
+        "tonalRamp": [
+          "oklch(15% 0.029 203)",
+          "oklch(26% 0.038 203)",
+          "oklch(38% 0.048 203)",
+          "oklch(50% 0.059 203)",
+          "oklch(62% 0.057 203)",
+          "oklch(74% 0.047 203)",
+          "oklch(85% 0.037 203)",
+          "oklch(95% 0.029 203)"
+        ]
+      },
+      "deep-teal-ink": {
+        "role": "primary",
+        "displayName": "Deep Teal Ink",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(62% 0 0)",
+          "oklch(74% 0 0)",
+          "oklch(85% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "inverse-surface": {
+        "role": "neutral",
+        "displayName": "Inverse Surface",
+        "canonical": "#1e1f20",
+        "tonalRamp": [
+          "oklch(15% 0.001 248)",
+          "oklch(26% 0.001 248)",
+          "oklch(38% 0.002 248)",
+          "oklch(50% 0.002 248)",
+          "oklch(62% 0.002 248)",
+          "oklch(74% 0.002 248)",
+          "oklch(85% 0.001 248)",
+          "oklch(95% 0.001 248)"
+        ]
+      },
+      "inverse-muted": {
+        "role": "neutral",
+        "displayName": "Inverse Muted",
+        "canonical": "#808b94",
+        "tonalRamp": [
+          "oklch(15% 0.008 243)",
+          "oklch(26% 0.011 243)",
+          "oklch(38% 0.014 243)",
+          "oklch(50% 0.017 243)",
+          "oklch(62% 0.017 243)",
+          "oklch(74% 0.014 243)",
+          "oklch(85% 0.011 243)",
+          "oklch(95% 0.008 243)"
+        ]
+      },
+      "sand-ground": {
+        "role": "secondary",
+        "displayName": "Lit Sand",
+        "canonical": "#d9ccb7",
+        "tonalRamp": [
+          "oklch(15% 0.015 80)",
+          "oklch(26% 0.019 80)",
+          "oklch(38% 0.025 80)",
+          "oklch(50% 0.030 80)",
+          "oklch(62% 0.029 80)",
+          "oklch(74% 0.024 80)",
+          "oklch(85% 0.019 80)",
+          "oklch(95% 0.015 80)"
+        ]
+      },
+      "sand-surface": {
+        "role": "secondary",
+        "displayName": "Lit Sand Surface",
+        "canonical": "#e9e0d2",
+        "tonalRamp": [
+          "oklch(15% 0.010 79)",
+          "oklch(26% 0.013 79)",
+          "oklch(38% 0.016 79)",
+          "oklch(50% 0.020 79)",
+          "oklch(62% 0.019 79)",
+          "oklch(74% 0.016 79)",
+          "oklch(85% 0.013 79)",
+          "oklch(95% 0.010 79)"
+        ]
+      },
+      "sand-ink": {
+        "role": "secondary",
+        "displayName": "Sand Ink",
+        "canonical": "#2a2622",
+        "tonalRamp": [
+          "oklch(15% 0.004 67)",
+          "oklch(26% 0.006 67)",
+          "oklch(38% 0.007 67)",
+          "oklch(50% 0.009 67)",
+          "oklch(62% 0.008 67)",
+          "oklch(74% 0.007 67)",
+          "oklch(85% 0.006 67)",
+          "oklch(95% 0.004 67)"
+        ]
+      },
+      "sand-muted": {
+        "role": "secondary",
+        "displayName": "Sand Muted",
+        "canonical": "#5a534a",
+        "tonalRamp": [
+          "oklch(15% 0.008 74)",
+          "oklch(26% 0.010 74)",
+          "oklch(38% 0.013 74)",
+          "oklch(50% 0.016 74)",
+          "oklch(62% 0.015 74)",
+          "oklch(74% 0.013 74)",
+          "oklch(85% 0.010 74)",
+          "oklch(95% 0.008 74)"
+        ]
+      },
+      "sand-accent": {
+        "role": "secondary",
+        "displayName": "Sand Accent",
+        "canonical": "#a8794a",
+        "tonalRamp": [
+          "oklch(15% 0.039 65)",
+          "oklch(26% 0.052 65)",
+          "oklch(38% 0.066 65)",
+          "oklch(50% 0.080 65)",
+          "oklch(62% 0.078 65)",
+          "oklch(74% 0.064 65)",
+          "oklch(85% 0.051 65)",
+          "oklch(95% 0.039 65)"
+        ]
+      },
+      "proof-red": {
+        "role": "tertiary",
+        "displayName": "Proof Red",
+        "canonical": "#b23a3a",
+        "tonalRamp": [
+          "oklch(15% 0.071 24)",
+          "oklch(26% 0.094 24)",
+          "oklch(38% 0.120 24)",
+          "oklch(50% 0.145 24)",
+          "oklch(62% 0.141 24)",
+          "oklch(74% 0.116 24)",
+          "oklch(85% 0.092 24)",
+          "oklch(95% 0.071 24)"
+        ]
+      },
+      "resume-paper": {
+        "role": "neutral",
+        "displayName": "Resume Paper",
+        "canonical": "#f8fafc",
+        "tonalRamp": [
+          "oklch(15% 0.002 248)",
+          "oklch(26% 0.002 248)",
+          "oklch(38% 0.003 248)",
+          "oklch(50% 0.003 248)",
+          "oklch(62% 0.003 248)",
+          "oklch(74% 0.003 248)",
+          "oklch(85% 0.002 248)",
+          "oklch(95% 0.002 248)"
+        ]
+      },
+      "green-black": {
+        "role": "neutral",
+        "displayName": "Green-Black",
+        "canonical": "#161c1a",
+        "tonalRamp": [
+          "oklch(15% 0.004 173)",
+          "oklch(26% 0.006 173)",
+          "oklch(38% 0.007 173)",
+          "oklch(50% 0.009 173)",
+          "oklch(62% 0.009 173)",
+          "oklch(74% 0.007 173)",
+          "oklch(85% 0.006 173)",
+          "oklch(95% 0.004 173)"
+        ]
+      },
+      "green-black-surface": {
+        "role": "neutral",
+        "displayName": "Green-Black Surface",
+        "canonical": "#1f2725",
+        "tonalRamp": [
+          "oklch(15% 0.005 179)",
+          "oklch(26% 0.007 179)",
+          "oklch(38% 0.009 179)",
+          "oklch(50% 0.011 179)",
+          "oklch(62% 0.011 179)",
+          "oklch(74% 0.009 179)",
+          "oklch(85% 0.007 179)",
+          "oklch(95% 0.005 179)"
+        ]
+      },
+      "green-black-band": {
+        "role": "neutral",
+        "displayName": "Green-Black Band",
+        "canonical": "#0e1211",
+        "tonalRamp": [
+          "oklch(15% 0.003 179)",
+          "oklch(26% 0.004 179)",
+          "oklch(38% 0.005 179)",
+          "oklch(50% 0.006 179)",
+          "oklch(62% 0.006 179)",
+          "oklch(74% 0.005 179)",
+          "oklch(85% 0.004 179)",
+          "oklch(95% 0.003 179)"
+        ]
+      },
+      "green-black-raised": {
+        "role": "neutral",
+        "displayName": "Green-Black Raised",
+        "canonical": "#283230",
+        "tonalRamp": [
+          "oklch(15% 0.006 182)",
+          "oklch(26% 0.009 182)",
+          "oklch(38% 0.011 182)",
+          "oklch(50% 0.013 182)",
+          "oklch(62% 0.013 182)",
+          "oklch(74% 0.010 182)",
+          "oklch(85% 0.008 182)",
+          "oklch(95% 0.006 182)"
+        ]
+      },
+      "bone": {
+        "role": "neutral",
+        "displayName": "Bone",
+        "canonical": "#e3e2da",
+        "tonalRamp": [
+          "oklch(15% 0.005 101)",
+          "oklch(26% 0.007 101)",
+          "oklch(38% 0.008 101)",
+          "oklch(50% 0.010 101)",
+          "oklch(62% 0.010 101)",
+          "oklch(74% 0.008 101)",
+          "oklch(85% 0.006 101)",
+          "oklch(95% 0.005 101)"
+        ]
+      },
+      "lichen-muted": {
+        "role": "neutral",
+        "displayName": "Lichen Muted",
+        "canonical": "#8e948d",
+        "tonalRamp": [
+          "oklch(15% 0.006 141)",
+          "oklch(26% 0.007 141)",
+          "oklch(38% 0.009 141)",
+          "oklch(50% 0.011 141)",
+          "oklch(62% 0.011 141)",
+          "oklch(74% 0.009 141)",
+          "oklch(85% 0.007 141)",
+          "oklch(95% 0.006 141)"
+        ]
+      },
+      "lichen-light": {
+        "role": "neutral",
+        "displayName": "Lichen Light",
+        "canonical": "#a3a9a2",
+        "tonalRamp": [
+          "oklch(15% 0.005 141)",
+          "oklch(26% 0.007 141)",
+          "oklch(38% 0.009 141)",
+          "oklch(50% 0.011 141)",
+          "oklch(62% 0.011 141)",
+          "oklch(74% 0.009 141)",
+          "oklch(85% 0.007 141)",
+          "oklch(95% 0.005 141)"
+        ]
+      },
+      "sage": {
+        "role": "primary",
+        "displayName": "Sage",
+        "canonical": "#9fc7b8",
+        "tonalRamp": [
+          "oklch(15% 0.022 170)",
+          "oklch(26% 0.029 170)",
+          "oklch(38% 0.037 170)",
+          "oklch(50% 0.044 170)",
+          "oklch(62% 0.043 170)",
+          "oklch(74% 0.035 170)",
+          "oklch(85% 0.028 170)",
+          "oklch(95% 0.022 170)"
+        ]
+      },
+      "coral": {
+        "role": "tertiary",
+        "displayName": "Coral",
+        "canonical": "#e08a7e",
+        "tonalRamp": [
+          "oklch(15% 0.049 29)",
+          "oklch(26% 0.065 29)",
+          "oklch(38% 0.083 29)",
+          "oklch(50% 0.100 29)",
+          "oklch(62% 0.097 29)",
+          "oklch(74% 0.080 29)",
+          "oklch(85% 0.064 29)",
+          "oklch(95% 0.049 29)"
+        ]
+      },
+      "bone-paper": {
+        "role": "neutral",
+        "displayName": "Bone Paper",
+        "canonical": "#dfe3dc",
+        "tonalRamp": [
+          "oklch(15% 0.005 131)",
+          "oklch(26% 0.006 131)",
+          "oklch(38% 0.008 131)",
+          "oklch(50% 0.010 131)",
+          "oklch(62% 0.009 131)",
+          "oklch(74% 0.008 131)",
+          "oklch(85% 0.006 131)",
+          "oklch(95% 0.005 131)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The hero h1 only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "One h2 per section, sentence case."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "h3 in the display face; 24px below 1024."
+      },
+      "stat": {
+        "displayName": "Stat",
+        "purpose": "The fit figure; always a step under the headline."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "The name set across the wrap in the closing slab."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Promise card titles and FAQ questions, in the text face; 18px below 1024."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Section sub-lines; 18px below 1024. The hero lead runs 17-20px at 42ch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All running text, 52-64ch."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Evidence sources, chips, radio labels, scan state, hints."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Product UI labels inside the app window and canvas paper."
+      }
+    },
+    "themes": {
+      "light": {
+        "name": "swap-pastels",
+        "bg": "putty-blue",
+        "surface": "putty-blue-surface",
+        "ink": "ink",
+        "muted": "slate-muted",
+        "action": "deep-teal",
+        "proved": "deep-teal",
+        "missing": "proof-red",
+        "inverseBand": {
+          "bg": "ink",
+          "surface": "inverse-surface",
+          "ink": "putty-blue",
+          "muted": "inverse-muted",
+          "action": "putty-blue"
+        },
+        "litGround": {
+          "bg": "sand-ground",
+          "surface": "sand-surface",
+          "ink": "sand-ink",
+          "muted": "sand-muted",
+          "accent": "sand-accent"
+        },
+        "paper": "resume-paper"
+      },
+      "dark": {
+        "name": "green-black-bone",
+        "bg": "green-black",
+        "surface": "green-black-surface",
+        "ink": "bone",
+        "muted": "lichen-muted",
+        "action": "sage",
+        "proved": "sage",
+        "missing": "coral",
+        "inverseBand": {
+          "bg": "green-black-band",
+          "surface": "green-black",
+          "ink": "bone",
+          "muted": "lichen-muted",
+          "action": "sage"
+        },
+        "litGround": {
+          "bg": "green-black-surface",
+          "surface": "green-black-raised",
+          "ink": "bone",
+          "muted": "lichen-light",
+          "accent": "sage"
+        },
+        "paper": "bone-paper"
+      }
+    },
+    "shadows": [
+      {
+        "name": "window-rest",
+        "value": "0 24px 48px -28px color-mix(in oklab, var(--ink) 45%, transparent)",
+        "purpose": "The fit window's frame only."
+      },
+      {
+        "name": "lean",
+        "value": "calc(var(--ry) * -0.9) calc(8px + var(--rx) * 0.9) calc(24px + var(--lift) * 20px) -12px color-mix(in oklab, var(--ink) 22%, transparent)",
+        "purpose": "Promise cards; moves opposite the lean so the light stays put."
+      },
+      {
+        "name": "mini-float",
+        "value": "0 10px 24px -16px color-mix(in oklab, var(--ink) 40%, transparent)",
+        "purpose": "A small piece of product UI floated over a surface."
+      },
+      {
+        "name": "focus-glow",
+        "value": "0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent)",
+        "purpose": "Text inputs on focus, with an action-colour border."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.2, .8, .2, 1)",
+        "purpose": "The kit's one UI ease-out for state transitions."
+      },
+      {
+        "name": "dur",
+        "value": "180ms",
+        "purpose": "Default UI transition (nav underline, kit buttons)."
+      },
+      {
+        "name": "hover-in",
+        "value": "150ms",
+        "purpose": "Hover in: buttons, links, theme switch."
+      },
+      {
+        "name": "hover-out",
+        "value": "120ms",
+        "purpose": "Hover out."
+      },
+      {
+        "name": "press",
+        "value": "90ms",
+        "purpose": "Button press: translateY(1px) scale(.985)."
+      },
+      {
+        "name": "spring-thumb",
+        "value": "520ms linear(0, 0.092, 0.293, 0.512, 0.69, 0.814, 0.893, 0.94, 0.967, 0.982, 0.99, 0.995, 0.998, 1)",
+        "purpose": "Radio pill thumb: critically damped, no overshoot."
+      },
+      {
+        "name": "fill",
+        "value": "640ms cubic-bezier(.22, 1, .36, 1)",
+        "purpose": "Fit bar scaleX fill."
+      },
+      {
+        "name": "morph",
+        "value": "480ms cubic-bezier(.22, 1, .36, 1)",
+        "purpose": "View transition: hero primary button into the sign-in card."
+      },
+      {
+        "name": "theme-fade",
+        "value": "360ms",
+        "purpose": "Theme switch colour cross-fade; nothing moves."
+      },
+      {
+        "name": "still-fade",
+        "value": "400ms",
+        "purpose": "Scene still fades out once the WebGL scene is live."
+      },
+      {
+        "name": "lean-spring",
+        "value": "stiffness 170, damping 2*sqrt(170)",
+        "purpose": "Promise card pointer lean (script), critically damped."
+      },
+      {
+        "name": "scene-damp",
+        "value": "smoothTime 0.12-0.4s (maath easing.damp)",
+        "purpose": "WebGL pointer follow, scroll-driven scan progress, lens trail."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-max",
+        "value": "639px"
+      },
+      {
+        "name": "tablet",
+        "value": "640px"
+      },
+      {
+        "name": "scan-pin",
+        "value": "768px"
+      },
+      {
+        "name": "desktop",
+        "value": "1024px"
+      },
+      {
+        "name": "wide",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action (Start with your resume, Sign in), a full pill in the theme's action colour.",
+      "html": "<a class=\"ds-btn-primary\" href=\"#\">Start with your resume</a>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 24px; border-radius: 999px; border: 1px solid transparent; background: var(--p-action, #0f5257); color: var(--p-action-ink, #ffffff); font: 500 16px/1 var(--font-text, 'Funnel Sans', system-ui, sans-serif); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color 120ms cubic-bezier(.2,.8,.2,1), transform 90ms cubic-bezier(.2,.8,.2,1); } .ds-btn-primary:hover { background: color-mix(in oklab, var(--p-action, #0f5257) 84%, var(--p-bg, #c3d7e5)); transform: translateY(-1px); transition-duration: 150ms, 90ms; } .ds-btn-primary:active { transform: translateY(1px) scale(.985); } .ds-btn-primary:focus-visible { outline: 2px solid var(--p-action, #0f5257); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The outlined partner to the primary: ground fill, ink text, strong hairline.",
+      "html": "<a class=\"ds-btn-secondary\" href=\"#\">See the skill scan</a>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 24px; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--p-ink, #141414) 20%, transparent); background: var(--p-bg, #c3d7e5); color: var(--p-ink, #141414); font: 500 16px/1 var(--font-text, 'Funnel Sans', system-ui, sans-serif); text-decoration: none; cursor: pointer; transition: background-color 120ms cubic-bezier(.2,.8,.2,1), border-color 120ms cubic-bezier(.2,.8,.2,1), transform 90ms cubic-bezier(.2,.8,.2,1); } .ds-btn-secondary:hover { background: color-mix(in oklab, var(--p-bg, #c3d7e5) 92%, var(--p-ink, #141414)); border-color: color-mix(in oklab, var(--p-ink, #141414) 32%, transparent); transform: translateY(-1px); } .ds-btn-secondary:active { transform: translateY(1px) scale(.985); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--p-action, #0f5257); outline-offset: 2px; }"
+    },
+    {
+      "name": "Radio Pills",
+      "kind": "custom",
+      "refersTo": "radio-pills",
+      "description": "Single-choice role or mode picker; an ink thumb travels to the choice on a critically damped spring.",
+      "html": "<div class=\"ds-pills\" role=\"radiogroup\" aria-label=\"Role\"><span class=\"ds-pills__thumb\"></span><button type=\"button\" role=\"radio\" aria-checked=\"true\">Data Analyst</button><button type=\"button\" role=\"radio\" aria-checked=\"false\">Backend Intern</button><button type=\"button\" role=\"radio\" aria-checked=\"false\">Business Analyst</button></div>",
+      "css": ".ds-pills { position: relative; display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: var(--p-surface, #d0e0eb); } .ds-pills__thumb { position: absolute; left: 4px; top: 4px; width: 118px; height: 44px; border-radius: 10px; background: var(--p-ink, #141414); transition: translate 520ms linear(0, 0.092, 0.293, 0.512, 0.69, 0.814, 0.893, 0.94, 0.967, 0.982, 0.99, 0.995, 0.998, 1), width 520ms linear(0, 0.092, 0.293, 0.512, 0.69, 0.814, 0.893, 0.94, 0.967, 0.982, 0.99, 0.995, 0.998, 1); pointer-events: none; } .ds-pills button { position: relative; z-index: 1; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: none; font: 500 14px/1 var(--font-text, 'Funnel Sans', system-ui, sans-serif); color: var(--p-ink, #141414); cursor: pointer; transition: color 240ms cubic-bezier(.2,.8,.2,1); } .ds-pills button[aria-checked=\"true\"] { color: var(--p-bg, #c3d7e5); } .ds-pills button:focus-visible { outline: 2px solid var(--p-action, #0f5257); outline-offset: 2px; }"
+    },
+    {
+      "name": "Skill Chips",
+      "kind": "chip",
+      "refersTo": "skill-chip-have",
+      "description": "A skill the resume proves (proof tint) beside one it is missing (dashed, muted).",
+      "html": "<ul class=\"ds-skills\"><li class=\"ds-skill ds-skill--have\"><i></i>Python</li><li class=\"ds-skill ds-skill--have\"><i></i>SQL</li><li class=\"ds-skill ds-skill--miss\"><i></i>Statistics, missing</li></ul>",
+      "css": ".ds-skills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; } .ds-skill { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid color-mix(in oklab, var(--p-ink, #141414) 20%, transparent); font: 400 14px/1 var(--font-text, 'Funnel Sans', system-ui, sans-serif); color: var(--p-ink, #141414); } .ds-skill i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; } .ds-skill--have { background: color-mix(in oklab, var(--sl-proved, #0f5257) 14%, transparent); border-color: color-mix(in oklab, var(--sl-proved, #0f5257) 45%, transparent); } .ds-skill--have i { background: var(--sl-proved, #0f5257); } .ds-skill--miss { border-style: dashed; color: var(--p-muted, #4a5068); }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Sign-in field: label above, 48px pill-cornered input, hint or error below; action-colour border and glow on focus.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-email\">Email</label><input id=\"ds-email\" type=\"email\" placeholder=\"you@college.edu\"><span class=\"ds-field__hint\">We never share it.</span></div>",
+      "css": ".ds-field { display: grid; gap: 8px; max-width: 360px; font-family: var(--font-text, 'Funnel Sans', system-ui, sans-serif); color: var(--p-ink, #141414); } .ds-field label { font-size: 14px; font-weight: 500; } .ds-field input { height: 48px; padding: 0 16px; border-radius: 10px; border: 1px solid color-mix(in oklab, var(--p-ink, #141414) 20%, transparent); background: var(--p-bg, #c3d7e5); color: var(--p-ink, #141414); font: 400 16px/1 inherit; font-family: inherit; transition: border-color 140ms cubic-bezier(.2,.8,.2,1), box-shadow 140ms cubic-bezier(.2,.8,.2,1); } .ds-field input:hover { border-color: color-mix(in oklab, var(--p-ink, #141414) 32%, transparent); } .ds-field input:focus-visible { outline: none; border-color: var(--p-action, #0f5257); box-shadow: 0 0 0 3px color-mix(in oklab, var(--p-action, #0f5257) 25%, transparent); } .ds-field__hint { font-size: 14px; color: var(--p-muted, #4a5068); }"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav",
+      "description": "Centred bar: logo with the dots mark left, four plain words centred, sign-in and the primary right; underline draws on hover.",
+      "html": "<header class=\"ds-nav\"><a class=\"ds-nav__logo\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"6.5\" cy=\"6.5\" r=\"4.5\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"4.5\"/><circle cx=\"6.5\" cy=\"17.5\" r=\"4.5\"/><rect x=\"13\" y=\"13\" width=\"9\" height=\"9\" rx=\"1.5\"/></svg>Slate</a><nav class=\"ds-nav__links\"><a href=\"#\">Fit</a><a href=\"#\">Skills</a><a href=\"#\">Drafts</a><a href=\"#\">Questions</a></nav><div class=\"ds-nav__actions\"><a href=\"#\" class=\"ds-nav__link\">Sign in</a><a href=\"#\" class=\"ds-nav__btn\">Start with your resume</a></div></header>",
+      "css": ".ds-nav { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; height: 72px; padding: 0 24px; background: var(--p-bg, #c3d7e5); color: var(--p-ink, #141414); border-bottom: 1px solid color-mix(in oklab, var(--p-ink, #141414) 11%, transparent); font-family: var(--font-text, 'Funnel Sans', system-ui, sans-serif); } .ds-nav__logo { display: inline-flex; align-items: center; gap: 8px; font: 500 22px/1 var(--font-display, 'Funnel Display', system-ui, sans-serif); letter-spacing: -0.02em; color: inherit; text-decoration: none; } .ds-nav__logo svg { fill: var(--p-accent, #0f5257); } .ds-nav__links { display: flex; gap: 4px; } .ds-nav__links a, .ds-nav__link { position: relative; display: inline-flex; align-items: center; height: 36px; padding: 0 12px; font-size: 15px; font-weight: 500; color: inherit; text-decoration: none; } .ds-nav__links a::before, .ds-nav__link::before { content: ''; position: absolute; left: 12px; right: 12px; bottom: -2px; height: 2px; border-radius: 2px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform 180ms cubic-bezier(.2,.8,.2,1); } .ds-nav__links a:hover::before, .ds-nav__links a:focus-visible::before, .ds-nav__link:hover::before { transform: scaleX(1); transform-origin: left; } .ds-nav__actions { justify-self: end; display: flex; align-items: center; gap: 16px; } .ds-nav__btn { display: inline-flex; align-items: center; height: 44px; padding: 0 24px; border-radius: 999px; background: var(--p-action, #0f5257); color: var(--p-action-ink, #ffffff); font-size: 15px; font-weight: 500; text-decoration: none; transition: background-color 150ms cubic-bezier(.2,.8,.2,1); } .ds-nav__btn:hover { background: color-mix(in oklab, var(--p-action, #0f5257) 84%, var(--p-bg, #c3d7e5)); }"
+    },
+    {
+      "name": "Promise Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat 24px card with a text-face title and an inset lit-sand panel showing a slice of Slate's UI; leans toward the pointer in the build (script).",
+      "html": "<article class=\"ds-card\"><h3>Adds no skill you never wrote</h3><p>Every skill in a draft must appear on your resume.</p><div class=\"ds-card__panel\"><p class=\"ds-row\"><i></i>Python<span>on your resume</span></p><p class=\"ds-row ds-row--no\"><i></i>Tableau<span>not on it, removed</span></p></div></article>",
+      "css": ".ds-card { display: flex; flex-direction: column; gap: 8px; max-width: 380px; padding: 24px; border-radius: 24px; border: 1px solid color-mix(in oklab, var(--p-ink, #141414) 11%, transparent); background: var(--p-surface, #d0e0eb); color: var(--p-ink, #141414); font-family: var(--font-text, 'Funnel Sans', system-ui, sans-serif); transition: box-shadow 240ms cubic-bezier(.2,.8,.2,1), transform 240ms cubic-bezier(.2,.8,.2,1); } .ds-card:hover { transform: perspective(1100px) rotateX(2deg) rotateY(-3deg); box-shadow: 3px 10px 44px -12px color-mix(in oklab, var(--p-ink, #141414) 22%, transparent); } .ds-card h3 { margin: 0; font: 500 20px/1.3 inherit; font-family: inherit; letter-spacing: -0.01em; } .ds-card p { margin: 0; font-size: 16px; line-height: 1.55; } .ds-card__panel { margin-top: 24px; display: grid; gap: 8px; padding: 24px; border-radius: 16px; background: var(--ground-bg, #d9ccb7); color: var(--ground-ink, #2a2622); } .ds-row { display: flex; align-items: center; gap: 8px; font-size: 14px !important; font-weight: 500; } .ds-row i { width: 8px; height: 8px; border-radius: 999px; background: var(--sl-proved, #0f5257); } .ds-row span { margin-left: auto; font-weight: 400; } .ds-row--no { text-decoration: line-through; text-decoration-color: var(--sl-missing, #b23a3a); } .ds-row--no i { background: var(--sl-missing, #b23a3a); } .ds-row--no span { text-decoration: none; }"
+    },
+    {
+      "name": "Fit Readout",
+      "kind": "custom",
+      "refersTo": "app-window",
+      "description": "The fit window's main column: stat figure, pill fit bar filled with the action colour, and the one-line reason.",
+      "html": "<div class=\"ds-fit\"><p class=\"ds-fit__figure\">3 of 4 skills</p><div class=\"ds-fit__bar\"><i></i></div><p class=\"ds-fit__reason\">Matches 3 of 4 required skills: Python, SQL, Excel. Missing: Statistics.</p></div>",
+      "css": ".ds-fit { display: grid; gap: 24px; max-width: 520px; padding: 32px 48px; border-radius: 24px; border: 1px solid color-mix(in oklab, var(--p-ink, #141414) 20%, transparent); background: var(--p-surface, #d0e0eb); color: var(--p-ink, #141414); box-shadow: 0 24px 48px -28px color-mix(in oklab, var(--p-ink, #141414) 45%, transparent); font-family: var(--font-text, 'Funnel Sans', system-ui, sans-serif); } .ds-fit p { margin: 0; } .ds-fit__figure { font: 400 38px/1 var(--font-display, 'Funnel Display', system-ui, sans-serif); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; } .ds-fit__bar { height: 8px; border-radius: 999px; background: var(--p-bg, #c3d7e5); overflow: hidden; } .ds-fit__bar i { display: block; height: 100%; border-radius: inherit; background: var(--p-action, #0f5257); transform-origin: left; transform: scaleX(.75); transition: transform 640ms cubic-bezier(.22,1,.36,1); } .ds-fit:hover .ds-fit__bar i { transform: scaleX(1); } .ds-fit__reason { font-size: 16px; line-height: 1.55; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Glass Over the Page",
+    "overview": "Slate's world is a resume on a desk under glass. Paper is the subject, glass is the instrument that reads it, and two signal colours give the verdict: teal for what the resume backs, red for what it does not. The page refuses to claim; it shows the product doing the work in three live WebGL scenes: a paper resume circled by six glass cards, a scan that lifts skills off their lines into a role constellation, and a lens that judges claims in a draft. Everything around the scenes stays quiet so the scenes carry the argument.\n\nThe base is the taste-skill kit (vendored in `public/assets/`, never edited): a 12-column grid inside one 1280px wrap, one section per screen, a fixed opaque header with one hairline, solid buttons on the round radius set, the kit's lit sand panels and a closing slab on the lit ground. Slate's own layer (`src/app/theme.css`) only sets the palette, the Funnel pair, the two proof signals, and the visuals that show the product: the app window, radio pills, skill chips, the lens readout, leaning promise cards and the sign-in card.\n\nTwo themes ship as one system. Light is \"swap-pastels\": a cool putty-blue ground, near-black ink, deep teal action. Dark is \"green-black-bone\": a green-black ground, bone ink, sage action. The theme is chosen before first paint (saved choice, else the system setting), and a switch cross-fades colours once in 360ms while nothing moves. Motion everywhere is critically damped: springs settle without overshoot, only transform and opacity animate, and reduced motion leaves every scene at rest on its finished still.",
+    "keyCharacteristics": [
+      "Paper, glass and light as the only materials; no gradients on UI chrome, no decorative blobs.",
+      "Teal (sage in dark) means \"backed by the resume\"; red (coral in dark) means \"not on it\". Nothing else uses those meanings.",
+      "One display face at weight 400 with tight negative tracking; one text face for everything people read.",
+      "Fully round controls (999px pills) against softly rounded containers (10 / 16 / 24px).",
+      "Flat at rest; shadow only where an object physically lifts (the app window, a leaning card).",
+      "Every WebGL scene has a captured still that shows first and stays if WebGL or a shader fails."
+    ],
+    "rules": [
+      {
+        "name": "The Two Verdicts Rule",
+        "body": "Teal or sage means backed by the resume and red or coral means not on it. These meanings are reserved for proof. A third state (\"waiting\") is an ink outline ring, never a new hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Action Rule",
+        "body": "Each theme has one action colour, and every primary button uses it, in the nav, the hero, the sign-in card and the footer slab alike.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paper Stays Paper Rule",
+        "body": "The resume and the draft are light paper in both themes. Dark mode darkens the room, not the page being read.",
+        "section": "colors"
+      },
+      {
+        "name": "The Regular Weight Rule",
+        "body": "Display text is weight 400 everywhere. Hierarchy comes from size and tracking, never from bold.",
+        "section": "typography"
+      },
+      {
+        "name": "The Reading Face Rule",
+        "body": "Anything a person reads as a sentence, and every card title, uses Funnel Sans. Funnel Display is for headings, the stat, the wordmark and the logo.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Chrome Rule",
+        "body": "Navigation, cards, buttons and sections carry no shadow at rest. A shadow means an object has physically left the page.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Fixed Light Rule",
+        "body": "A moving object's shadow moves opposite its tilt. The light never travels with the object.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use Deep Teal (light) or Sage (dark) for every primary button and for \"backed by the resume\", and Proof Red or Coral only for \"not on the resume\".",
+      "**Do** keep display type at weight 400 with -0.03em tracking (-0.04em on the hero h1).",
+      "**Do** use 999px pills for buttons and 10 / 16 / 24px for chips, panels and cards.",
+      "**Do** keep chrome flat and use the documented ink-tinted contact shadows only on objects that physically lift.",
+      "**Do** move things on critically damped springs: no overshoot, transform and opacity only, a resting state under reduced motion.",
+      "**Do** give every WebGL scene a captured still in both themes, shown first and kept when WebGL fails.",
+      "**Do** keep the resume and draft paper light in both themes, with Ink and Slate Muted text on it.",
+      "**Do** take grid, spacing, type sizes, buttons and cards from the kit in `public/assets/`, and put Slate's own rules in `src/app/theme.css`."
+    ],
+    "donts": [
+      "**Don't** use teal, sage, red or coral as decoration, for headings, or for any state other than the two verdicts.",
+      "**Don't** bold display text or set reading text in the display face.",
+      "**Don't** add shadows, blur or a floating pill to the header, cards or buttons at rest.",
+      "**Don't** animate layout properties or use bouncy, overshooting easing.",
+      "**Don't** edit the vendored kit files or add a second grid, spacing scale, type scale, button or card style beside them.",
+      "**Don't** show stats, logo walls, testimonials or usage numbers; Slate has none, and the scenes carry the proof instead."
+    ]
+  }
+}
