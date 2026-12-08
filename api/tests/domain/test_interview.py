@@ -1,7 +1,17 @@
 import pytest
 
 from slate.domain.interview import InterviewError, resolve_role, role_questions, score_answer
+from slate.domain.jobs import load_sample_listings
 
+ROLE_KEYS = (
+    "human_resources",
+    "data_analyst",
+    "applied_scientist",
+    "backend_developer",
+    "frontend_developer",
+    "ml_engineer",
+    "business_analyst",
+)
 IMBALANCED = "How would you evaluate an imbalanced classification model using precision and recall?"
 
 
@@ -17,6 +27,13 @@ IMBALANCED = "How would you evaluate an imbalanced classification model using pr
         ("Human Resources", "human_resources"),
         ("HR Generalist", "human_resources"),
         ("Applied Scientist", "applied_scientist"),
+        ("Backend Developer Intern", "backend_developer"),
+        ("back-end engineer", "backend_developer"),
+        ("Frontend Developer", "frontend_developer"),
+        ("Front End Engineer", "frontend_developer"),
+        ("Machine Learning Engineer", "ml_engineer"),
+        ("ML Engineer", "ml_engineer"),
+        ("Business Analyst", "business_analyst"),
     ],
 )
 def test_role_key_resolves_free_text_variants(typed: str, key: str) -> None:
@@ -32,11 +49,21 @@ def test_unknown_role_raises_role_unknown(typed: str) -> None:
 
 
 def test_each_role_has_a_fixed_bank_of_distinct_topic_tagged_questions() -> None:
-    for key in ("human_resources", "data_analyst", "applied_scientist"):
+    for key in ROLE_KEYS:
         questions = role_questions(key)
         assert len(questions) == 12
         assert len({q.text for q in questions}) == 12
         assert all(q.topic for q in questions)
+
+
+def test_every_sample_listing_title_has_a_question_bank() -> None:
+    for item in load_sample_listings():
+        assert resolve_role(item.title) in ROLE_KEYS
+
+
+def test_role_banks_do_not_share_questions() -> None:
+    texts = [q.text for key in ROLE_KEYS for q in role_questions(key)]
+    assert len(set(texts)) == len(texts)
 
 
 def test_hr_bank_is_not_a_software_bank() -> None:

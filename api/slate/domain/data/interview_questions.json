@@ -62,6 +62,78 @@
         {"topic": "research experience", "text": "Tell me about a machine-learning or research problem you worked on. What hypothesis did you test, and how did you evaluate the result?"},
         {"topic": "experiment prioritisation", "text": "If you had one week to improve an existing model, how would you identify the highest-value experiment to run?"}
       ]
+    },
+    "backend_developer": {
+      "label": "Backend Developer",
+      "aliases": ["backend developer", "back end developer", "backend engineer", "back end engineer", "backend software engineer"],
+      "questions": [
+        {"topic": "api design", "text": "How would you design a REST API for creating, listing and cancelling orders, including the status codes and error responses it returns?"},
+        {"topic": "query performance", "text": "A PostgreSQL query that used to take milliseconds now takes several seconds. How would you find the cause and fix it?"},
+        {"topic": "transactions and concurrency", "text": "Two requests try to book the last available seat at the same moment. How would you make sure only one of them succeeds?"},
+        {"topic": "authentication", "text": "How would you implement authentication for an API, and where would you check and store tokens?"},
+        {"topic": "schema migrations", "text": "You need to rename a column in a production database without downtime. How would you plan the migration?"},
+        {"topic": "backend testing", "text": "How do you decide what to cover with unit tests and what to cover with integration tests in a backend service?"},
+        {"topic": "production debugging", "text": "Users report intermittent 500 errors from an endpoint you own. How would you investigate?"},
+        {"topic": "caching", "text": "When would you add a cache in front of a database, and how would you stop cached data from going stale?"},
+        {"topic": "input validation", "text": "How would you validate user input to an API so that problems such as SQL injection cannot happen?"},
+        {"topic": "async code", "text": "In a FastAPI service, when would you write an async endpoint, and what happens if you call blocking code inside one?"},
+        {"topic": "version control", "text": "Tell me about a time a merge conflict or a bad commit caused a problem. How did you resolve it with Git?"},
+        {"topic": "background work", "text": "An endpoint that sends emails is slowing down every request. How would you move that work out of the request path?"}
+      ]
+    },
+    "frontend_developer": {
+      "label": "Frontend Developer",
+      "aliases": ["frontend developer", "front end developer", "frontend engineer", "front end engineer", "ui developer", "react developer"],
+      "questions": [
+        {"topic": "state management", "text": "How do you decide whether a piece of state belongs in a component, in a parent, or in a shared store in React?"},
+        {"topic": "rendering performance", "text": "A React page becomes slow when a list grows to thousands of items. How would you find and fix the cause?"},
+        {"topic": "responsive layout", "text": "How would you use CSS to build a layout that works on a 320px phone screen and on a wide desktop monitor?"},
+        {"topic": "accessibility", "text": "How would you check that a form you built can be used with only a keyboard and with a screen reader?"},
+        {"topic": "typescript", "text": "What problems does TypeScript catch that plain JavaScript does not, and how would you type an API response you do not fully trust?"},
+        {"topic": "data fetching", "text": "How would you handle loading, errors and stale responses when a component fetches data and the user navigates away mid-request?"},
+        {"topic": "browser debugging", "text": "A feature works in Chrome but breaks in Safari. How would you debug it?"},
+        {"topic": "css specificity", "text": "A style you added is not applied because another rule overrides it. How would you investigate and fix it without using !important?"},
+        {"topic": "frontend security", "text": "How would you prevent cross-site scripting when displaying text that came from users or an API?"},
+        {"topic": "component design", "text": "How would you design a reusable modal component so other developers can use it correctly without reading its source?"},
+        {"topic": "frontend testing", "text": "What would you test in a React component, and how would you test a user interaction such as submitting a form?"},
+        {"topic": "working with design", "text": "A design mockup cannot be built exactly as drawn without hurting performance or accessibility. How would you handle that with the designer?"}
+      ]
+    },
+    "ml_engineer": {
+      "label": "Machine Learning Engineer",
+      "aliases": ["machine learning engineer", "ml engineer", "machine learning developer", "mlops engineer"],
+      "questions": [
+        {"topic": "training pipeline", "text": "Walk me through how you would structure a PyTorch training loop, including validation and checkpointing."},
+        {"topic": "training debugging", "text": "Your model's training loss stops decreasing after a few epochs. How would you diagnose the problem?"},
+        {"topic": "overfitting", "text": "How would you detect and reduce overfitting in a neural network?"},
+        {"topic": "model deployment", "text": "How would you take a trained model from a notebook to a service that answers prediction requests?"},
+        {"topic": "data drift", "text": "A deployed model's accuracy slowly drops over several months. How would you detect and respond to data drift?"},
+        {"topic": "reproducibility", "text": "How do you make a training run reproducible so that a teammate can get the same result?"},
+        {"topic": "training-serving skew", "text": "How would you make sure the features computed during training match the features computed at prediction time?"},
+        {"topic": "pre-release evaluation", "text": "How would you evaluate a model before release beyond a single accuracy number on a test set?"},
+        {"topic": "inference latency", "text": "A model is accurate but too slow for its latency target. What options would you consider to speed up inference?"},
+        {"topic": "training data with sql", "text": "How would you use SQL to build a training dataset from event logs without leaking future information into the labels?"},
+        {"topic": "gpu memory", "text": "Training fails with a GPU out-of-memory error. What would you try, and what trade-off does each option have?"},
+        {"topic": "end-to-end project", "text": "Tell me about a machine-learning model you built end to end. What went wrong, and how did you fix it?"}
+      ]
+    },
+    "business_analyst": {
+      "label": "Business Analyst",
+      "aliases": ["business analyst", "business analysis", "business systems analyst"],
+      "questions": [
+        {"topic": "requirements elicitation", "text": "How would you gather requirements from stakeholders who each want something different from a new system?"},
+        {"topic": "process mapping", "text": "How would you document a current business process to find where time or money is being lost?"},
+        {"topic": "acceptance criteria", "text": "How would you write acceptance criteria for a feature so that developers and stakeholders agree on what done means?"},
+        {"topic": "stakeholder pushback", "text": "A senior stakeholder rejects your recommendation in a meeting. How would you respond?"},
+        {"topic": "dashboard design", "text": "How would you design a Tableau dashboard for managers who have only a few minutes to read it?"},
+        {"topic": "excel analysis", "text": "Walk me through how you would use Excel to compare monthly sales across regions and spot unusual results."},
+        {"topic": "sql", "text": "How would you write a SQL query to find customers who bought from us last year but not this year?"},
+        {"topic": "success metrics", "text": "How would you define a success metric for a new feature before it launches?"},
+        {"topic": "gap analysis", "text": "How would you assess the gap between how a team works today and how it needs to work after a new tool is introduced?"},
+        {"topic": "scope change", "text": "Halfway through a project, a stakeholder asks for a major new requirement. How would you handle the change?"},
+        {"topic": "business case", "text": "How would you build a business case to show whether a proposed project is worth its cost?"},
+        {"topic": "communicating findings", "text": "Tell me about a time you explained an analytical finding to a non-technical audience. How did you know they understood?"}
+      ]
     }
   },
   "general": [
