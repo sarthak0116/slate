@@ -108,7 +108,7 @@ def test_hypothetical_actions_count_and_filler_words_are_not_evidence() -> None:
     assert "Gives no evidence or outcome." in review.reasons
 
 
-def test_detailed_answer_scores_four_and_the_fallback_never_awards_five() -> None:
+def test_detailed_answer_that_covers_only_two_question_terms_scores_four() -> None:
     answer = (
         "I compared precision and recall on a held-out validation set because accuracy hides the "
         "minority class. I measured recall at several thresholds, reviewed the confusion matrix with "
@@ -118,6 +118,38 @@ def test_detailed_answer_scores_four_and_the_fallback_never_awards_five() -> Non
     review = score_answer("applied_scientist", IMBALANCED, answer)
     assert review.score == 4
     assert review.follow_up is None
+
+
+FULL_ANSWER = (
+    "For an imbalanced classification model I compared precision and recall on a held-out validation "
+    "set instead of accuracy, because accuracy hides the minority class. I measured recall at several "
+    "thresholds, reviewed the confusion matrix with the fraud team, and chose the threshold where recall "
+    "reached 0.82 at an acceptable review cost. Afterwards false negatives fell by 30 percent in the next "
+    "month of monitoring."
+)
+
+
+def test_five_needs_every_criterion_at_full_strength() -> None:
+    review = score_answer("applied_scientist", IMBALANCED, FULL_ANSWER)
+    assert review.score == 5
+    assert review.follow_up is None
+    assert review.improvements
+
+
+@pytest.mark.parametrize(
+    "weakened",
+    [
+        FULL_ANSWER.replace("0.82", "a good level").replace("30 percent", "a lot"),
+        FULL_ANSWER.replace("instead of accuracy, because accuracy hides", "since it hides"),
+        FULL_ANSWER.replace("measured", "looked at")
+        .replace("reviewed", "discussed")
+        .replace("chose", "kept")
+        .replace("compared", "looked at"),
+    ],
+    ids=["no-measured-number", "no-reasoning", "one-action"],
+)
+def test_strong_answer_missing_one_full_criterion_scores_four(weakened: str) -> None:
+    assert score_answer("applied_scientist", IMBALANCED, weakened).score == 4
 
 
 def test_rubric_reasons_cover_every_criterion_in_order() -> None:

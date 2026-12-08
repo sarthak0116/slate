@@ -73,6 +73,8 @@ _EVIDENCE = set(
     "result results because therefore reduced increased improved accuracy precision recall percent "
     "users minutes hours days revenue cost feedback metric measured".split()
 )
+# Words that state the reasoning or trade-off behind a decision.
+_REASONING = set("because trade tradeoff instead rather alternative alternatives versus".split())
 _GENERAL_FOCUS = (
     "State the role-specific method or decision, explain why you chose it, and give evidence "
     "(a metric, comparison, test result or concrete outcome) that supports the result."
@@ -123,13 +125,16 @@ def _anchor(answer_words: list[str]) -> str | None:
 
 
 def score_answer(role_key: str, question: str, answer: str, allow_follow_up: bool = True) -> AnswerReview:
-    """Score 1-4 against a fixed rubric; a rule-based check cannot judge the depth a 5 needs."""
+    """Score 1-5 against a fixed rubric. A 5 needs every criterion at full strength: at least three
+    question terms (or all of them), two distinct actions, a measured number and an outcome word, and
+    45+ words that state the reasoning or trade-off. It is a word check, not a judgement of depth."""
     words = _words(answer)
     answer_terms = set(words)
     question_terms = {w for w in _words(question) if len(w) > 2 and w not in _STOP}
     matched = sorted(question_terms & answer_terms)
     has_action = bool(answer_terms & _ACTION)
-    has_evidence = bool(answer_terms & _EVIDENCE) or bool(re.search(r"\b\d+(?:\.\d+)?%?", answer))
+    has_number = bool(re.search(r"\b\d+(?:\.\d+)?%?", answer))
+    has_evidence = bool(answer_terms & _EVIDENCE) or has_number
     n = len(words)
     focus = _focus(role_key, question)
 
@@ -177,6 +182,19 @@ def score_answer(role_key: str, question: str, answer: str, allow_follow_up: boo
             "Explain the trade-off behind your decision and make the outcome more specific.",
             focus,
         ]
+    elif (
+        len(matched) >= min(3, len(question_terms))
+        and len(answer_terms & _ACTION) >= 2
+        and has_number
+        and bool(answer_terms & _EVIDENCE)
+        and bool(answer_terms & _REASONING)
+    ):
+        score = 5
+        feedback = (
+            "The answer covers the question, names concrete actions, explains the reasoning and backs "
+            "the result with a measured outcome."
+        )
+        improvements = ["Keep this structure: the decision, why you made it, and the measured result."]
     else:
         score = 4
         feedback = "The answer is relevant and includes an action and supporting evidence."
