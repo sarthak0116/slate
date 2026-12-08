@@ -426,3 +426,36 @@ def build_feedback(session: Session) -> Feedback:
         answer_reviews=tuple(t for t, _ in reviewed),
         carried_weak_areas=carried,
     )
+
+
+@dataclass(frozen=True)
+class ResumeFacts:
+    name: str | None
+    skills: tuple[str, ...]
+    education: tuple[str, ...]
+    experience: tuple[str, ...]
+
+
+def _clean(value: object, max_chars: int) -> str:
+    return " ".join(value.split())[:max_chars] if isinstance(value, str) else ""
+
+
+def _clean_list(value: object, max_items: int, max_chars: int) -> tuple[str, ...]:
+    if not isinstance(value, list | tuple):
+        return ()
+    unique: dict[str, str] = {}
+    for item in value:
+        cleaned = _clean(item, max_chars)
+        if cleaned:
+            unique.setdefault(cleaned.lower(), cleaned)
+    return tuple(unique.values())[:max_items]
+
+
+def bounded_resume_facts(parsed: Mapping[str, object]) -> ResumeFacts:
+    """The only resume data the LLM coach may see. Raw resume text never passes through."""
+    return ResumeFacts(
+        name=_clean(parsed.get("name"), 100) or None,
+        skills=_clean_list(parsed.get("skills"), 30, 50),
+        education=_clean_list(parsed.get("education"), 5, 200),
+        experience=_clean_list(parsed.get("experience"), 8, 240),
+    )
