@@ -12,15 +12,14 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from slate.domain.errors import DomainError
+
 _DATA = json.loads((Path(__file__).parent / "data" / "interview_questions.json").read_text("utf-8"))
 _ROLE_MODIFIERS = set("intern internship junior senior trainee graduate fresher entry level".split())
 
 
-class InterviewError(Exception):
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
+class InterviewError(DomainError):
+    pass
 
 
 @dataclass(frozen=True)

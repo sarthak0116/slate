@@ -21,6 +21,8 @@ from datetime import UTC, datetime
 from importlib.resources import files
 from typing import Literal
 
+from slate.domain.errors import DomainError
+
 Freshness = Literal["active", "stale", "no_longer_listed", "unknown", "closed"]
 # What the latest refresh of the listing's source reported for it.
 Observation = Literal["present", "missing_after_complete_refresh", "fetch_failed", "source_closed"]
@@ -35,11 +37,8 @@ _LOCATION_ALIASES = {
 }
 
 
-class JobsError(Exception):
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
+class JobsError(DomainError):
+    pass
 
 
 @dataclass(frozen=True)

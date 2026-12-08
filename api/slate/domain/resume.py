@@ -13,6 +13,7 @@ from typing import Literal
 
 from pypdf import PdfReader
 
+from slate.domain.errors import DomainError
 from slate.domain.skills import SkillEvidence, UncertainSkill, extract_skills, find_known_skills
 
 MAX_PDF_BYTES = 5_000_000
@@ -23,11 +24,8 @@ MAX_PREVIEW_LINES = 12
 MAX_PREVIEW_LINE_CHARS = 240
 
 
-class ResumeError(Exception):
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
+class ResumeError(DomainError):
+    pass
 
 
 @dataclass(frozen=True)
