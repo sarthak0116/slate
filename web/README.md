@@ -1,3 +1,12 @@
-# web
+# Slate web
 
-Website frontend (Next.js + TypeScript, proposed). Responsive layout so it works on phone browsers. Talks to the backend API. Structure only - no code yet.
+Next.js app for the Slate website: home page and the sign-in screen (accounts are not connected yet).
+
+```bash
+pnpm install
+pnpm dev      # http://localhost:3000
+pnpm lint
+pnpm build
+```
+
+See `../SPEC.md` for the product plan.

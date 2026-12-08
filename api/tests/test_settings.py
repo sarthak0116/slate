@@ -1,0 +1,22 @@
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from slate.settings import Settings
+
+
+def test_cors_origins_from_comma_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000, https://slate.example")
+    settings = Settings(_env_file=None, database_url="postgresql+psycopg:///x", slate_dev_namespace=uuid4())
+    assert settings.cors_origins == ["http://localhost:3000", "https://slate.example"]
+
+
+def test_env_file_extra_keys_ignored(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text(
+        f"DATABASE_URL=postgresql+psycopg:///x\nSLATE_DEV_NAMESPACE={uuid4()}\n"
+        "SUPABASE_ANON_KEY=anon\nGEMINI_MODEL=m\n"
+    )
+    settings = Settings(_env_file=env)
+    assert settings.database_url == "postgresql+psycopg:///x"
