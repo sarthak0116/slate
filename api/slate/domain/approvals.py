@@ -145,7 +145,7 @@ def export_text(
         f"Title: {target.title}",
         f"Organization: {target.organization}",
         f"Target SHA-256: {target.raw_sha256}",
-        "Raw pasted text:",
+        "Raw pasted text:" if target.kind == "pasted_target" else "Listing text:",
         target.raw_text,
     ]
     return "\n".join(lines) + "\n"

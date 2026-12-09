@@ -266,16 +266,23 @@ LISTING_HEADING = "JOB LISTING CONTEXT (sample listing, not applicant evidence)"
 
 
 @pytest.mark.parametrize(
-    ("kind", "heading", "other"),
-    [("pasted_target", PASTED_HEADING, LISTING_HEADING), ("job_listing", LISTING_HEADING, PASTED_HEADING)],
+    ("kind", "heading", "other", "raw_label"),
+    [
+        ("pasted_target", PASTED_HEADING, LISTING_HEADING, "Raw pasted text:"),
+        ("job_listing", LISTING_HEADING, PASTED_HEADING, "Listing text:"),
+    ],
 )
-def test_export_heading_names_the_kind_of_context(kind: str, heading: str, other: str) -> None:
+def test_export_heading_names_the_kind_of_context(
+    kind: str, heading: str, other: str, raw_label: str
+) -> None:
     target = replace(TARGET, kind=kind)
     draft = template_draft(RESUME, target)
     events = [decide(draft, [], "approve", USER, at(1), resume=RESUME, target=target)]
     lines = export_text(draft, events, RESUME, target).splitlines()
     assert heading in lines
     assert other not in lines
+    assert raw_label in lines
+    assert ("Raw pasted text:" in lines) == (kind == "pasted_target")
 
 
 def test_target_context_defaults_to_a_pasted_target() -> None:
