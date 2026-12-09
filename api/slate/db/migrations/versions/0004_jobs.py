@@ -5,7 +5,9 @@ The table still gets row level security with no policies, like users (0002), so
 Supabase's REST roles cannot read it; the API connects as the table owner.
 
 The seed upserts on (source, source_id), so running it again refreshes the sample
-rows in place and keeps their ids.
+rows in place and keeps their ids. The rows are frozen here, copied from
+slate/domain/data/sample_jobs.json on 2026-12-09, so this migration always seeds the
+same data. A later change to the JSON needs a new migration.
 
 Revision ID: 0004_jobs
 Revises: 0003_resumes
@@ -18,12 +20,63 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-from slate.domain.jobs import load_sample_listings
-
 revision: str = "0004_jobs"
 down_revision: str | None = "0003_resumes"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
+
+SAMPLE_JOBS: list[dict[str, object]] = [
+    {
+        "source": "sample",
+        "source_id": "job_001",
+        "title": "Data Analyst",
+        "company": "ExampleCo",
+        "location": "Indore",
+        "deadline": "2027-02-28",
+        "url": "https://example.com/jobs/001",
+        "skills": ["python", "sql", "excel", "statistics"],
+    },
+    {
+        "source": "sample",
+        "source_id": "job_002",
+        "title": "Backend Developer Intern",
+        "company": "Lumen Labs",
+        "location": "Remote",
+        "deadline": "2027-03-05",
+        "url": "https://example.com/jobs/002",
+        "skills": ["python", "fastapi", "postgresql", "git"],
+    },
+    {
+        "source": "sample",
+        "source_id": "job_003",
+        "title": "Frontend Developer",
+        "company": "Pixelwork",
+        "location": "Bhopal",
+        "deadline": "2027-03-10",
+        "url": "https://example.com/jobs/003",
+        "skills": ["javascript", "react", "typescript", "css"],
+    },
+    {
+        "source": "sample",
+        "source_id": "job_004",
+        "title": "Machine Learning Engineer",
+        "company": "Northwind AI",
+        "location": "Indore",
+        "deadline": "2027-03-15",
+        "url": "https://example.com/jobs/004",
+        "skills": ["python", "pytorch", "statistics", "sql"],
+    },
+    {
+        "source": "sample",
+        "source_id": "job_005",
+        "title": "Business Analyst",
+        "company": "Ledgerly",
+        "location": "Pune",
+        "deadline": "2027-03-01",
+        "url": "https://example.com/jobs/005",
+        "skills": ["sql", "excel", "communication", "tableau"],
+    },
+]
 
 _jobs = sa.table(
     "jobs",
@@ -41,20 +94,7 @@ _jobs = sa.table(
 
 
 def seed(connection: sa.Connection) -> None:
-    rows = [
-        {
-            "source": item.source,
-            "source_id": item.source_id,
-            "title": item.title,
-            "company": item.company,
-            "location": item.location,
-            "deadline": item.deadline,
-            "url": item.url,
-            "skills": list(item.skills),
-            "observed": "present",
-        }
-        for item in load_sample_listings()
-    ]
+    rows = [{**row, "observed": "present"} for row in SAMPLE_JOBS]
     statement = postgresql.insert(_jobs).values(rows)
     excluded = statement.excluded
     statement = statement.on_conflict_do_update(
