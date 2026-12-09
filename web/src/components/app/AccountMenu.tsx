@@ -1,17 +1,41 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { authMessage } from "@/lib/authErrors";
 import { useMe } from "@/lib/me";
+import { createBrowserSupabase } from "@/lib/supabase/client";
 import { ThemeSwitch } from "../ThemeSwitch";
 
-type MenuState = { open: boolean; setOpen: (open: boolean) => void };
+type MenuState = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  /** Opens the menu on its "Create an account" view (what a lock asks for). */
+  openUpgrade: () => void;
+  upgrading: boolean;
+  setUpgrading: (upgrading: boolean) => void;
+};
 
-const MenuContext = createContext<MenuState>({ open: false, setOpen: () => {} });
+const MenuContext = createContext<MenuState>({
+  open: false,
+  setOpen: () => {},
+  openUpgrade: () => {},
+  upgrading: false,
+  setUpgrading: () => {},
+});
 
 /** Lets other parts of the shell (a lock) open the account menu. */
 export function AccountMenuProvider({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  return <MenuContext value={{ open, setOpen }}>{children}</MenuContext>;
+  const [open, setOpenState] = useState(false);
+  const [upgrading, setUpgrading] = useState(false);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!next) setUpgrading(false); // the menu always opens on its first view
+  };
+  const openUpgrade = () => {
+    setUpgrading(true);
+    setOpenState(true);
+  };
+  return <MenuContext value={{ open, setOpen, openUpgrade, upgrading, setUpgrading }}>{children}</MenuContext>;
 }
 
 export function useAccountMenu(): MenuState {
@@ -21,7 +45,7 @@ export function useAccountMenu(): MenuState {
 /** The slim bar's account button and its menu: who you are (from `/v1/me`) and, on a phone, the theme. */
 export function AccountMenu() {
   const me = useMe();
-  const { open, setOpen } = useAccountMenu();
+  const { open, setOpen, upgrading, setUpgrading } = useAccountMenu();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -71,15 +95,123 @@ export function AccountMenu() {
         </svg>
       </button>
       <section id="account-menu" className="menu" aria-label="Account menu" ref={panel} tabIndex={-1} hidden={!open}>
-        <div className="menu__who">
-          <p className="menu__name">{name}</p>
-          <p className="menu__id">ID {me.me.id}</p>
-        </div>
-        <div className="menu__row menu__theme">
-          Theme
-          <ThemeSwitch />
-        </div>
+        {upgrading && guest ? (
+          <Upgrade onBack={() => setUpgrading(false)} />
+        ) : (
+          <>
+            <div className="menu__who">
+              <p className="menu__name">{name}</p>
+              <p className="menu__id">ID {me.me.id}</p>
+            </div>
+            {guest && (
+              <button type="button" className="menu__row" onClick={() => setUpgrading(true)}>
+                Create an account
+              </button>
+            )}
+            <div className="menu__row menu__theme">
+              Theme
+              <ThemeSwitch />
+            </div>
+            <button type="button" className="menu__row" onClick={signOut}>
+              Sign out
+            </button>
+          </>
+        )}
       </section>
+    </div>
+  );
+}
+
+/** Ends the session, then a full load drops every client state (the shell's `/v1/me` answer, caches). */
+async function signOut() {
+  await createBrowserSupabase().auth.signOut();
+  window.location.assign(window.location.origin); // not router.push: a full load is the point
+}
+
+/** A guest becomes an account with the same user id: an email code (`updateUser`, then `verifyOtp`) or Google (`linkIdentity`). */
+function Upgrade({ onBack }: { onBack: () => void }) {
+  const { setOpen } = useAccountMenu();
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
+    const f = new FormData(e.currentTarget);
+    if (email) {
+      if (!/^\d{6}$/.test(String(f.get("code") || "").trim())) return setError("Write the 6-digit code from the email.");
+    } else if (!/^\S+@\S+\.\S+$/.test(String(f.get("email") || ""))) {
+      return setError("Write an email address with an @.");
+    }
+    setError("");
+    setStatus("");
+    setBusy(true);
+    const supabase = createBrowserSupabase();
+    if (!email) {
+      const address = String(f.get("email")).trim();
+      const { error } = await supabase.auth.updateUser({ email: address });
+      setBusy(false);
+      if (error) return setStatus(authMessage(error));
+      return setEmail(address);
+    }
+    const { error: failed } = await supabase.auth.verifyOtp({ email, token: String(f.get("code")).trim(), type: "email_change" });
+    setBusy(false);
+    if (failed) return setStatus(authMessage(failed));
+    setOpen(false); // the session's new token makes the shell ask `/v1/me` again: same id, no longer a guest
+  };
+
+  const google = async () => {
+    if (busy) return;
+    setBusy(true);
+    setStatus("");
+    const { error } = await createBrowserSupabase().auth.linkIdentity({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    // On success the browser is already leaving for Google.
+    if (error) {
+      setBusy(false);
+      setStatus(authMessage(error));
+    }
+  };
+
+  const hint = error ? "upgrade-err" : email ? "upgrade-hint" : undefined;
+  const name = email ? "code" : "email";
+  return (
+    <div className="menu__upgrade">
+      <h2 className="menu__title">Create an account</h2>
+      <p className="menu__note">Keep everything you have here, under the same ID.</p>
+      <button type="button" className="btn btn--secondary" disabled={busy} onClick={google}>
+        Continue with Google
+      </button>
+      <p className="or">or with email</p>
+      <form className="stack-4" onSubmit={submit} noValidate>
+        <div className="field">
+          <label htmlFor={`upgrade-${name}`}>{email ? "6-digit code" : "Email"}</label>
+          {email ? (
+            <input key="code" id="upgrade-code" name="code" autoComplete="one-time-code" inputMode="numeric" maxLength={6} autoFocus aria-invalid={error ? true : undefined} aria-describedby={hint} />
+          ) : (
+            <input key="email" id="upgrade-email" name="email" type="email" autoComplete="email" inputMode="email" spellCheck={false} aria-invalid={error ? true : undefined} aria-describedby={hint} />
+          )}
+          {error ? (
+            <span className="field__hint field__error" id="upgrade-err">{error}</span>
+          ) : email ? (
+            <span className="field__hint" id="upgrade-hint">We email the code to {email}.</span>
+          ) : null}
+        </div>
+        <button type="submit" className="btn btn--primary" disabled={busy}>{email ? "Confirm" : "Email me a code"}</button>
+        <button
+          type="button"
+          className="btn btn--secondary"
+          disabled={busy}
+          onClick={email ? () => { setEmail(""); setError(""); setStatus(""); } : onBack}
+        >
+          {email ? "Use a different email" : "Back"}
+        </button>
+        <p className="form__status" role="status">{status}</p>
+      </form>
     </div>
   );
 }

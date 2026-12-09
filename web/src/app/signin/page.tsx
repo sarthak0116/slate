@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Nav } from "@/components/Nav";
+import { TopBar } from "@/components/app/TopBar";
 import { AuthCard } from "@/components/AuthCard";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function SignIn() {
   return (
     <>
-      <Nav home={false} />
+      <TopBar account={false} />
       <main id="top" className="auth">
         <Suspense>
           <AuthCard />

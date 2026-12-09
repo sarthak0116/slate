@@ -481,6 +481,7 @@ main > section.scan { position: relative; padding: 0; }
   padding: calc(var(--nav) + var(--s-7)) var(--gut) var(--s-8);
 }
 
+.bar[data-solo] + .auth { min-height: calc(100svh - 64px); padding-top: var(--s-7); }
 .auth__col { width: min(440px, 100%); display: grid; gap: var(--s-4); }
 .auth__guest { display: grid; gap: var(--s-2); }
 .auth__guest .btn { width: 100%; }
@@ -594,6 +595,9 @@ html.theme-fading :is(.desk, .tabs, .tabs__tab, .account, .menu) {
 .bar__in { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
 .bar__actions { display: flex; align-items: center; gap: var(--s-3); }
 
+/* On the sign-in page the bar stands alone (no desk grid), and keeps its theme switch on a phone. */
+.bar[data-solo] { height: 64px; }
+
 .account-menu { position: relative; }
 
 .account {
@@ -661,6 +665,22 @@ html.theme-fading :is(.desk, .tabs, .tabs__tab, .account, .menu) {
 }
 
 .menu__theme { display: none; }
+
+button.menu__row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.menu__row:hover, button.menu__row:focus-visible { background: var(--surface); }
+
+.menu__upgrade { display: grid; gap: var(--s-3); padding: var(--s-2) var(--s-3) var(--s-3); }
+.menu__title { font-size: 15px; font-weight: 500; }
+.menu__note { font-size: var(--t-label); color: var(--muted); }
+.menu__upgrade .btn { width: 100%; }
 
 /* Index tabs on the desk's top edge; the current one and the desk read as one sheet. */
 .tabs { position: relative; z-index: 1; }
@@ -767,7 +787,8 @@ html.theme-fading :is(.desk, .tabs, .tabs__tab, .account, .menu) {
 /* Phone: the desk runs edge to edge, the context line is one row, and the places move to a bottom tab bar. */
 @media (max-width: 639px) {
   .shell { --app-bar: 56px; grid-template-rows: var(--app-bar) minmax(0, 1fr); }
-  .bar__actions > .theme-switch { display: none; }
+  .bar[data-solo] { height: 56px; }
+  .bar:not([data-solo]) .bar__actions > .theme-switch { display: none; }
   .menu__theme { display: flex; }
 
   .account { width: var(--btn-h, 44px); padding: 0; justify-content: center; }
