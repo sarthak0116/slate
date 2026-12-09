@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from slate.domain.errors import DomainError
+from slate.domain.jobs import Listing
+from slate.domain.skills import find_known_skills
 
 LABEL: Literal["user_pasted_not_verified"] = "user_pasted_not_verified"
 TITLE_MAX = 120
@@ -71,6 +73,30 @@ def drafts_needing_reset(
     in input order. Their approval must be cleared; rejected drafts stay terminal."""
     earlier = set(lineage_ids) - {current_target_id}
     return tuple(d.id for d in drafts if d.status == "approved" and d.target_id in earlier)
+
+
+def target_skills(target: Target) -> tuple[str, ...]:
+    """Catalog skills the pasted text mentions, sorted: matching context, never applicant evidence.
+
+    Every mention counts, including "Required skills:" lines that resume parsing treats as
+    instructions. A negated mention ("no Java needed") also counts; unknown requirements are not
+    listed and stay in the raw text only."""
+    return tuple(sorted({e.skill for e in find_known_skills(target.raw_text)}))
+
+
+def as_listing(target: Target) -> Listing:
+    """The target as a listing for `jobs.match`. It has no location, deadline or freshness evidence,
+    so those fields are empty and the result is not for search or freshness."""
+    return Listing(
+        source=LABEL,
+        source_id=str(target.id),
+        title=target.title,
+        company=target.organization,
+        location="",
+        deadline=None,
+        url=target.source_url or "",
+        skills=target_skills(target),
+    )
 
 
 def _build(
