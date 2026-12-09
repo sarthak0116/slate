@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from slate.api.auth import Principal, current_user, get_engine
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
-from slate.db import resumes
+from slate.db import drafts, resumes
 from slate.db.engine import session_scope
 from slate.domain import resume as domain
 from slate.domain.review import apply_skill_review
@@ -147,6 +147,9 @@ def review_resume(
             raise _not_found()
         reviewed = apply_skill_review(parent.parsed, body.confirm, body.remove, body.add, body.confirmed)
         stored = resumes.create_reviewed(session, principal.id, parent, reviewed)
+        # Approved drafts built on earlier versions of this lineage drop back to draft (SPEC 4.1).
+        lineage = resumes.lineage_ids(session, principal.id, stored.root_id)
+        drafts.reset_for_resume(session, principal.id, lineage, stored.id, drafts.now(session))
     return _resume_out(stored)
 
 

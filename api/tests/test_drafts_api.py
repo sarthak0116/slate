@@ -368,6 +368,35 @@ def test_ai_edit_is_saved_with_its_violations(app: FastAPI, client: TestClient) 
     error(decide(client, child["id"], "approve"), 422, "checks_failed")
 
 
+# Resets from new source versions
+
+
+def test_target_revision_resets_approval(client: TestClient) -> None:
+    draft = new_draft(client)
+    ok(decide(client, draft["id"], "approve"), 200)
+    assert export(client, draft["id"]).status_code == 200
+    ok(
+        client.post(
+            f"/v1/targets/{draft['targetId']}/revise", json={**TARGET, "rawText": "SQL."}, headers=ASHA
+        )
+    )
+    assert client.get(f"/v1/drafts/{draft['id']}", headers=ASHA).json()["status"] == "draft"
+    error(export(client, draft["id"]), 422, "not_approved")
+    # The draft is bound to the superseded target version, so it cannot be approved again.
+    error(decide(client, draft["id"], "approve"), 422, "checks_failed")
+
+
+def test_resume_review_resets_approval(client: TestClient) -> None:
+    draft = new_draft(client)
+    ok(decide(client, draft["id"], "approve"), 200)
+    assert export(client, draft["id"]).status_code == 200
+    review = {"confirm": ["python"], "confirmed": True}
+    ok(client.post(f"/v1/resumes/{draft['resumeId']}/review", json=review, headers=ASHA))
+    assert client.get(f"/v1/drafts/{draft['id']}", headers=ASHA).json()["status"] == "draft"
+    error(export(client, draft["id"]), 422, "not_approved")
+    error(decide(client, draft["id"], "approve"), 422, "checks_failed")
+
+
 # Isolation
 
 

@@ -8,7 +8,7 @@ from sqlalchemy import Engine
 from slate.api.auth import Principal, current_user, get_engine
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
-from slate.db import resumes, targets
+from slate.db import drafts, resumes, targets
 from slate.db.engine import session_scope
 from slate.domain import targets as domain
 
@@ -91,6 +91,8 @@ def revise_target(
             parent.target, body.title, body.organization, body.raw_text, body.source_url
         )
         stored = targets.create(session, principal.id, revised)
+        lineage = targets.lineage_ids(session, principal.id, revised.root_id)
+        drafts.reset_for_target(session, principal.id, lineage, revised.id, drafts.now(session))
     return _target_out(stored)
 
 
