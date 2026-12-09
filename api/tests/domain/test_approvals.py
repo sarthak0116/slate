@@ -261,6 +261,27 @@ def test_export_text_of_an_approved_draft() -> None:
     assert text.rstrip().endswith(RAW)
 
 
+PASTED_HEADING = "PASTED TARGET CONTEXT (user-pasted, not verified, not applicant evidence)"
+LISTING_HEADING = "JOB LISTING CONTEXT (sample listing, not applicant evidence)"
+
+
+@pytest.mark.parametrize(
+    ("kind", "heading", "other"),
+    [("pasted_target", PASTED_HEADING, LISTING_HEADING), ("job_listing", LISTING_HEADING, PASTED_HEADING)],
+)
+def test_export_heading_names_the_kind_of_context(kind: str, heading: str, other: str) -> None:
+    target = replace(TARGET, kind=kind)
+    draft = template_draft(RESUME, target)
+    events = [decide(draft, [], "approve", USER, at(1), resume=RESUME, target=target)]
+    lines = export_text(draft, events, RESUME, target).splitlines()
+    assert heading in lines
+    assert other not in lines
+
+
+def test_target_context_defaults_to_a_pasted_target() -> None:
+    assert TARGET.kind == "pasted_target"
+
+
 def test_export_bypass_attempts_raise() -> None:
     draft = template_draft(RESUME, TARGET)
     with raises("not_approved"):
