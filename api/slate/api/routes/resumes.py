@@ -1,0 +1,207 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, UploadFile
+from pydantic import StrictBool
+from sqlalchemy import Engine
+from starlette.concurrency import run_in_threadpool
+
+from slate.api.auth import Principal, current_user, get_engine
+from slate.api.errors import ApiError
+from slate.api.schemas import ApiModel
+from slate.db import resumes
+from slate.db.engine import session_scope
+from slate.domain import resume as domain
+from slate.domain.review import apply_skill_review
+from slate.domain.skills import ReviewStatus, SkillSource, normalize
+
+router = APIRouter(tags=["resumes"])
+
+GUEST_MAX_LINEAGES = 1
+
+
+class ResumeSkill(ApiModel):
+    skill: str
+    source: SkillSource
+    review_status: ReviewStatus
+    evidence: str
+    # 0-based index into sourceText.split("\n"); null for self-reported skills or when not found.
+    line: int | None
+
+
+class UncertainResumeSkill(ApiModel):
+    skill: str
+    source: SkillSource
+    evidence: str
+    reason: str
+    line: int | None
+
+
+class EducationEntry(ApiModel):
+    degree: str
+    institute: str
+    year: int | None
+
+
+class ExperienceEntry(ApiModel):
+    title: str
+    org: str
+    months: int | None
+
+
+class SectionPreview(ApiModel):
+    status: Literal["source_section_needs_review", "not_recognized"]
+    source_lines: list[str]
+
+
+class Resume(ApiModel):
+    id: uuid.UUID
+    parent_id: uuid.UUID | None
+    root_id: uuid.UUID
+    version: int
+    created_at: datetime
+    source_sha256: str
+    source_text: str
+    name: str | None
+    skills: list[ResumeSkill]
+    uncertain_skills: list[UncertainResumeSkill]
+    education: list[EducationEntry]
+    experience: list[ExperienceEntry]
+    education_preview: SectionPreview
+    experience_preview: SectionPreview
+
+
+class ResumeListItem(ApiModel):
+    id: uuid.UUID
+    parent_id: uuid.UUID | None
+    root_id: uuid.UUID
+    version: int
+    created_at: datetime
+    name: str | None
+    skill_count: int
+
+
+class CreateResume(ApiModel):
+    text: str
+
+
+class ReviewResume(ApiModel):
+    confirm: list[str] = []
+    remove: list[str] = []
+    add: list[str] = []
+    confirmed: StrictBool = False
+
+
+def _not_found() -> ApiError:
+    return ApiError(404, "not_found", "Resume not found.")
+
+
+@router.post("/resumes", response_model=Resume, status_code=201)
+def create_resume(
+    body: CreateResume, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
+) -> Resume:
+    return _create(engine, principal, body.text)
+
+
+@router.post("/resumes/pdf", response_model=Resume, status_code=201)
+async def create_resume_from_pdf(
+    file: UploadFile, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
+) -> Resume:
+    data = await file.read()
+    text = await run_in_threadpool(domain.extract_pdf_text, data)
+    return await run_in_threadpool(_create, engine, principal, text)
+
+
+@router.get("/resumes", response_model=list[ResumeListItem])
+def list_resumes(
+    principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
+) -> list[ResumeListItem]:
+    with session_scope(engine) as session:
+        items = resumes.list_for_user(session, principal.id)
+    return [ResumeListItem.model_validate(item, from_attributes=True) for item in items]
+
+
+@router.get("/resumes/{resume_id}", response_model=Resume)
+def get_resume(
+    resume_id: uuid.UUID, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
+) -> Resume:
+    with session_scope(engine) as session:
+        stored = resumes.get(session, principal.id, resume_id)
+    if stored is None:
+        raise _not_found()
+    return _resume_out(stored)
+
+
+@router.post("/resumes/{resume_id}/review", response_model=Resume, status_code=201)
+def review_resume(
+    resume_id: uuid.UUID,
+    body: ReviewResume,
+    principal: Principal = Depends(current_user),
+    engine: Engine = Depends(get_engine),
+) -> Resume:
+    with session_scope(engine) as session:
+        resumes.lock_user(session, principal.id)
+        parent = resumes.get(session, principal.id, resume_id)
+        if parent is None:
+            raise _not_found()
+        reviewed = apply_skill_review(parent.parsed, body.confirm, body.remove, body.add, body.confirmed)
+        stored = resumes.create_reviewed(session, principal.id, parent, reviewed)
+    return _resume_out(stored)
+
+
+def _create(engine: Engine, principal: Principal, text: str) -> Resume:
+    parsed = domain.parse_text(text)
+    with session_scope(engine) as session:
+        resumes.lock_user(session, principal.id)
+        if principal.is_anonymous and resumes.count_roots(session, principal.id) >= GUEST_MAX_LINEAGES:
+            raise ApiError(403, "guest_limit", "Create an account to keep more than one resume.")
+        stored = resumes.create_root(session, principal.id, text, parsed)
+    return _resume_out(stored)
+
+
+def _resume_out(stored: resumes.StoredResume) -> Resume:
+    parsed = stored.parsed
+    lines = [normalize(line) for line in stored.source_text.split("\n")]
+
+    def line_of(evidence: str) -> int | None:
+        # The first stored line holding the evidence's first line. Evidence is case-folded and
+        # whitespace-collapsed for known phrases, so compare normalized forms.
+        needle = normalize(evidence.split("\n")[0])
+        return next((i for i, line in enumerate(lines) if needle and needle in line), None)
+
+    def preview(p: domain.SectionPreview) -> SectionPreview:
+        return SectionPreview(status=p.status, source_lines=list(p.source_lines))
+
+    return Resume(
+        id=stored.id,
+        parent_id=stored.parent_id,
+        root_id=stored.root_id,
+        version=stored.version,
+        created_at=stored.created_at,
+        source_sha256=parsed.source_sha256,
+        source_text=stored.source_text,
+        name=parsed.name,
+        skills=[
+            ResumeSkill(
+                skill=e.skill,
+                source=e.source,
+                review_status=e.review_status,
+                evidence=e.evidence,
+                line=None if e.source == "user_statement" else line_of(e.evidence),
+            )
+            for e in parsed.skills
+        ],
+        uncertain_skills=[
+            UncertainResumeSkill(
+                skill=u.skill, source=u.source, evidence=u.evidence, reason=u.reason, line=line_of(u.evidence)
+            )
+            for u in parsed.uncertain_skills
+        ],
+        education=[
+            EducationEntry(degree=e.degree, institute=e.institute, year=e.year) for e in parsed.education
+        ],
+        experience=[ExperienceEntry(title=e.title, org=e.org, months=e.months) for e in parsed.experience],
+        education_preview=preview(parsed.education_preview),
+        experience_preview=preview(parsed.experience_preview),
+    )
