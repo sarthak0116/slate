@@ -14,7 +14,7 @@ from slate.db import resumes
 from slate.db.engine import session_scope
 from slate.domain import resume as domain
 from slate.domain.review import apply_skill_review
-from slate.domain.skills import ReviewStatus, SkillSource, normalize
+from slate.domain.skills import ReviewStatus, SkillSource, evidence_lines
 
 router = APIRouter(tags=["resumes"])
 
@@ -162,13 +162,8 @@ def _create(engine: Engine, principal: Principal, text: str) -> Resume:
 
 def _resume_out(stored: resumes.StoredResume) -> Resume:
     parsed = stored.parsed
-    lines = [normalize(line) for line in stored.source_text.split("\n")]
-
-    def line_of(evidence: str) -> int | None:
-        # The first stored line holding the evidence's first line. Evidence is case-folded and
-        # whitespace-collapsed for known phrases, so compare normalized forms.
-        needle = normalize(evidence.split("\n")[0])
-        return next((i for i, line in enumerate(lines) if needle and needle in line), None)
+    skill_lines = evidence_lines(stored.source_text, [e.evidence for e in parsed.skills])
+    uncertain_lines = evidence_lines(stored.source_text, [u.evidence for u in parsed.uncertain_skills])
 
     def preview(p: domain.SectionPreview) -> SectionPreview:
         return SectionPreview(status=p.status, source_lines=list(p.source_lines))
@@ -188,15 +183,15 @@ def _resume_out(stored: resumes.StoredResume) -> Resume:
                 source=e.source,
                 review_status=e.review_status,
                 evidence=e.evidence,
-                line=None if e.source == "user_statement" else line_of(e.evidence),
+                line=None if e.source == "user_statement" else line,
             )
-            for e in parsed.skills
+            for e, line in zip(parsed.skills, skill_lines, strict=True)
         ],
         uncertain_skills=[
             UncertainResumeSkill(
-                skill=u.skill, source=u.source, evidence=u.evidence, reason=u.reason, line=line_of(u.evidence)
+                skill=u.skill, source=u.source, evidence=u.evidence, reason=u.reason, line=line
             )
-            for u in parsed.uncertain_skills
+            for u, line in zip(parsed.uncertain_skills, uncertain_lines, strict=True)
         ],
         education=[
             EducationEntry(degree=e.degree, institute=e.institute, year=e.year) for e in parsed.education

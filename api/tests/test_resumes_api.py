@@ -88,6 +88,11 @@ def test_create_from_text(client: TestClient) -> None:
     assert data["experiencePreview"] == {"status": "not_recognized", "sourceLines": []}
 
 
+def test_skill_lines_match_whole_phrases(client: TestClient) -> None:
+    data = create(client, ASHA, "Asha Verma\n\nBuilt APIs on PostgreSQL daily\nSkills: SQL, Git\n")
+    assert {s["skill"]: s["line"] for s in data["skills"]} == {"git": 3, "postgresql": 2, "sql": 3}
+
+
 def test_create_rejects_short_text(client: TestClient) -> None:
     r = client.post("/v1/resumes", json={"text": "too short"}, headers=ASHA)
     assert r.status_code == 422

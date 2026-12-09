@@ -1,6 +1,13 @@
 import pytest
 
-from slate.domain.skills import KNOWN_SKILLS, canonical_skill, extract_skills, find_known_skills, normalize
+from slate.domain.skills import (
+    KNOWN_SKILLS,
+    canonical_skill,
+    evidence_lines,
+    extract_skills,
+    find_known_skills,
+    normalize,
+)
 
 
 def test_normalize_ignores_case_and_whitespace() -> None:
@@ -90,3 +97,19 @@ def test_listed_skill_is_not_confirmed_by_a_longer_word() -> None:
     skills, uncertain = extract_skills("Skills: Java, no experience\nJavaScript: daily use")
     assert {e.skill for e in skills} == {"javascript"}
     assert "java" in {u.skill for u in uncertain}
+
+
+def test_evidence_lines_finds_whole_phrases_on_stored_lines() -> None:
+    text = "PostgreSQL and C++\r\nSQL, C\n  CUSTOMER\u00a0Service  \n(Tip: list Git)\n"
+    assert evidence_lines(
+        text, ["sql", "c", "c++", "customer service", "git", "docker", "", "customer\nservice"]
+    ) == [
+        1,
+        1,
+        0,
+        2,
+        3,
+        None,
+        None,
+        2,
+    ]

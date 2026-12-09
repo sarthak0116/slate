@@ -6,6 +6,7 @@ mentioned; it is not proof of proficiency or a verified claim.
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -105,6 +106,19 @@ def canonical_skill(phrase: str) -> str | None:
         if any(p.fullmatch(value) for p in patterns):
             return skill
     return None if find_known_skills(value) else value
+
+
+def evidence_lines(text: str, evidence: Sequence[str]) -> list[int | None]:
+    """For each evidence phrase, the 0-based index into text.split("\\n") of the first line that
+    holds it as a whole phrase, or None. A phrase that wrapped across lines is located by its
+    first line. The text is the stored source, so a phrase inside a template tip can match too."""
+    lines = [normalize(line) for line in text.split("\n")]
+    found: list[int | None] = []
+    for phrase in evidence:
+        first = normalize(phrase.split("\n")[0])
+        pattern = _phrase_pattern(first) if first else None
+        found.append(next((i for i, line in enumerate(lines) if pattern and pattern.search(line)), None))
+    return found
 
 
 # Explicit section labels, not a promise of language understanding. Inline items need a colon, so
