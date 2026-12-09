@@ -213,7 +213,7 @@ SPEC.md              this file
 
 ## 9. Build plan
 
-Each phase ends with tests passing in CI and a working demo of what exists. The build goes feature by feature, and each step ships its API (tables, migrations, `/v1` routes) and its screen. One line of work builds the database and API for a feature; another builds the screens on top. Domain logic (PRs #54 and #55) and the resume API (#56) are merged; the jobs and roadmap API is in review (#57).
+Each phase ends with tests passing in CI and a working demo of what exists. The build goes feature by feature, and each step ships its API (tables, migrations, `/v1` routes) and its screen. One line of work builds the database and API for a feature; another builds the screens on top.
 
 1. **Skeleton**: repo layout, uv and pnpm projects, ruff, pytest, CI, `/v1/health`, error shape, request limits, dev auth, Postgres with Alembic. Verify: CI green, health check test.
 2. **App shell and sign-in**: the five places in the web app, guest sessions, email code and Google sign-in through Supabase, sign out, guest upgrade. Verify: Playwright test from the home page to a guest on `/app/resume`.
