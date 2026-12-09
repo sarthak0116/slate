@@ -294,6 +294,27 @@ def test_approve_then_export_the_exact_version(client: TestClient) -> None:
     assert "PASTED TARGET CONTEXT" in r.text
 
 
+PASTED_HEADING = "PASTED TARGET CONTEXT (user-pasted, not verified, not applicant evidence)"
+LISTING_HEADING = "JOB LISTING CONTEXT (sample listing, not applicant evidence)"
+
+
+@pytest.mark.parametrize("context", ["target", "job"])
+def test_export_heading_names_the_kind_of_context(client: TestClient, engine: Engine, context: str) -> None:
+    resume_id, target_id = setup(client)
+    if context == "target":
+        draft = new_draft(client, resumeId=resume_id, targetId=target_id)
+        heading, other = PASTED_HEADING, LISTING_HEADING
+    else:
+        draft = new_draft(client, resumeId=resume_id, jobId=job_ids(engine)["job_001"])
+        heading, other = LISTING_HEADING, PASTED_HEADING
+    ok(decide(client, draft["id"], "approve"), 200)
+    r = export(client, draft["id"])
+    assert r.status_code == 200, r.text
+    lines = r.text.splitlines()
+    assert heading in lines
+    assert other not in lines
+
+
 def test_reject_is_terminal(client: TestClient) -> None:
     draft = new_draft(client)
     assert ok(decide(client, draft["id"], "reject"), 200)["status"] == "rejected"

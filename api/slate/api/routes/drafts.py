@@ -299,7 +299,12 @@ def _job_context(stored: jobs.StoredListing) -> TargetContext:
     listing = stored.listing
     raw = f"Location: {listing.location}\nSkills: {', '.join(listing.skills)}"
     return TargetContext(
-        stored.id, listing.title, listing.company, raw, hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        stored.id,
+        listing.title,
+        listing.company,
+        raw,
+        hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+        kind="job_listing",
     )
 
 
