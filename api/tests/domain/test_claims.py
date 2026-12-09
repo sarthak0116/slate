@@ -56,7 +56,15 @@ def test_removed_skill_no_longer_counts(parsed: ParsedResume) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["I have 3 years of experience.", "6 months of industry work", "2+ yrs experience", "a 1.5 year stint"],
+    [
+        "I have 3 years of experience.",
+        "6 months of industry work",
+        "2+ yrs experience",
+        "a 1.5 year stint",
+        "three years of Python",
+        "Two-year stint in analytics",
+        "twelve months of industry work",
+    ],
 )
 def test_inflated_experience(parsed: ParsedResume, text: str) -> None:
     assert codes(check_claims(text, SOURCE, parsed)) == ["experience_exceeds_resume"]
@@ -64,6 +72,7 @@ def test_inflated_experience(parsed: ParsedResume, text: str) -> None:
 
 def test_experience_within_total_passes(parsed: ParsedResume) -> None:
     assert check_claims("A 3-month internship, 2 months on dashboards.", SOURCE, parsed) == []
+    assert check_claims("A three-month internship, two months on dashboards.", SOURCE, parsed) == []
 
 
 def test_experience_claim_wrapped_across_lines_is_caught(parsed: ParsedResume) -> None:

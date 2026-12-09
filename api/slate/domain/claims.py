@@ -15,11 +15,17 @@ from slate.domain.skills import find_known_skills, normalize
 HONEST_LIMITS = (
     "These checks are rule-based. They cannot catch paraphrase, qualifier inflation on a real skill "
     '(such as "advanced Excel" when the resume says "Excel"), invented employers or projects in '
-    "free text, skills outside the known catalog, degrees outside the known list, or numbers "
-    "written as words. Approving a draft is your own check, not a fact check by Slate."
+    "free text, skills outside the known catalog, degrees outside the known list, or percentages "
+    "and grades written as words. Approving a draft is your own check, not a fact check by Slate."
 )
 
-_DURATION = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)[\s-]*\+?[\s-]*(years?|yrs?|months?)(?![a-z])")
+_NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "eighteen": 18, "twenty": 20,
+}  # fmt: skip
+_DURATION = re.compile(
+    r"(?<![\w.])(\d+(?:\.\d+)?|" + "|".join(_NUMBER_WORDS) + r")[\s-]*\+?[\s-]*(years?|yrs?|months?)(?![a-z])"
+)
 _PERCENT = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*(?:%|percent\b)")
 _GPA_AFTER = re.compile(r"\bc?gpa\b[^0-9]{0,12}?(?<![\w.])(\d+(?:\.\d+)?)(?!\.?\d)")
 _GPA_BEFORE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?:\s*/\s*\d+(?:\.\d+)?)?\s*c?gpa\b")
@@ -59,7 +65,8 @@ def check_claims(text: str, source_text: str, parsed: ParsedResume) -> list[Viol
     months_on_resume = total_experience_months(parsed)
     for match in _DURATION.finditer(low):
         number, unit = match.groups()
-        months = float(number) * (12 if unit.startswith("y") else 1)
+        amount = _NUMBER_WORDS[number] if number in _NUMBER_WORDS else float(number)
+        months = amount * (12 if unit.startswith("y") else 1)
         if months > months_on_resume:
             violations.append(Violation("experience_exceeds_resume", match.group(0), f"{number} {unit}"))
     for match in _PERCENT.finditer(low):
