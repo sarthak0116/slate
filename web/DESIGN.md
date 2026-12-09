@@ -335,6 +335,59 @@ Three cards that lean toward the pointer: each axis is a critically damped sprin
 ### Closing Slab
 The kit's statement footer with the close word: the h2, a lead line and the primary button in a split head, then "Slate" set across the wrap in the display face, then the link columns and legal line. It sits on the lit ground (sand in light, raised green-black in dark).
 
+## App
+
+**Direction: "The Desk"** (picked by the owner on 2026-12-09 from three mockups). The app behind sign-in is the landing's app window grown to full size: one surface laid on the ground like a desk, the resume paper in the middle of Home and the agents around it, as in the hero scene. Everything outside the desk is only the name and the account. The app uses the same palette, Funnel pair, radii, buttons, fields and proof colours as the landing page. It adds no new colour and no new type size. Reference screenshots of every screen, light and dark, at 1440 and 390, are kept in `.superpowers/sdd/2026-12-08-app-shell-and-sign-in/c-*.png` (git-ignored).
+
+### Slim Bar
+The bar above the desk holds the name on the left (`.nav__logo` with `.mark[data-mark="dots"]`) and, on the right, the theme switch (`.theme-switch`, the `ThemeSwitch` component) and the account button. It is 64px tall (56px on a phone), ground-coloured, with no hairline and no place words: the desk's own edge gives the line. On a phone the theme switch moves into the account menu and the account button shows only its face.
+- **Account button (new):** a 44px pill with a 1px `--line-strong` border on the ground colour. It holds a 32px round face with the person's initial, then the name and a 12px chevron. A guest's face is a dashed ring with "G" and the name reads "Guest". The menu holds "Create an account" (for a guest: email code or Google, same user id), the theme switch on a phone, and "Sign out".
+
+### Desk
+One surface per place, inside the `.wrap`: `--surface` fill, 1px `--line` border, `--r-lg` corners, 32px gap to the bottom of the viewport. It is at least as tall as the viewport under the tabs. Cards on the desk take the ground colour (`--bg`), as cards on the surface ground already do.
+- **Index tabs (new):** the five places (Home, Resume, Roles, Drafts, Interview) sit on the desk's top edge, starting 24px in from its left corner. Each tab is 44px tall with 20px side padding, Funnel Sans 500 15px, in `--muted`. The current tab (`aria-current="page"`) is filled with `--surface`, with a `--line` hairline on its top and sides and `--r-md` top corners. A 2px surface strip covers the desk's border under it, so the tab and the desk read as one sheet. Its text is ink. Other tabs have no fill and no underline; hover turns their text to ink.
+- **Context line (new):** the desk's first row, 56px tall with a `--line` hairline under it and 32px side padding. "Resume" in muted, the pinned version in 500 ("v3 (12 Dec)") and a chevron; a 1px by 20px `--line-strong` rule; then "Aiming at", the pinned role in 500 ("Data Analyst, Acme") and a chevron. Each pair is a button that opens a list to choose from. With nothing to choose it reads "No resume yet" or "No role yet" in muted 400, with no chevron, and is plain text, not a button.
+- **Pinned:** the slim bar, the tabs and the context line stay at the top while the desk's content scrolls under them.
+
+### Phone (below 640px)
+The desk runs edge to edge under the slim bar, with only its top corners rounded and no side or bottom border.
+- **Context row:** the context line collapses to one tappable 52px row. It shows the two values without their labels, joined by a 3px muted dot, cut with an ellipsis when long, and ends in one chevron. Tapping it opens a sheet with both choices.
+- **Bottom tab bar (new):** fixed to the bottom, 60px plus the safe area, ground-coloured, with a `--line` hairline on top. It holds the five places as words only (13px, 500, muted), with no icons. The current place hangs from the bar's top edge like the index tab turned upside down: `--surface` fill, a hairline on its sides and bottom, `--r-md` bottom corners, ink text. The desk's content keeps 120px of padding at the bottom to clear the bar.
+
+### Home
+Three columns inside the desk (padding 40px 32px 48px): `minmax(0, 1fr) 380px minmax(0, 1fr)` with a 40px gap.
+- **The paper (new, `.sheet`):** the pinned resume drawn in HTML in the middle column, 3:4, on the paper colour (Resume Paper in light, Bone Paper in dark; the Paper Stays Paper Rule). It has 6px corners and the Window rest shadow, because the sheet lies on the desk. A small label at the top right names the version. The name is set in the display face at 28px, then the resume's own lines in Funnel Sans 13px with ink and Slate Muted, section heads ruled by a hairline. Skills Slate found keep a 16% proof-colour tint on the words they came from. It shows the parsed text only (text-only rendering), never an invented line.
+- **The agents:** the six cards from the hero, in the hero's order. The left column holds Waiting for you, Reading your resume and Matching, top to bottom; the right column holds Claim check, Mock interview and Roadmap. A card appears only once its step is possible, and its slot stays empty until then: no placeholder, no greyed card, no sample numbers. "Waiting for you" is always first, and it holds Home's only primary button.
+- **First visit:** there is no paper yet, so the middle column holds the sheet's outline: a 1.5px dashed `--line-strong` border at 3:4, 6px corners, no fill. Inside it, the waiting ring and "Waiting for you", the title "Start with your resume" (Title size), one line ("Upload a PDF or paste the text. Slate reads it and ties each skill to the line it came from.") and the primary button to Resume. Under the desk's three columns, one centred small muted line names the agents still to come. The side columns stay empty.
+- **Phone:** one column with a 12px gap. "Waiting for you" comes first, then the paper as a 132px strip (the top of the sheet: label, name, contact line), then the other cards in the same order. On a first visit the dashed outline drops its 3:4 ratio and wraps the card's words.
+
+### Agent Card (new, `.agent`)
+`--bg` fill on the desk, 1px `--line` border, `--r-lg` corners, padding 20px 24px, an 8px gap. It has three lines: the status (an 8px dot, then the agent's status words in 14px 500 muted), the title (card-title face, 18px; 22px on "Waiting for you"), and the body (14px muted). The whole card links to its place. Hover darkens the border to `--line-strong`. There is no lift and no shadow (the Flat Chrome Rule).
+- **Status dots:** `--sl-proved` fill means backed by the resume (Reading your resume). `--sl-missing` fill means not on it (Claim check). An ink ring (`box-shadow: inset 0 0 0 1.5px var(--ink)`, as `.mini__row--wait i` starts) means waiting on the person ("Waiting for you", and "Not built yet" on place pages). A solid `--ink` dot means neutral work (Matching, Mock interview, Roadmap). The hero's `CARDS` gives "Waiting for you" a proved dot; the app uses the ring, per the Two Verdicts Rule.
+
+### Lock (new, `.lock`)
+An account-only action stays in view for a guest and says why it cannot be used. The action's name, a colon, then "Create an account to use this", in 14px muted, after a 14px padlock drawn with a 1.5px stroke. Example: "Export: Create an account to use this". The line is a button that opens "Create an account" in the account menu. Where the action is a button, it may instead stay as a secondary button at 55% opacity with `aria-disabled="true"` and the lock line beside it. Locks are never red and never hidden.
+
+### Place States
+- **Not built yet:** in the desk, a 380px column with the dashed outline of the place's main object (Resume: the sheet, with "No resume yet" centred in muted), then the words. The words are the place name as the h1 (Headline size), the ink ring with "Not built yet", one paragraph saying what will live here and "It comes in the next release.", and a secondary "Back to Home" button. A place with no single object (Roles, Drafts, Interview) drops the outline and lets the words run in the content column. There are no fake controls and no disabled upload area. On a phone the outline becomes a short dashed box above the words.
+- **Empty (built, nothing yet):** the same pattern. The dashed outline shows where the thing will appear, one sentence says how to start, and the one action is the primary button.
+
+### Sign-in
+The existing `.auth` page and `.auth-card` (440px, `--surface`, `--r-lg`, 48px padding; 32px 24px on a phone) under the slim bar. The bar shows the name and the theme switch, with no account button. The card holds the h1 "Sign in to Slate", the line "No passwords. We email you a 6-digit code.", "Continue with Google" (`.btn--secondary`, full width), the `.or` rule "or with email", the Email `.field`, and the primary "Email me a code". Next comes the 6-digit code step. The sign-in / create-account radio pills go: one code flow does both.
+- **Guest (new, `.auth__guest`):** under the card, 16px below it, a full-width `.btn--secondary` "Continue as guest", with the hint "Use Slate now without an account. Add an email or Google later and keep everything." under it (`.field__hint`). It is always visible, never behind a tab.
+
+### New Pieces for the Builder
+Add these to `src/app/theme.css` (or app-only styles beside it), using the existing tokens: the slim bar and account button with its menu, `.desk`, the index tabs, the context line with its phone row and sheet, the phone bottom tab bar, the Home three-column layout, `.sheet` (the HTML paper) and its dashed outline, `.agent` with its four dots, `.lock`, and `.auth__guest`. Reuse as they are: `.nav__logo`, `.mark`, `.theme-switch`, `.btn--primary`, `.btn--secondary`, `.field`, `.or`, `.auth`, `.auth-card`, `--sl-proved`, `--sl-missing`, `--line`, `--line-strong` and the radius set.
+
+### Named Rules
+**The Desk Rule.** Every place is one surface on the ground, with the places as tabs on its edge. Outside the desk there is only the name and the account: no sidebar, no rail of icons, no stat tiles.
+
+**The Dashed Outline Rule.** What is not there yet is drawn as a dashed outline of where it will be, never as a greyed or sample copy of the real thing.
+
+**The Visible Lock Rule.** A guest sees every account-only action, with its lock and "Create an account to use this". Nothing is hidden to make the app look smaller.
+
+**The One Waiting Rule.** "Waiting for you" is the first card and holds Home's only primary button. Every other card is a link to its place.
+
 ## Do's and Don'ts
 
 ### Do:
