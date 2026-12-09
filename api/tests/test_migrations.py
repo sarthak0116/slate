@@ -168,6 +168,44 @@ def test_jobs_hidden_from_other_roles(engine: Engine) -> None:
             transaction.rollback()
 
 
+def test_upgrade_creates_targets(engine: Engine) -> None:
+    assert table_columns(engine, "targets") == {
+        "id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "parent_id": ("uuid", "YES"),
+        "root_id": ("uuid", "NO"),
+        "version": ("integer", "NO"),
+        "title": ("text", "NO"),
+        "organization": ("text", "NO"),
+        "raw_text": ("text", "NO"),
+        "raw_sha256": ("text", "NO"),
+        "source_url": ("text", "YES"),
+        "label": ("text", "NO"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+
+
+def test_targets_hidden_from_other_roles(engine: Engine) -> None:
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text("create role rest_client_test"))
+            connection.execute(text("grant select on targets to rest_client_test"))
+            connection.execute(text("insert into users (id, is_anonymous) values (gen_random_uuid(), true)"))
+            connection.execute(
+                text(
+                    "insert into targets (id, user_id, root_id, version, title, organization, raw_text, "
+                    "raw_sha256, label) select r, id, r, 1, 't', 'o', 'x', 'x', 'user_pasted_not_verified' "
+                    "from (select id, gen_random_uuid() as r from users) u"
+                )
+            )
+            assert connection.execute(text("select count(*) from targets")).scalar_one() == 1
+            connection.execute(text("set local role rest_client_test"))
+            assert connection.execute(text("select count(*) from targets")).scalar_one() == 0
+        finally:
+            transaction.rollback()
+
+
 def test_downgrade_then_upgrade(engine: Engine, migrated_url: str) -> None:
     config = alembic_config(migrated_url)
     command.downgrade(config, "base")
@@ -177,6 +215,11 @@ def test_downgrade_then_upgrade(engine: Engine, migrated_url: str) -> None:
     assert users_columns(engine) == {}
     assert table_columns(engine, "resumes") == {}
     assert table_columns(engine, "jobs") == {}
+    assert table_columns(engine, "targets") == {}
+    command.upgrade(config, "head")
+    command.downgrade(config, "0004_jobs")
+    assert table_columns(engine, "targets") == {}
+    assert "id" in table_columns(engine, "jobs")
     command.upgrade(config, "head")
     command.downgrade(config, "0003_resumes")
     assert table_columns(engine, "jobs") == {}
