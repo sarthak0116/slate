@@ -2,10 +2,11 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
 
 class Settings(BaseSettings):
@@ -18,10 +19,19 @@ class Settings(BaseSettings):
     supabase_jwks_url: str | None = None
     supabase_audience: str = "authenticated"
     cors_origins: Annotated[list[str], NoDecode] = []
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = DEFAULT_GEMINI_MODEL
 
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("gemini_model", mode="before")
+    @classmethod
+    def _default_blank_model(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return DEFAULT_GEMINI_MODEL
         return value

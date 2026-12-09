@@ -18,7 +18,7 @@ class BodyLimitMiddleware:
         self,
         app: ASGIApp,
         json_max: int = 2_000_000,
-        multipart_max: int = 5_000_000,
+        multipart_max: int = 5_500_000,
         read_deadline_s: float = 20.0,
     ) -> None:
         self.app = app
