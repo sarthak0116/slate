@@ -489,7 +489,6 @@ main > section.scan { position: relative; padding: 0; }
   border-radius: var(--r-lg);
   background: var(--surface);
   border: 1px solid var(--line);
-  view-transition-name: entry;
 }
 
 .auth-card h1 { font-size: var(--t-h2); line-height: 1.05; }
@@ -536,13 +535,7 @@ main > section.scan { position: relative; padding: 0; }
   .auth-card { padding: var(--s-6) var(--s-5); }
 }
 
-/* Cross-document morph: the hero's main button grows into the sign-in card. */
-@view-transition { navigation: auto; }
-.hero .btn--primary.vt-entry { view-transition-name: entry; }
-::view-transition-group(entry) { animation-duration: 480ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
-
 @media (prefers-reduced-motion: reduce) {
-  @view-transition { navigation: none; }
   .roles__thumb, .fit-bar > i { transition: none; }
 }
 

@@ -22,6 +22,16 @@ describe("apiFetch", () => {
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok-123");
   });
 
+  it("calls the local API when NEXT_PUBLIC_API_URL is not set", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", undefined);
+    const fetch = vi.fn().mockResolvedValue(Response.json({ id: "u1" }));
+    vi.stubGlobal("fetch", fetch);
+
+    await apiFetch("/v1/me", "tok");
+
+    expect(fetch.mock.calls[0][0]).toBe("http://localhost:8000/v1/me");
+  });
+
   it("throws ApiError with the API's error code and message", async () => {
     const body = { error: { code: "account_required", message: "Create an account to use this." } };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(body, { status: 403 })));

@@ -8,7 +8,7 @@ export default function Interview() {
   return (
     <NotBuilt
       place="Interview"
-      text="Slate can't run mock interviews yet. This is where you will practise for the role you are aiming at, look back at past sessions and see your weak spots. It comes in the next release."
+      text="Slate can't run mock interviews yet. This is where you will practise for the role you are aiming at, look back at past sessions and see your weak spots."
     >
       <AccountOnly action="Mock interviews" />
     </NotBuilt>

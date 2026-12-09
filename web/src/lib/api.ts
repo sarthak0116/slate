@@ -17,7 +17,7 @@ export async function apiFetch<T>(path: string, token: string, init: RequestInit
 
   let res: Response;
   try {
-    res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, { ...init, headers });
+    res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}${path}`, { ...init, headers });
   } catch {
     throw new ApiError(0, "network", "Slate can't reach its server right now.");
   }
