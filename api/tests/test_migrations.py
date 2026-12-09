@@ -1,6 +1,8 @@
 from alembic import command
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
 
+from slate.domain.jobs import load_sample_listings
 from tests.conftest import alembic_config
 
 
@@ -94,6 +96,78 @@ def test_resumes_hidden_from_other_roles(engine: Engine) -> None:
             transaction.rollback()
 
 
+def test_upgrade_creates_jobs(engine: Engine) -> None:
+    assert table_columns(engine, "jobs") == {
+        "id": ("uuid", "NO"),
+        "source": ("text", "NO"),
+        "source_id": ("text", "NO"),
+        "title": ("text", "NO"),
+        "company": ("text", "NO"),
+        "location": ("text", "NO"),
+        "deadline": ("text", "YES"),
+        "url": ("text", "NO"),
+        "skills": ("ARRAY", "NO"),
+        "observed": ("text", "NO"),
+        "updated_at": ("timestamp with time zone", "NO"),
+    }
+
+
+def sample_rows(engine: Engine) -> list[tuple[object, ...]]:
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text(
+                "select source, source_id, title, company, location, deadline, url, skills, observed "
+                "from jobs where source = 'sample' order by source_id"
+            )
+        )
+        return [tuple(row) for row in rows]
+
+
+def test_upgrade_seeds_sample_jobs(engine: Engine) -> None:
+    assert sample_rows(engine) == [
+        (j.source, j.source_id, j.title, j.company, j.location, j.deadline, j.url, list(j.skills), "present")
+        for j in sorted(load_sample_listings(), key=lambda j: j.source_id)
+    ]
+
+
+def test_job_seed_is_idempotent(engine: Engine, migrated_url: str) -> None:
+    script = ScriptDirectory.from_config(alembic_config(migrated_url))
+    module = script.get_revision("0004_jobs").module
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(
+                text(
+                    "update jobs set title = 'Renamed', observed = 'fetch_failed' "
+                    "where source = 'sample' and source_id = 'job_001'"
+                )
+            )
+            ids = connection.execute(text("select source_id, id from jobs order by source_id")).all()
+            module.seed(connection)
+            module.seed(connection)
+            assert connection.execute(text("select source_id, id from jobs order by source_id")).all() == ids
+            title, observed = connection.execute(
+                text("select title, observed from jobs where source_id = 'job_001'")
+            ).one()
+            assert (title, observed) == ("Data Analyst", "present")
+        finally:
+            transaction.rollback()
+
+
+def test_jobs_hidden_from_other_roles(engine: Engine) -> None:
+    # Jobs are shared reference data, but only the API reads them; Supabase's REST roles see no rows.
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text("create role rest_client_test"))
+            connection.execute(text("grant select on jobs to rest_client_test"))
+            assert connection.execute(text("select count(*) from jobs")).scalar_one() > 0
+            connection.execute(text("set local role rest_client_test"))
+            assert connection.execute(text("select count(*) from jobs")).scalar_one() == 0
+        finally:
+            transaction.rollback()
+
+
 def test_downgrade_then_upgrade(engine: Engine, migrated_url: str) -> None:
     config = alembic_config(migrated_url)
     command.downgrade(config, "base")
@@ -102,6 +176,11 @@ def test_downgrade_then_upgrade(engine: Engine, migrated_url: str) -> None:
     command.downgrade(config, "base")
     assert users_columns(engine) == {}
     assert table_columns(engine, "resumes") == {}
+    assert table_columns(engine, "jobs") == {}
+    command.upgrade(config, "head")
+    command.downgrade(config, "0003_resumes")
+    assert table_columns(engine, "jobs") == {}
+    assert "id" in table_columns(engine, "resumes")
     command.upgrade(config, "head")
     assert "id" in users_columns(engine)
     assert "id" in table_columns(engine, "resumes")
