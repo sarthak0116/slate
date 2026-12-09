@@ -25,11 +25,11 @@ class StartInterview(ApiModel):
 
 class AnswerInterview(ApiModel):
     answer: str
-    # Passed through unparsed so the domain reports invalid metrics with its own error code.
-    delivery_metrics: dict[str, Any] | None = None
     # The position of the question being answered (currentQuestion.position). When it is not the
     # pending question, the answer is refused with 409, so a repeated submit cannot answer the next one.
-    position: int | None = None
+    position: int
+    # Passed through unparsed so the domain reports invalid metrics with its own error code.
+    delivery_metrics: dict[str, Any] | None = None
 
 
 class InterviewQuestion(ApiModel):
@@ -152,7 +152,7 @@ def answer_interview(
         if stored is None:
             raise _not_found()
         pending = domain.current_turn(stored.session)
-        if pending is not None and body.position not in (None, len(stored.session.turns) - 1):
+        if pending is not None and body.position != len(stored.session.turns) - 1:
             raise _turn_answered()
         updated = domain.answer_question(stored.session, body.answer, body.delivery_metrics)
         try:

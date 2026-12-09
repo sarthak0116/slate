@@ -54,6 +54,10 @@ def answer(
 
 
 def answered(client: TestClient, interview_id: str, text_: str, **extra: Any) -> dict[str, Any]:
+    """Answer the pending question, unless extra names another position."""
+    if "position" not in extra:
+        current = client.get(f"/v1/interview/{interview_id}", headers=ASHA).json()
+        extra["position"] = current["currentQuestion"]["position"]
     r = answer(client, interview_id, {"answer": text_, **extra})
     assert r.status_code == 200, r.text
     data: dict[str, Any] = r.json()
@@ -149,22 +153,29 @@ def test_full_flow(client: TestClient) -> None:
 
     # Ending again changes nothing.
     assert end(client, interview_id) == data
-    r = answer(client, interview_id, {"answer": "one more"})
+    r = answer(client, interview_id, {"answer": "one more", "position": 2})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "interview_ended"
     assert client.get(f"/v1/interview/{interview_id}", headers=ASHA).json() == data["session"]
 
 
-def test_answer_without_position_answers_the_pending_turn(client: TestClient) -> None:
+@pytest.mark.parametrize(
+    "body", [{"answer": "short"}, {"answer": "short", "position": None}], ids=["missing", "null"]
+)
+def test_answer_requires_a_position(client: TestClient, body: dict[str, Any]) -> None:
     session = start(client)
-    session = answered(client, session["id"], "short")
-    assert session["turns"][0]["review"]["score"] == 1
-    assert session["currentQuestion"]["position"] == 1
+    r = answer(client, session["id"], body)
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "invalid_request"
+    assert client.get(f"/v1/interview/{session['id']}", headers=ASHA).json() == session
 
 
 @pytest.mark.parametrize(
     ("body", "code"),
-    [({"answer": "   "}, "answer_empty"), ({"answer": "a" * 20_001}, "answer_too_long")],
+    [
+        ({"answer": "   ", "position": 0}, "answer_empty"),
+        ({"answer": "a" * 20_001, "position": 0}, "answer_too_long"),
+    ],
 )
 def test_answer_rejected_by_the_domain(client: TestClient, body: dict[str, Any], code: str) -> None:
     session = start(client)
@@ -230,7 +241,7 @@ def test_voice_metrics(client: TestClient) -> None:
 
 def test_voice_metrics_rejected_in_text_mode(client: TestClient) -> None:
     session = start(client, mode="text")
-    r = answer(client, session["id"], {"answer": SQL_GAP, "deliveryMetrics": VOICE})
+    r = answer(client, session["id"], {"answer": SQL_GAP, "position": 0, "deliveryMetrics": VOICE})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "invalid_delivery_metrics"
 
@@ -256,7 +267,7 @@ def test_invalid_voice_metrics(client: TestClient, raw: str) -> None:
     session = start(client, mode="voice")
     r = client.post(
         f"/v1/interview/{session['id']}/answer",
-        content='{"answer": "short", "deliveryMetrics": {' + raw + ", " + VALID_REST + "}}",
+        content='{"answer": "short", "position": 0, "deliveryMetrics": {' + raw + ", " + VALID_REST + "}}",
         headers={**ASHA, "Content-Type": "application/json"},
     )
     assert r.status_code == 422
@@ -361,7 +372,7 @@ def test_list_newest_first(client: TestClient) -> None:
 
 INTERVIEW_ROUTES = [
     ("get", "/v1/interview/{id}", None),
-    ("post", "/v1/interview/{id}/answer", {"answer": SQL_GAP}),
+    ("post", "/v1/interview/{id}/answer", {"answer": SQL_GAP, "position": 0}),
     ("post", "/v1/interview/{id}/end", None),
 ]
 
@@ -418,6 +429,7 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
     schemas = spec["components"]["schemas"]
     assert set(schemas["StartInterview"]["properties"]) == {"targetRole", "mode", "resumeId"}
     assert set(schemas["AnswerInterview"]["properties"]) == {"answer", "deliveryMetrics", "position"}
+    assert schemas["AnswerInterview"]["required"] == ["answer", "position"]
     assert set(schemas["InterviewSession"]["properties"]) == {
         "id",
         "role",
