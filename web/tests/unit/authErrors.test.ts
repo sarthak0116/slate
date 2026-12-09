@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { authMessage } from "@/lib/authErrors";
+
+describe("authMessage", () => {
+  it("explains a wrong or expired code", () => {
+    const text = "That code is wrong or has expired. Send a new one.";
+    expect(authMessage({ code: "otp_expired" })).toBe(text);
+    expect(authMessage({ message: "Token has expired or is invalid" })).toBe(text);
+  });
+
+  it("explains rate limits", () => {
+    const text = "Too many codes sent. Wait a minute and try again.";
+    expect(authMessage({ status: 429 })).toBe(text);
+    expect(authMessage({ code: "over_email_send_rate_limit" })).toBe(text);
+  });
+
+  it("explains Google not being set up", () => {
+    expect(authMessage({ message: "Unsupported provider: provider is not enabled" })).toBe("Google sign-in is not set up yet");
+  });
+
+  it("falls back for anything else", () => {
+    expect(authMessage({ message: "boom", status: 500 })).toBe("Sign-in didn't work. Try again.");
+    expect(authMessage({})).toBe("Sign-in didn't work. Try again.");
+  });
+});

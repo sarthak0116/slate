@@ -481,8 +481,12 @@ main > section.scan { position: relative; padding: 0; }
   padding: calc(var(--nav) + var(--s-7)) var(--gut) var(--s-8);
 }
 
+.auth__col { width: min(440px, 100%); display: grid; gap: var(--s-4); }
+.auth__guest { display: grid; gap: var(--s-2); }
+.auth__guest .btn { width: 100%; }
+
 .auth-card {
-  width: min(440px, 100%);
+  width: 100%;
   display: grid;
   gap: var(--s-5);
   padding: var(--s-7);
@@ -492,8 +496,6 @@ main > section.scan { position: relative; padding: 0; }
 }
 
 .auth-card h1 { font-size: var(--t-h2); line-height: 1.05; }
-.auth-card .roles { width: 100%; }
-.auth-card .roles button { flex: 1 1 0; justify-content: center; }
 
 .field { display: grid; gap: var(--s-2); }
 .field label { font-size: 14px; font-weight: 500; }
