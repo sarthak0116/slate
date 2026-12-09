@@ -1,0 +1,94 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState } from "react";
+import { ApiError, apiFetch } from "./api";
+import { createBrowserSupabase } from "./supabase/client";
+
+export type Me = { id: string; email: string | null; isAnonymous: boolean };
+export type MeState = { state: "loading" } | { state: "ready"; me: Me } | { state: "error"; retry: () => void };
+
+const MeContext = createContext<MeState>({ state: "loading" });
+
+/** Who the app thinks you are: the API's `/v1/me` for the session's current access token. */
+export function MeProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<MeState>({ state: "loading" });
+
+  useEffect(() => {
+    const supabase = createBrowserSupabase();
+    let token: string | null = null; // the session's current access token
+    let userId: string | null = null;
+
+    const load = async (forToken: string) => {
+      try {
+        const me = await apiFetch<Me>("/v1/me", forToken);
+        if (forToken !== token) return; // a newer session has taken over: this answer is stale
+        setState({ state: "ready", me });
+      } catch (e) {
+        if (forToken !== token) return;
+        if (e instanceof ApiError && e.status === 401) {
+          // The API no longer accepts this session: end it in this tab, then a full load drops every client state.
+          await supabase.auth.signOut({ scope: "local" });
+          window.location.replace("/signin");
+          return;
+        }
+        setState({
+          state: "error",
+          retry: () => {
+            if (!token) return;
+            setState({ state: "loading" });
+            void load(token);
+          },
+        });
+      }
+    };
+
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const next = session?.access_token ?? null;
+      if (next === token) return;
+      token = next;
+      // Another person (or nobody): drop the old answer at once, so it is never shown for them.
+      if ((session?.user.id ?? null) !== userId) {
+        userId = session?.user.id ?? null;
+        setState({ state: "loading" });
+      }
+      if (!next) {
+        // This tab has no session (it ended in another tab or page): sign in again. After a sign-out
+        // here (SIGNED_OUT), whoever signed out decides where the tab goes.
+        if (event === "INITIAL_SESSION") window.location.replace("/signin");
+        return;
+      }
+      // Supabase asks that this callback not wait on its own calls, so the fetch starts after it returns.
+      setTimeout(() => void load(next), 0);
+    });
+
+    return () => {
+      token = null;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  return <MeContext value={state}>{children}</MeContext>;
+}
+
+export function useMe(): MeState {
+  return useContext(MeContext);
+}
+
+/** The place's content, shown once `/v1/me` has answered; the server error and a retry if it can't.
+ *  The place is always rendered (hidden until then), so Next can still prerender and check it. */
+export function MeGate({ children }: { children: React.ReactNode }) {
+  const me = useMe();
+  return (
+    <>
+      {me.state === "error" && (
+        <div className="desk__state" role="alert">
+          <p>Slate can&apos;t reach its server right now.</p>
+          <button type="button" className="btn btn--secondary" onClick={me.retry}>
+            Try again
+          </button>
+        </div>
+      )}
+      <div hidden={me.state !== "ready"}>{children}</div>
+    </>
+  );
+}

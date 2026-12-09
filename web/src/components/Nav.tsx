@@ -15,7 +15,7 @@ export function Nav({ home = true }: { home?: boolean }) {
         <div className="nav__actions">
           <ThemeSwitch />
           <a className="nav__link" href="/signin">Sign in</a>
-          <a className="btn btn--primary" href="/signin?new=1">Start with your resume</a>
+          <a className="btn btn--primary" href="/start">Start with your resume</a>
         </div>
         <button className="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">

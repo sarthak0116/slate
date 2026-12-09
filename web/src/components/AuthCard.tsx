@@ -12,7 +12,9 @@ const MODES = [
 export function AuthCard() {
   const params = useSearchParams();
   const [mode, setMode] = useState<string>(params.get("new") ? "signup" : "signin");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(
+    params.get("error") === "guest" ? "Guest sign-in is not available right now. Sign in with email instead." : "",
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [email, setEmail] = useState("");
   const signup = mode === "signup";
