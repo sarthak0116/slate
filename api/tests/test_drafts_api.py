@@ -151,6 +151,27 @@ def test_draft_needs_exactly_one_context(client: TestClient, engine: Engine, con
     error(client.post("/v1/drafts", json=body, headers=ASHA), 422, "invalid_request")
 
 
+def test_draft_from_an_older_resume_version_is_refused(client: TestClient) -> None:
+    resume_id, target_id = setup(client)
+    review = {"confirm": ["python"], "confirmed": True}
+    newer = ok(client.post(f"/v1/resumes/{resume_id}/review", json=review, headers=ASHA))
+    body = {"resumeId": resume_id, "targetId": target_id, "mode": "template"}
+    message = error(client.post("/v1/drafts", json=body, headers=ASHA), 422, "stale_source")
+    assert message == "Use the latest version of this resume or job description."
+    assert client.get("/v1/drafts", headers=ASHA).json() == []
+    ok(client.post("/v1/drafts", json={**body, "resumeId": newer["id"]}, headers=ASHA))
+
+
+def test_draft_from_an_older_target_version_is_refused(client: TestClient) -> None:
+    resume_id, target_id = setup(client)
+    newer = ok(
+        client.post(f"/v1/targets/{target_id}/revise", json={**TARGET, "rawText": "SQL."}, headers=ASHA)
+    )
+    body = {"resumeId": resume_id, "targetId": target_id, "mode": "template"}
+    error(client.post("/v1/drafts", json=body, headers=ASHA), 422, "stale_source")
+    ok(client.post("/v1/drafts", json={**body, "targetId": newer["id"]}, headers=ASHA))
+
+
 def test_draft_with_unknown_ids_is_404(client: TestClient) -> None:
     resume_id, target_id = setup(client)
     missing = str(uuid.uuid4())

@@ -114,11 +114,14 @@ def create_draft(
         if resume is None:
             raise _not_found("Resume")
         target = _requested_context(session, principal.id, body)
+        _require_newest(session, principal.id, body)
     # Generated outside the transaction: AI mode waits on the model.
     draft = _generate(body.mode, ResumeVersion(resume.id, resume.source_text, resume.parsed), target, llm)
     with session_scope(engine) as session:
         resumes.lock_user(session, principal.id)
         _check_guest_limit(session, principal)
+        # Again under the lock: a review or revision may have landed while the draft was generated.
+        _require_newest(session, principal.id, body)
         stored = drafts.create(session, principal.id, draft, target_id=body.target_id, job_id=body.job_id)
     return _draft_out(stored)
 
@@ -219,6 +222,22 @@ def export(
 def _check_guest_limit(session: Session, principal: Principal) -> None:
     if principal.is_anonymous and drafts.count_roots(session, principal.id) >= GUEST_MAX_DRAFTS:
         raise ApiError(403, "guest_limit", "Create an account to keep more than one draft.")
+
+
+def _require_newest(session: Session, user_id: uuid.UUID, body: CreateDraft) -> None:
+    """Refuse an older resume or target version: approval checks the newest one, so a draft built
+    on an older version could never be approved."""
+    resume = resumes.get(session, user_id, body.resume_id)
+    assert resume is not None  # checked by the caller
+    newest_resume = resumes.latest(session, user_id, resume.root_id)
+    stale = newest_resume is None or newest_resume.id != resume.id
+    if body.target_id is not None:
+        target = targets.get(session, user_id, body.target_id)
+        assert target is not None  # checked by the caller
+        newest_target = targets.latest(session, user_id, target.target.root_id)
+        stale = stale or newest_target is None or newest_target.target.id != body.target_id
+    if stale:
+        raise ApiError(422, "stale_source", "Use the latest version of this resume or job description.")
 
 
 def _generate(mode: Mode, resume: ResumeVersion, target: TargetContext, llm: LLMClient | None) -> DomainDraft:
