@@ -12,7 +12,7 @@ export default function SignIn() {
   return (
     <>
       <TopBar account={false} />
-      <main id="top" className="auth">
+      <main id="place" tabIndex={-1} className="auth">
         <Suspense>
           <AuthCard />
         </Suspense>

@@ -9,6 +9,7 @@ export function authMessage(error: AuthErrorLike): string {
   if (error.status === 429 || error.code === "over_email_send_rate_limit") {
     return "Too many codes sent. Wait a minute and try again.";
   }
+  if (error.code === "email_exists") return "That email already has an account. Sign out, then sign in with it.";
   if (/provider is not enabled/i.test(message)) return "Google sign-in is not set up yet";
   return "Sign-in didn't work. Try again.";
 }

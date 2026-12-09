@@ -13,6 +13,9 @@ type MenuState = {
   openUpgrade: () => void;
   upgrading: boolean;
   setUpgrading: (upgrading: boolean) => void;
+  /** The address a code was sent to, kept here so closing the menu doesn't lose the code step. */
+  pendingEmail: string;
+  setPendingEmail: (email: string) => void;
 };
 
 const MenuContext = createContext<MenuState>({
@@ -21,21 +24,25 @@ const MenuContext = createContext<MenuState>({
   openUpgrade: () => {},
   upgrading: false,
   setUpgrading: () => {},
+  pendingEmail: "",
+  setPendingEmail: () => {},
 });
 
 /** Lets other parts of the shell (a lock) open the account menu. */
 export function AccountMenuProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpenState] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
   const setOpen = (next: boolean) => {
     setOpenState(next);
-    if (!next) setUpgrading(false); // the menu always opens on its first view
+    // The menu opens on its first view, unless a code is waiting to be entered.
+    setUpgrading(next && pendingEmail !== "");
   };
   const openUpgrade = () => {
     setUpgrading(true);
     setOpenState(true);
   };
-  return <MenuContext value={{ open, setOpen, openUpgrade, upgrading, setUpgrading }}>{children}</MenuContext>;
+  return <MenuContext value={{ open, setOpen, openUpgrade, upgrading, setUpgrading, pendingEmail, setPendingEmail }}>{children}</MenuContext>;
 }
 
 export function useAccountMenu(): MenuState {
@@ -124,14 +131,16 @@ export function AccountMenu() {
 
 /** Ends the session, then a full load drops every client state (the shell's `/v1/me` answer, caches). */
 async function signOut() {
-  await createBrowserSupabase().auth.signOut();
+  const auth = createBrowserSupabase().auth;
+  // A failed global sign-out (network, 5xx) returns an error and keeps the session: end it in this browser anyway.
+  const { error } = await auth.signOut();
+  if (error) await auth.signOut({ scope: "local" });
   window.location.assign(window.location.origin); // not router.push: a full load is the point
 }
 
 /** A guest becomes an account with the same user id: an email code (`updateUser`, then `verifyOtp`) or Google (`linkIdentity`). */
 function Upgrade({ onBack }: { onBack: () => void }) {
-  const { setOpen } = useAccountMenu();
-  const [email, setEmail] = useState("");
+  const { setOpen, pendingEmail: email, setPendingEmail: setEmail } = useAccountMenu();
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -159,6 +168,7 @@ function Upgrade({ onBack }: { onBack: () => void }) {
     const { error: failed } = await supabase.auth.verifyOtp({ email, token: String(f.get("code")).trim(), type: "email_change" });
     setBusy(false);
     if (failed) return setStatus(authMessage(failed));
+    setEmail("");
     setOpen(false); // the session's new token makes the shell ask `/v1/me` again: same id, no longer a guest
   };
 

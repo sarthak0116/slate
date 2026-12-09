@@ -17,16 +17,28 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
     const supabase = createBrowserSupabase();
     let token: string | null = null; // the session's current access token
     let userId: string | null = null;
+    let refreshed = false; // a 401 has already been answered by a refresh, and its token is not yet confirmed
 
     const load = async (forToken: string) => {
       try {
         const me = await apiFetch<Me>("/v1/me", forToken);
         if (forToken !== token) return; // a newer session has taken over: this answer is stale
+        refreshed = false;
         setState({ state: "ready", me });
       } catch (e) {
         if (forToken !== token) return;
         if (e instanceof ApiError && e.status === 401) {
-          // The API no longer accepts this session: end it in this tab, then a full load drops every client state.
+          // The token may only be a moment ahead of the API's clock, or just expired: refresh once and ask again.
+          // A new token reaches the auth listener below, which loads it; the same token is asked again here.
+          if (!refreshed) {
+            refreshed = true;
+            const { data, error } = await supabase.auth.refreshSession();
+            if (!error && data.session) {
+              if (data.session.access_token === forToken) return load(forToken);
+              return;
+            }
+          }
+          // The API still refuses this session: end it in this tab, then a full load drops every client state.
           await supabase.auth.signOut({ scope: "local" });
           window.location.replace("/signin");
           return;

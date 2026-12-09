@@ -35,6 +35,7 @@
 ### Task 0: Owner setup (owner does these)
 
 - [ ] Supabase, Authentication, Emails, "Magic Link": replace the body with a message containing `{{ .Token }}` (the 6-digit code), not `{{ .ConfirmationURL }}`.
+- [ ] Supabase, Authentication, Emails, "Change Email Address": the same, a body containing `{{ .Token }}` (a guest upgrading by email gets this template; its default has only `{{ .ConfirmationURL }}`).
 - [ ] Supabase, Authentication, Sign In / Providers: Email on; anonymous sign-ins on (done); "Allow manual linking" on.
 - [ ] Optional now: a Google OAuth client from Google Cloud, entered under Providers, Google, with redirect `http://localhost:3000/auth/callback` added to Authentication, URL Configuration, Redirect URLs.
 - [ ] `web/.env.local` with the two public values from Supabase's Connect panel (Framework tab) and `NEXT_PUBLIC_API_URL=http://localhost:8000`.

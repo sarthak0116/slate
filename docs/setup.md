@@ -107,7 +107,7 @@ Under Authentication:
 
 1. Turn on anonymous sign-ins.
 2. Turn on manual linking, so a guest can upgrade to an account.
-3. Email codes need a custom SMTP sender, such as Resend. The built-in sender is too limited. Then edit the Magic Link email template so its body contains `{{ .Token }}`; otherwise the email carries a link and no code.
+3. Email codes need a custom SMTP sender, such as Resend. The built-in sender is too limited. Then edit the Magic Link email template so its body contains `{{ .Token }}`; otherwise the email carries a link and no code. A guest upgrading by email uses the Change Email Address template, so it must contain `{{ .Token }}` too (its default has only `{{ .ConfirmationURL }}`).
 4. Optional, Google: create a Google OAuth client and add `http://localhost:3000/auth/callback` as a redirect URL there and in Supabase's URL configuration.
 
 ### Run and test
