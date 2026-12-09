@@ -1,6 +1,6 @@
 # Local setup
 
-How to run the Slate API on your machine. The web app has its own notes in `web/README.md`.
+How to run the Slate API and the web app on your machine.
 
 ## 1. Supabase project "slate-dev"
 
@@ -84,3 +84,41 @@ uv run mypy slate
 The tests refuse to run without `TEST_DATABASE_URL`, and refuse a URL that points at Supabase.
 
 Dev tokens (`dev:<email>` and `dev-guest:<n>`) work only when `SLATE_DEV_AUTH=1` and `SUPABASE_URL` is unset. The tests use them; a normal setup does not need them.
+
+## Web app
+
+Needs the API from section 5 running and the Supabase project from section 1.
+
+### Environment
+
+Create `web/.env.local`:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+`NEXT_PUBLIC_API_URL` defaults to `http://localhost:8000`. The API's `CORS_ORIGINS` must include the web origin (`http://localhost:3000` by default).
+
+### Supabase dashboard
+
+Under Authentication:
+
+1. Turn on anonymous sign-ins.
+2. Turn on manual linking, so a guest can upgrade to an account.
+3. Email codes need a custom SMTP sender, such as Resend. The built-in sender is too limited. Then edit the Magic Link email template so its body contains `{{ .Token }}`; otherwise the email carries a link and no code.
+4. Optional, Google: create a Google OAuth client and add `http://localhost:3000/auth/callback` as a redirect URL there and in Supabase's URL configuration.
+
+### Run and test
+
+From `web/`:
+
+```bash
+pnpm install
+pnpm dev     # http://localhost:3000
+pnpm test    # unit tests
+pnpm e2e     # Playwright
+```
+
+Supabase limits anonymous sign-ins to about 30 an hour per IP, so the e2e runs share one guest instead of creating one per test.
