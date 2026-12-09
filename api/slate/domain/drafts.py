@@ -52,6 +52,8 @@ class TargetContext:
     organization: str
     raw_text: str
     raw_sha256: str
+    # A user-pasted target, or a job listing the caller wrapped as a target. Only the export label differs.
+    kind: Literal["pasted_target", "job_listing"] = "pasted_target"
 
 
 @dataclass(frozen=True)

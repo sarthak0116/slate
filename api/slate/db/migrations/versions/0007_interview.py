@@ -7,8 +7,8 @@ started with, so its feedback does not drift as later sessions end. Deleting a
 resume keeps its interviews; deleting the user removes them. Both tables get row
 level security with no policies, like users (0002).
 
-Revision ID: 0005_interview
-Revises: 0004_jobs
+Revision ID: 0007_interview
+Revises: 0006_drafts
 Create Date: 2026-12-09
 """
 
@@ -18,8 +18,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0005_interview"
-down_revision: str | None = "0004_jobs"
+revision: str = "0007_interview"
+down_revision: str | None = "0006_drafts"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
