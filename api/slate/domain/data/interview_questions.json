@@ -1,0 +1,163 @@
+{
+  "roles": {
+    "human_resources": {
+      "label": "Human Resources",
+      "aliases": [
+        "hr",
+        "human resources",
+        "human resource",
+        "human relations",
+        "human relation",
+        "hr generalist",
+        "hr executive",
+        "human resource management"
+      ],
+      "questions": [
+        {"topic": "hiring requirements", "text": "A hiring manager says a vacancy must be filled urgently but keeps rejecting suitable candidates. How would you clarify the requirements and move the hiring process forward?"},
+        {"topic": "conflict resolution", "text": "Tell me about a time you handled a disagreement between two people. What did you do, and how did it end?"},
+        {"topic": "confidentiality", "text": "An employee tells you something sensitive about their manager and asks you not to share it. How would you respond?"},
+        {"topic": "attendance and wellbeing", "text": "How would you handle an employee who is consistently late but says the schedule is affecting their health or caregiving responsibilities?"},
+        {"topic": "onboarding", "text": "A new hire says their onboarding has been confusing and they do not know what is expected of them. What would you do?"},
+        {"topic": "performance process", "text": "A manager wants you to dismiss an employee immediately, but the documented performance process has not been followed. How would you handle that request?"},
+        {"topic": "complaint investigation", "text": "How would you investigate a complaint of unfair treatment while protecting confidentiality and giving everyone a fair chance to respond?"},
+        {"topic": "retention", "text": "What would you look at to understand why employees are leaving a team, and how would you turn that information into action?"},
+        {"topic": "interview design", "text": "Describe how you would plan an interview process for a role when several departments disagree about the ideal candidate."},
+        {"topic": "policy communication", "text": "An employee is upset about a policy change and says HR is not listening. How would you handle the conversation?"},
+        {"topic": "fair recruitment", "text": "How would you make sure a recruitment process is fair, consistent and accessible to different candidates?"},
+        {"topic": "unpopular decisions", "text": "Tell me about a time you had to communicate an unpopular decision or policy. How did you approach it?"}
+      ]
+    },
+    "data_analyst": {
+      "label": "Data Analyst",
+      "aliases": ["data analyst", "data analytics", "data analysis"],
+      "questions": [
+        {"topic": "sql", "text": "Walk me through a SQL query you wrote to answer a business question."},
+        {"topic": "data quality", "text": "How would you check a dataset for bad data before analysing it?"},
+        {"topic": "descriptive statistics", "text": "Explain the difference between mean and median and when each misleads."},
+        {"topic": "requirements gathering", "text": "A stakeholder asks for a dashboard but cannot explain what decision it should support. How would you clarify the requirement?"},
+        {"topic": "metric discrepancies", "text": "You discover two reports show different numbers for the same metric. How would you investigate the discrepancy?"},
+        {"topic": "influencing with data", "text": "Tell me about a time your analysis changed or challenged someone's assumption."},
+        {"topic": "communicating uncertainty", "text": "How would you explain an uncertain finding to a non-technical stakeholder?"},
+        {"topic": "missing data", "text": "A dataset has many missing values in an important column. How would you decide what to do?"},
+        {"topic": "significance testing", "text": "How would you test whether a change in a metric is meaningful or just normal variation?"},
+        {"topic": "prioritisation", "text": "Describe how you would prioritise several analysis requests with the same deadline."},
+        {"topic": "report reliability", "text": "What checks would you build to make a recurring report more reliable?"},
+        {"topic": "reflection", "text": "Tell me about an analysis you would approach differently if you did it again."}
+      ]
+    },
+    "applied_scientist": {
+      "label": "Applied Scientist",
+      "aliases": ["applied scientist", "applied science", "applied research scientist"],
+      "questions": [
+        {"topic": "data quality", "text": "You are given a dataset with millions of examples and noisy labels. How would you assess data quality before training a model?"},
+        {"topic": "evaluation metrics", "text": "How would you choose an evaluation metric for an imbalanced classification problem, and what trade-offs would you consider?"},
+        {"topic": "generalisation", "text": "A model performs well on the training set but poorly on unseen data. How would you investigate and address the gap?"},
+        {"topic": "experiment design", "text": "How would you design an experiment to compare a simple baseline with a more complex machine-learning model?"},
+        {"topic": "result reliability", "text": "A research result looks promising, but the improvement is small and varies across random seeds. How would you determine whether it is reliable?"},
+        {"topic": "data leakage", "text": "How would you detect data leakage in a machine-learning pipeline?"},
+        {"topic": "data cleaning", "text": "Describe how you would handle missing values, outliers and noisy labels in a real-world dataset."},
+        {"topic": "model choice", "text": "How would you decide whether a problem needs a machine-learning model or a simpler statistical or rule-based approach?"},
+        {"topic": "subgroup performance", "text": "A model has high overall accuracy but performs poorly for one important subgroup. How would you investigate this?"},
+        {"topic": "communicating uncertainty", "text": "How would you explain a model's limitations and uncertainty to a stakeholder who wants a definitive prediction?"},
+        {"topic": "research experience", "text": "Tell me about a machine-learning or research problem you worked on. What hypothesis did you test, and how did you evaluate the result?"},
+        {"topic": "experiment prioritisation", "text": "If you had one week to improve an existing model, how would you identify the highest-value experiment to run?"}
+      ]
+    },
+    "backend_developer": {
+      "label": "Backend Developer",
+      "aliases": ["backend developer", "back end developer", "backend engineer", "back end engineer", "backend software engineer"],
+      "questions": [
+        {"topic": "api design", "text": "How would you design a REST API for creating, listing and cancelling orders, including the status codes and error responses it returns?"},
+        {"topic": "query performance", "text": "A PostgreSQL query that used to take milliseconds now takes several seconds. How would you find the cause and fix it?"},
+        {"topic": "transactions and concurrency", "text": "Two requests try to book the last available seat at the same moment. How would you make sure only one of them succeeds?"},
+        {"topic": "authentication", "text": "How would you implement authentication for an API, and where would you check and store tokens?"},
+        {"topic": "schema migrations", "text": "You need to rename a column in a production database without downtime. How would you plan the migration?"},
+        {"topic": "backend testing", "text": "How do you decide what to cover with unit tests and what to cover with integration tests in a backend service?"},
+        {"topic": "production debugging", "text": "Users report intermittent 500 errors from an endpoint you own. How would you investigate?"},
+        {"topic": "caching", "text": "When would you add a cache in front of a database, and how would you stop cached data from going stale?"},
+        {"topic": "input validation", "text": "How would you validate user input to an API so that problems such as SQL injection cannot happen?"},
+        {"topic": "async code", "text": "In a FastAPI service, when would you write an async endpoint, and what happens if you call blocking code inside one?"},
+        {"topic": "version control", "text": "Tell me about a time a merge conflict or a bad commit caused a problem. How did you resolve it with Git?"},
+        {"topic": "background work", "text": "An endpoint that sends emails is slowing down every request. How would you move that work out of the request path?"}
+      ]
+    },
+    "frontend_developer": {
+      "label": "Frontend Developer",
+      "aliases": ["frontend developer", "front end developer", "frontend engineer", "front end engineer", "ui developer", "react developer"],
+      "questions": [
+        {"topic": "state management", "text": "How do you decide whether a piece of state belongs in a component, in a parent, or in a shared store in React?"},
+        {"topic": "rendering performance", "text": "A React page becomes slow when a list grows to thousands of items. How would you find and fix the cause?"},
+        {"topic": "responsive layout", "text": "How would you use CSS to build a layout that works on a 320px phone screen and on a wide desktop monitor?"},
+        {"topic": "accessibility", "text": "How would you check that a form you built can be used with only a keyboard and with a screen reader?"},
+        {"topic": "typescript", "text": "What problems does TypeScript catch that plain JavaScript does not, and how would you type an API response you do not fully trust?"},
+        {"topic": "data fetching", "text": "How would you handle loading, errors and stale responses when a component fetches data and the user navigates away mid-request?"},
+        {"topic": "browser debugging", "text": "A feature works in Chrome but breaks in Safari. How would you debug it?"},
+        {"topic": "css specificity", "text": "A style you added is not applied because another rule overrides it. How would you investigate and fix it without using !important?"},
+        {"topic": "frontend security", "text": "How would you prevent cross-site scripting when displaying text that came from users or an API?"},
+        {"topic": "component design", "text": "How would you design a reusable modal component so other developers can use it correctly without reading its source?"},
+        {"topic": "frontend testing", "text": "What would you test in a React component, and how would you test a user interaction such as submitting a form?"},
+        {"topic": "working with design", "text": "A design mockup cannot be built exactly as drawn without hurting performance or accessibility. How would you handle that with the designer?"}
+      ]
+    },
+    "ml_engineer": {
+      "label": "Machine Learning Engineer",
+      "aliases": ["machine learning engineer", "ml engineer", "machine learning developer", "mlops engineer"],
+      "questions": [
+        {"topic": "training pipeline", "text": "Walk me through how you would structure a PyTorch training loop, including validation and checkpointing."},
+        {"topic": "training debugging", "text": "Your model's training loss stops decreasing after a few epochs. How would you diagnose the problem?"},
+        {"topic": "overfitting", "text": "How would you detect and reduce overfitting in a neural network?"},
+        {"topic": "model deployment", "text": "How would you take a trained model from a notebook to a service that answers prediction requests?"},
+        {"topic": "data drift", "text": "A deployed model's accuracy slowly drops over several months. How would you detect and respond to data drift?"},
+        {"topic": "reproducibility", "text": "How do you make a training run reproducible so that a teammate can get the same result?"},
+        {"topic": "training-serving skew", "text": "How would you make sure the features computed during training match the features computed at prediction time?"},
+        {"topic": "pre-release evaluation", "text": "How would you evaluate a model before release beyond a single accuracy number on a test set?"},
+        {"topic": "inference latency", "text": "A model is accurate but too slow for its latency target. What options would you consider to speed up inference?"},
+        {"topic": "training data with sql", "text": "How would you use SQL to build a training dataset from event logs without leaking future information into the labels?"},
+        {"topic": "gpu memory", "text": "Training fails with a GPU out-of-memory error. What would you try, and what trade-off does each option have?"},
+        {"topic": "end-to-end project", "text": "Tell me about a machine-learning model you built end to end. What went wrong, and how did you fix it?"}
+      ]
+    },
+    "business_analyst": {
+      "label": "Business Analyst",
+      "aliases": ["business analyst", "business analysis", "business systems analyst"],
+      "questions": [
+        {"topic": "requirements elicitation", "text": "How would you gather requirements from stakeholders who each want something different from a new system?"},
+        {"topic": "process mapping", "text": "How would you document a current business process to find where time or money is being lost?"},
+        {"topic": "acceptance criteria", "text": "How would you write acceptance criteria for a feature so that developers and stakeholders agree on what done means?"},
+        {"topic": "stakeholder pushback", "text": "A senior stakeholder rejects your recommendation in a meeting. How would you respond?"},
+        {"topic": "dashboard design", "text": "How would you design a Tableau dashboard for managers who have only a few minutes to read it?"},
+        {"topic": "excel analysis", "text": "Walk me through how you would use Excel to compare monthly sales across regions and spot unusual results."},
+        {"topic": "sql", "text": "How would you write a SQL query to find customers who bought from us last year but not this year?"},
+        {"topic": "success metrics", "text": "How would you define a success metric for a new feature before it launches?"},
+        {"topic": "gap analysis", "text": "How would you assess the gap between how a team works today and how it needs to work after a new tool is introduced?"},
+        {"topic": "scope change", "text": "Halfway through a project, a stakeholder asks for a major new requirement. How would you handle the change?"},
+        {"topic": "business case", "text": "How would you build a business case to show whether a proposed project is worth its cost?"},
+        {"topic": "communicating findings", "text": "Tell me about a time you explained an analytical finding to a non-technical audience. How did you know they understood?"}
+      ]
+    }
+  },
+  "general": [
+    {"topic": "motivation", "text": "What interests you about this role, and which part of the work do you think will challenge you most?"},
+    {"topic": "learning", "text": "Tell me about a time you had to learn something unfamiliar to complete a task."},
+    {"topic": "teamwork", "text": "Describe a disagreement you had with a teammate and how you worked through it."},
+    {"topic": "receiving feedback", "text": "Tell me about a time you received difficult feedback. What did you do with it?"},
+    {"topic": "ambiguity", "text": "Describe a task with an unclear goal. How did you decide what to do first?"},
+    {"topic": "setbacks", "text": "Tell me about a time something did not go to plan. How did you respond?"},
+    {"topic": "prioritisation", "text": "How do you decide what to prioritise when several tasks are urgent?"},
+    {"topic": "explaining ideas", "text": "Give an example of how you explained a complex idea to someone with a different background."},
+    {"topic": "pride in work", "text": "What is a piece of work you are proud of, and what specifically made it successful?"},
+    {"topic": "decisions under uncertainty", "text": "Tell me about a decision you made with incomplete information."},
+    {"topic": "ownership", "text": "Describe a situation where you had to take responsibility for a mistake."},
+    {"topic": "first months", "text": "What would you want to learn in your first three months in this role?"}
+  ],
+  "angles": [
+    "Consider the same responsibility when you have very limited time.",
+    "Now consider a case where the people involved strongly disagree.",
+    "How would your approach change if the first solution did not work?",
+    "What would you do if important information was missing?",
+    "How would you handle this if the decision affected several stakeholders?",
+    "What would you measure afterwards to check whether your approach worked?",
+    "How would you explain your decision to someone who disagreed with it?",
+    "What risks would you look for before taking action?"
+  ]
+}
