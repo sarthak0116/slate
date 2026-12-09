@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request, Response
 
 from slate.api.errors import install_error_handlers
 from slate.api.limits import BodyLimitMiddleware
-from slate.api.routes import health, me, resumes
+from slate.api.routes import health, jobs, me, resumes
 from slate.settings import Settings
 
 
@@ -27,4 +27,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router, prefix="/v1")
     app.include_router(me.router, prefix="/v1")
     app.include_router(resumes.router, prefix="/v1")
+    app.include_router(jobs.router, prefix="/v1")
     return app
