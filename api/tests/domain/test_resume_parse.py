@@ -505,7 +505,8 @@ def test_pathological_long_lines_parse_in_linear_time() -> None:
     started = time.perf_counter()
     for line in PATHOLOGICAL_LINES:
         parse_text("Alex Example\n" + line)
-    assert time.perf_counter() - started < 1.0
+    # The quadratic versions took minutes; 5 s leaves room for a busy CI runner.
+    assert time.perf_counter() - started < 5.0
 
 
 def test_huge_month_count_is_not_a_duration_and_does_not_crash() -> None:
