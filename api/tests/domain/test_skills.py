@@ -113,3 +113,18 @@ def test_evidence_lines_finds_whole_phrases_on_stored_lines() -> None:
         None,
         2,
     ]
+
+
+def test_inline_skills_list_ends_at_its_line() -> None:
+    skills, _ = extract_skills("Skills: Python, SQL\nB.Tech CSE, IIITM Gwalior, 2027")
+    assert {e.skill for e in skills} == {"python", "sql"}
+
+
+def test_inline_skills_list_wrapped_after_a_separator_continues() -> None:
+    skills, _ = extract_skills("Skills: Python, SQL,\nwound care, Excel\nB.Tech CSE, IIITM Gwalior")
+    assert {e.skill for e in skills} == {"python", "sql", "wound care", "excel"}
+
+
+def test_skills_block_under_a_bare_heading_keeps_comma_lines() -> None:
+    skills, _ = extract_skills("Skills:\nPython, SQL\nwound care, Excel")
+    assert {e.skill for e in skills} == {"python", "sql", "wound care", "excel"}

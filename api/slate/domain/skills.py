@@ -148,6 +148,8 @@ def _listed_skills(text: str) -> list[SkillEvidence]:
     out: list[SkillEvidence] = []
     seen: set[str] = set()
     active = False
+    # An inline list ("Skills: a, b") ends with its line unless that line ends in a separator.
+    inline = wraps = False
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
@@ -157,6 +159,8 @@ def _listed_skills(text: str) -> list[SkillEvidence]:
         if heading:
             active = True
             content = heading.group(1)
+            inline = bool(content.strip())
+            wraps = content.rstrip().endswith((",", ";", "|"))
         elif _SECTION_HEADING.fullmatch(line):
             active = False
             continue
@@ -165,6 +169,10 @@ def _listed_skills(text: str) -> list[SkillEvidence]:
             if line.endswith((":", "：")):
                 active = False
                 continue
+            if inline and not wraps and not _BULLET.match(line):
+                active = False
+                continue
+            wraps = line.rstrip().endswith((",", ";", "|"))
             # Wrapped narrative continuation lines are not standalone list items.
             if not _BULLET.match(line) and not _LIST_SEPARATOR.search(line):
                 continue
