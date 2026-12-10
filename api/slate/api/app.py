@@ -2,6 +2,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 
+from slate.api.cors import SettingsCors
 from slate.api.errors import install_error_handlers
 from slate.api.limits import BodyLimitMiddleware
 from slate.api.routes import health, me
@@ -24,6 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     app.add_middleware(BodyLimitMiddleware)
+    app.add_middleware(SettingsCors)
     app.include_router(health.router, prefix="/v1")
     app.include_router(me.router, prefix="/v1")
     return app

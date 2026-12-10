@@ -70,7 +70,7 @@ export function Hero() {
               </p>
             </div>
             <div className="btn-row">
-              <a className="btn btn--primary vt-entry" href="/signin?new=1">Start with your resume</a>
+              <a className="btn btn--primary" href="/start">Start with your resume</a>
               <a className="btn btn--secondary" href="#skills">See the skill scan</a>
             </div>
           </div>

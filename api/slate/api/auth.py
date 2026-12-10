@@ -62,6 +62,7 @@ def verify_token(token: str, settings: Settings, jwks: JwksSource | None) -> Pri
             key,
             algorithms=["RS256", "ES256"],
             audience=settings.supabase_audience,
+            leeway=10,  # seconds of clock skew between Supabase and this API
             issuer=f"{settings.supabase_url.rstrip('/')}/auth/v1",
             options={"require": ["exp", "sub", "aud", "iss"]},
         )

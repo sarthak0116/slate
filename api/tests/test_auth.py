@@ -141,10 +141,17 @@ def test_jwt_valid(migrated_url: str, rsa_key: rsa.RSAPrivateKey) -> None:
     assert r.json() == {"id": sub, "email": "asha@example.com", "isAnonymous": False}
 
 
+def test_jwt_issued_slightly_in_the_future(migrated_url: str, rsa_key: rsa.RSAPrivateKey) -> None:
+    # A few seconds of clock skew between Supabase and the API must not fail a brand-new token.
+    client = jwt_client(migrated_url, FakeJwks(rsa_key.public_key()))
+    r = client.get("/v1/me", headers=bearer(sign(rsa_key, iat=int(time.time()) + 5)))
+    assert r.status_code == 200
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"exp": int(time.time()) - 10},
+        {"exp": int(time.time()) - 30},
         {"aud": "someone-else"},
         {"iss": "https://other.supabase.co/auth/v1"},
         {"sub": "not-a-uuid"},

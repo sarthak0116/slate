@@ -9,7 +9,7 @@ export function Closing() {
               <h2 id="close-h">Start with the resume you have</h2>
               <p className="t-lead">Upload a PDF up to 5 MB or paste the text.</p>
             </div>
-            <a className="btn btn--primary" href="/signin?new=1">
+            <a className="btn btn--primary" href="/start">
               Start with your resume
               <svg className="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
                 <path className="m-arrow__stem" d="M1 6h8" />
@@ -52,7 +52,7 @@ export function Closing() {
               <h3>Account</h3>
               <ul>
                 <li><a href="/signin">Sign in</a></li>
-                <li><a href="/signin?new=1">Create account</a></li>
+                <li><a href="/start">Create account</a></li>
               </ul>
             </div>
           </div>

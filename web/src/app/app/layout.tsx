@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { MeGate, MeProvider } from "@/lib/me";
+import { AccountMenuProvider } from "@/components/app/AccountMenu";
+import { ContextBar } from "@/components/app/ContextBar";
+import { TabBar } from "@/components/app/TabBar";
+import { TopBar } from "@/components/app/TopBar";
+
+export const metadata: Metadata = {
+  title: { template: "%s · Slate", default: "Slate" },
+};
+
+/** The desk: the slim bar, the five places as tabs, then one surface holding the pinned context and the place. */
+export default function AppLayout({ children }: LayoutProps<"/app">) {
+  return (
+    <MeProvider>
+      <AccountMenuProvider>
+        <div className="shell">
+          <TopBar />
+          <TabBar />
+          <main className="wrap desk">
+            <ContextBar />
+            <div className="desk__body" id="place" tabIndex={-1}>
+              <MeGate>{children}</MeGate>
+            </div>
+          </main>
+        </div>
+      </AccountMenuProvider>
+    </MeProvider>
+  );
+}

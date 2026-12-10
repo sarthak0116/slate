@@ -24,10 +24,10 @@ Students upload a PDF or pasted resume, paste job descriptions or browse sample 
 
 ## Capabilities and Constraints
 
-- Planned features and build order: `../SPEC.md`. Today only the home page and a sign-in screen exist; accounts are not connected yet and the form must say so.
+- Planned features and build order: `../SPEC.md`. Today the home page, sign-in and the app shell exist. Sign-in works: guest sessions, email codes once an email sender is set up, and Google once configured. The agents are not built yet, so the screens must not claim they work.
 - Job listings are sample data until a real source is chosen.
 - Claim checks are rule-based: they catch unsupported skills, inflated durations, unlisted percentages, GPAs and degrees, not paraphrase.
-- Stack: Next.js app router (web), FastAPI backend and Supabase planned (`../SPEC.md` section 7).
+- Stack: Next.js app router (web), FastAPI backend, with Supabase sign-in wired (`../SPEC.md` section 7).
 
 ## Brand Commitments
 

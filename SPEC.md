@@ -213,20 +213,20 @@ SPEC.md              this file
 
 ## 9. Build plan
 
-Each phase ends with tests passing in CI and a working demo of what exists.
+Each phase ends with tests passing in CI and a working demo of what exists. The build goes feature by feature, and each step ships its API (tables, migrations, `/v1` routes) and its screen. One line of work builds the database and API for a feature; another builds the screens on top.
 
 1. **Skeleton**: repo layout, uv and pnpm projects, ruff, pytest, CI, `/v1/health`, error shape, request limits, dev auth, Postgres with Alembic. Verify: CI green, health check test.
-2. **Resume**: text and PDF parse, skill evidence, uncertain skills, immutable versions, skill review, list and reopen. Verify: parser unit tests built from the old suite's cases, per-user isolation test.
-3. **Jobs**: seeded sample listings, matching with reason, freshness, location aliases. Verify: determinism and alias tests.
-4. **Drafts and gate**: template and source-preserving drafts, claim checks, edit-creates-version, approval events, export and download. Verify: a bypass test that calls approve and export directly, and a test that editing invalidates approval.
-5. **Targets**: pasted targets, versioning, approval reset on revision.
-6. **Roadmap**: gap-based milestones.
-7. **Interview**: fallback coach first, then the Gemini coach, memory across sessions, voice metrics contract. Verify: tests with `FakeLLM`; no network in tests.
-8. **AI drafts**: grounded prompt, grounding checks, approval blocking.
-9. **Web**: pages per part, sign-in, stale-response guards, text-only rendering, responsive layout. Show design mockups before committing to a visual direction. Verify: Playwright end-to-end demo flow at 1440px and 390px.
-10. **CLI**: core flow parity. Verify: CLI tests against the test API.
-11. **Deploy**: Supabase project, Cloud Run or Render, Vercel; production auth refuses dev mode. Verify: the deployed demo flow end to end.
-12. **Data controls**: delete resume, delete account, export all data.
+2. **App shell and sign-in**: the five places in the web app, guest sessions, email code and Google sign-in through Supabase, sign out, guest upgrade. Verify: Playwright test from the home page to a guest on `/app/resume`.
+3. **Resume**: text and PDF parse, skill evidence, uncertain skills, immutable versions, skill review, list and reopen. Verify: parser unit tests built from the old suite's cases, per-user isolation test.
+4. **Roles**: jobs, targets, roadmap. Seeded sample listings, matching with reason, freshness, location aliases; pasted targets with versioning and approval reset on revision; gap-based milestones. Verify: determinism and alias tests.
+5. **Drafts and gate**: template and source-preserving drafts, claim checks, edit-creates-version, approval events, export and download. Verify: a bypass test that calls approve and export directly, and a test that editing invalidates approval.
+6. **Interview**: fallback coach first, then the Gemini coach, memory across sessions, voice metrics contract. Verify: tests with `FakeLLM`; no network in tests.
+7. **AI drafts**: grounded prompt, grounding checks, approval blocking.
+8. **CLI**: core flow parity. Verify: CLI tests against the test API.
+9. **Deploy**: Supabase project, Cloud Run or Render, Vercel; production auth refuses dev mode. Verify: the deployed demo flow end to end.
+10. **Data controls**: delete resume, delete account, export all data.
+
+Web screens throughout: stale-response guards, text-only rendering, responsive layout. Show design mockups before committing to a visual direction. Verify: Playwright end-to-end demo flow at 1440px and 390px.
 
 ## 10. Open questions
 
