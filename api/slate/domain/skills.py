@@ -6,6 +6,7 @@ mentioned; it is not proof of proficiency or a verified claim.
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -107,6 +108,19 @@ def canonical_skill(phrase: str) -> str | None:
     return None if find_known_skills(value) else value
 
 
+def evidence_lines(text: str, evidence: Sequence[str]) -> list[int | None]:
+    """For each evidence phrase, the 0-based index into text.split("\\n") of the first line that
+    holds it as a whole phrase, or None. A phrase that wrapped across lines is located by its
+    first line. The text is the stored source, so a phrase inside a template tip can match too."""
+    lines = [normalize(line) for line in text.split("\n")]
+    found: list[int | None] = []
+    for phrase in evidence:
+        first = normalize(phrase.split("\n")[0])
+        pattern = _phrase_pattern(first) if first else None
+        found.append(next((i for i, line in enumerate(lines) if pattern and pattern.search(line)), None))
+    return found
+
+
 # Explicit section labels, not a promise of language understanding. Inline items need a colon, so
 # "Skills I want to learn:" is not a skills heading.
 _SKILL_HEADING = re.compile(
@@ -134,6 +148,8 @@ def _listed_skills(text: str) -> list[SkillEvidence]:
     out: list[SkillEvidence] = []
     seen: set[str] = set()
     active = False
+    # An inline list ("Skills: a, b") ends with its line unless that line ends in a separator.
+    inline = wraps = False
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
@@ -143,6 +159,8 @@ def _listed_skills(text: str) -> list[SkillEvidence]:
         if heading:
             active = True
             content = heading.group(1)
+            inline = bool(content.strip())
+            wraps = content.rstrip().endswith((",", ";", "|"))
         elif _SECTION_HEADING.fullmatch(line):
             active = False
             continue
@@ -151,6 +169,10 @@ def _listed_skills(text: str) -> list[SkillEvidence]:
             if line.endswith((":", "：")):
                 active = False
                 continue
+            if inline and not wraps and not _BULLET.match(line):
+                active = False
+                continue
+            wraps = line.rstrip().endswith((",", ";", "|"))
             # Wrapped narrative continuation lines are not standalone list items.
             if not _BULLET.match(line) and not _LIST_SEPARATOR.search(line):
                 continue
