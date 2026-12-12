@@ -1,0 +1,116 @@
+"""Target versions (user-pasted job descriptions). Every query takes the owner's id and filters by it."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from slate.db.models import Target as TargetRow
+from slate.domain.targets import Target
+
+
+@dataclass(frozen=True)
+class StoredTarget:
+    target: Target
+    version: int
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class TargetListItem:
+    id: uuid.UUID
+    parent_id: uuid.UUID | None
+    root_id: uuid.UUID
+    version: int
+    title: str
+    organization: str
+    raw_sha256: str
+    source_url: str | None
+    label: str
+    created_at: datetime
+
+
+def create(session: Session, user_id: uuid.UUID, target: Target) -> StoredTarget:
+    """Store a new target, or a revision as the next version of its lineage.
+    For a revision, call lock_user first in the same transaction."""
+    version = 1
+    if target.parent_id is not None:
+        latest = select(func.max(TargetRow.version)).where(
+            TargetRow.user_id == user_id, TargetRow.root_id == target.root_id
+        )
+        version = session.execute(latest).scalar_one() + 1
+    row = TargetRow(
+        id=target.id,
+        user_id=user_id,
+        parent_id=target.parent_id,
+        root_id=target.root_id,
+        version=version,
+        title=target.title,
+        organization=target.organization,
+        raw_text=target.raw_text,
+        raw_sha256=target.raw_sha256,
+        source_url=target.source_url,
+        label=target.label,
+    )
+    session.add(row)
+    session.flush()
+    return _stored(row)
+
+
+def get(session: Session, user_id: uuid.UUID, target_id: uuid.UUID) -> StoredTarget | None:
+    row = session.scalars(
+        select(TargetRow).where(TargetRow.id == target_id, TargetRow.user_id == user_id)
+    ).first()
+    return None if row is None else _stored(row)
+
+
+def latest(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> StoredTarget | None:
+    """The newest version of a lineage."""
+    row = session.scalars(
+        select(TargetRow)
+        .where(TargetRow.user_id == user_id, TargetRow.root_id == root_id)
+        .order_by(TargetRow.version.desc())
+        .limit(1)
+    ).first()
+    return None if row is None else _stored(row)
+
+
+def lineage_ids(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> set[uuid.UUID]:
+    statement = select(TargetRow.id).where(TargetRow.user_id == user_id, TargetRow.root_id == root_id)
+    return set(session.scalars(statement))
+
+
+def list_for_user(session: Session, user_id: uuid.UUID) -> list[TargetListItem]:
+    statement = (
+        select(
+            TargetRow.id,
+            TargetRow.parent_id,
+            TargetRow.root_id,
+            TargetRow.version,
+            TargetRow.title,
+            TargetRow.organization,
+            TargetRow.raw_sha256,
+            TargetRow.source_url,
+            TargetRow.label,
+            TargetRow.created_at,
+        )
+        .where(TargetRow.user_id == user_id)
+        .order_by(TargetRow.created_at.desc(), TargetRow.version.desc())
+    )
+    return [TargetListItem(**row._mapping) for row in session.execute(statement)]
+
+
+def _stored(row: TargetRow) -> StoredTarget:
+    target = Target(
+        id=row.id,
+        root_id=row.root_id,
+        parent_id=row.parent_id,
+        title=row.title,
+        organization=row.organization,
+        raw_text=row.raw_text,
+        raw_sha256=row.raw_sha256,
+        source_url=row.source_url,
+    )
+    return StoredTarget(target=target, version=row.version, created_at=row.created_at)

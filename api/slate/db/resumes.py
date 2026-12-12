@@ -76,6 +76,22 @@ def get(session: Session, user_id: uuid.UUID, resume_id: uuid.UUID) -> StoredRes
     return None if row is None else _stored(row)
 
 
+def latest(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> StoredResume | None:
+    """The newest version of a lineage."""
+    row = session.scalars(
+        select(Resume)
+        .where(Resume.user_id == user_id, Resume.root_id == root_id)
+        .order_by(Resume.version.desc())
+        .limit(1)
+    ).first()
+    return None if row is None else _stored(row)
+
+
+def lineage_ids(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> set[uuid.UUID]:
+    statement = select(Resume.id).where(Resume.user_id == user_id, Resume.root_id == root_id)
+    return set(session.scalars(statement))
+
+
 def list_for_user(session: Session, user_id: uuid.UUID) -> list[ResumeListItem]:
     skill_count = (
         select(func.count()).where(ResumeSkill.resume_id == Resume.id).correlate(Resume).scalar_subquery()

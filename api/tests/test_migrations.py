@@ -1,6 +1,8 @@
+import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import IntegrityError
 
 from slate.domain.jobs import load_sample_listings
 from tests.conftest import alembic_config
@@ -168,6 +170,131 @@ def test_jobs_hidden_from_other_roles(engine: Engine) -> None:
             transaction.rollback()
 
 
+def test_upgrade_creates_targets(engine: Engine) -> None:
+    assert table_columns(engine, "targets") == {
+        "id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "parent_id": ("uuid", "YES"),
+        "root_id": ("uuid", "NO"),
+        "version": ("integer", "NO"),
+        "title": ("text", "NO"),
+        "organization": ("text", "NO"),
+        "raw_text": ("text", "NO"),
+        "raw_sha256": ("text", "NO"),
+        "source_url": ("text", "YES"),
+        "label": ("text", "NO"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+
+
+def test_targets_hidden_from_other_roles(engine: Engine) -> None:
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text("create role rest_client_test"))
+            connection.execute(text("grant select on targets to rest_client_test"))
+            connection.execute(text("insert into users (id, is_anonymous) values (gen_random_uuid(), true)"))
+            connection.execute(
+                text(
+                    "insert into targets (id, user_id, root_id, version, title, organization, raw_text, "
+                    "raw_sha256, label) select r, id, r, 1, 't', 'o', 'x', 'x', 'user_pasted_not_verified' "
+                    "from (select id, gen_random_uuid() as r from users) u"
+                )
+            )
+            assert connection.execute(text("select count(*) from targets")).scalar_one() == 1
+            connection.execute(text("set local role rest_client_test"))
+            assert connection.execute(text("select count(*) from targets")).scalar_one() == 0
+        finally:
+            transaction.rollback()
+
+
+def test_upgrade_creates_drafts_and_approval_events(engine: Engine) -> None:
+    assert table_columns(engine, "drafts") == {
+        "id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "parent_id": ("uuid", "YES"),
+        "resume_id": ("uuid", "NO"),
+        "job_id": ("uuid", "YES"),
+        "target_id": ("uuid", "YES"),
+        "mode": ("text", "NO"),
+        "tailored_resume": ("text", "NO"),
+        "cover_note": ("text", "NO"),
+        "content_sha256": ("text", "NO"),
+        "source_sha256": ("text", "NO"),
+        "target_sha256": ("text", "NO"),
+        "ai_generated": ("boolean", "NO"),
+        "claims_checked": ("ARRAY", "NO"),
+        "skill_gaps": ("ARRAY", "NO"),
+        "violations": ("jsonb", "NO"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+    assert table_columns(engine, "approval_events") == {
+        "id": ("bigint", "NO"),
+        "draft_id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "decision": ("text", "NO"),
+        "content_sha256": ("text", "NO"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+
+
+INSERT_DRAFT = (
+    "insert into drafts (id, user_id, resume_id, job_id, target_id, mode, tailored_resume, cover_note, "
+    "content_sha256, source_sha256, target_sha256, ai_generated, claims_checked, skill_gaps, violations) "
+    "select gen_random_uuid(), r.user_id, r.id, {job}, {target}, 'template', 'x', 'y', 'h', 'h', 'h', "
+    "false, '{{}}', '{{}}', '[]' from resumes r"
+)
+INSERT_RESUME = (
+    "insert into resumes (id, user_id, root_id, version, source_text, source_sha256, parsed, review_status) "
+    "select r, id, r, 1, 'x', 'x', '{}', 'not_reviewed' from (select id, gen_random_uuid() as r from users) u"
+)
+
+
+def test_drafts_need_exactly_one_of_job_or_target(engine: Engine) -> None:
+    for job, target in [("null", "null"), ("(select id from jobs limit 1)", "(select id from targets)")]:
+        with engine.connect() as connection:
+            transaction = connection.begin()
+            try:
+                connection.execute(
+                    text("insert into users (id, is_anonymous) values (gen_random_uuid(), true)")
+                )
+                connection.execute(text(INSERT_RESUME))
+                connection.execute(
+                    text(
+                        "insert into targets (id, user_id, root_id, version, title, organization, raw_text, "
+                        "raw_sha256, label) select r, id, r, 1, 't', 'o', 'x', 'x', "
+                        "'user_pasted_not_verified' from (select id, gen_random_uuid() as r from users) u"
+                    )
+                )
+                with pytest.raises(IntegrityError, match="drafts_one_context"):
+                    connection.execute(text(INSERT_DRAFT.format(job=job, target=target)))
+            finally:
+                transaction.rollback()
+
+
+def test_drafts_and_events_hidden_from_other_roles(engine: Engine) -> None:
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text("create role rest_client_test"))
+            connection.execute(text("grant select on drafts, approval_events to rest_client_test"))
+            connection.execute(text("insert into users (id, is_anonymous) values (gen_random_uuid(), true)"))
+            connection.execute(text(INSERT_RESUME))
+            connection.execute(text(INSERT_DRAFT.format(job="(select id from jobs limit 1)", target="null")))
+            connection.execute(
+                text(
+                    "insert into approval_events (draft_id, user_id, decision, content_sha256) "
+                    "select id, user_id, 'approve', 'h' from drafts"
+                )
+            )
+            assert connection.execute(text("select count(*) from approval_events")).scalar_one() == 1
+            connection.execute(text("set local role rest_client_test"))
+            assert connection.execute(text("select count(*) from drafts")).scalar_one() == 0
+            assert connection.execute(text("select count(*) from approval_events")).scalar_one() == 0
+        finally:
+            transaction.rollback()
+
+
 def test_downgrade_then_upgrade(engine: Engine, migrated_url: str) -> None:
     config = alembic_config(migrated_url)
     command.downgrade(config, "base")
@@ -177,6 +304,24 @@ def test_downgrade_then_upgrade(engine: Engine, migrated_url: str) -> None:
     assert users_columns(engine) == {}
     assert table_columns(engine, "resumes") == {}
     assert table_columns(engine, "jobs") == {}
+    assert table_columns(engine, "targets") == {}
+    assert table_columns(engine, "drafts") == {}
+    assert table_columns(engine, "approval_events") == {}
+    assert table_columns(engine, "interview_sessions") == {}
+    command.upgrade(config, "head")
+    command.downgrade(config, "0006_drafts")
+    assert table_columns(engine, "interview_sessions") == {}
+    assert table_columns(engine, "interview_turns") == {}
+    assert "id" in table_columns(engine, "drafts")
+    command.upgrade(config, "head")
+    command.downgrade(config, "0005_targets")
+    assert table_columns(engine, "drafts") == {}
+    assert table_columns(engine, "approval_events") == {}
+    assert "id" in table_columns(engine, "targets")
+    command.upgrade(config, "head")
+    command.downgrade(config, "0004_jobs")
+    assert table_columns(engine, "targets") == {}
+    assert "id" in table_columns(engine, "jobs")
     command.upgrade(config, "head")
     command.downgrade(config, "0003_resumes")
     assert table_columns(engine, "jobs") == {}
@@ -184,3 +329,92 @@ def test_downgrade_then_upgrade(engine: Engine, migrated_url: str) -> None:
     command.upgrade(config, "head")
     assert "id" in users_columns(engine)
     assert "id" in table_columns(engine, "resumes")
+
+
+def test_upgrade_creates_interviews(engine: Engine) -> None:
+    assert table_columns(engine, "interview_sessions") == {
+        "id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "role": ("text", "NO"),
+        "role_key": ("text", "NO"),
+        "mode": ("text", "NO"),
+        "resume_id": ("uuid", "YES"),
+        "coach_mode": ("text", "NO"),
+        "carried_weak_areas": ("ARRAY", "NO"),
+        "ended_at": ("timestamp with time zone", "YES"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+    assert table_columns(engine, "interview_turns") == {
+        "id": ("uuid", "NO"),
+        "session_id": ("uuid", "NO"),
+        "position": ("integer", "NO"),
+        "question": ("text", "NO"),
+        "topic": ("text", "NO"),
+        "is_follow_up": ("boolean", "NO"),
+        "answer": ("text", "YES"),
+        "score": ("integer", "YES"),
+        "review": ("jsonb", "YES"),
+        "delivery_metrics": ("jsonb", "YES"),
+        "delivery": ("jsonb", "YES"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+
+
+INSERT_INTERVIEW = (
+    "insert into users (id, is_anonymous) values ('00000000-0000-0000-0000-000000000001', false); "
+    "insert into resumes (id, user_id, root_id, version, source_text, source_sha256, parsed, review_status) "
+    "values ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', "
+    "'00000000-0000-0000-0000-000000000002', 1, 'x', 'x', '{}', 'not_reviewed'); "
+    "insert into interview_sessions (id, user_id, role, role_key, mode, resume_id, coach_mode, "
+    "carried_weak_areas) values ('00000000-0000-0000-0000-000000000003', "
+    "'00000000-0000-0000-0000-000000000001', 'Data Analyst', 'data_analyst', 'text', "
+    "'00000000-0000-0000-0000-000000000002', 'deterministic_fallback', '{}'); "
+    "insert into interview_turns (id, session_id, position, question, topic, is_follow_up) values "
+    "(gen_random_uuid(), '00000000-0000-0000-0000-000000000003', 0, 'Q?', 'sql', false)"
+)
+
+
+def test_interviews_hidden_from_other_roles(engine: Engine) -> None:
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text("create role rest_client_test"))
+            connection.execute(
+                text("grant select on interview_sessions, interview_turns to rest_client_test")
+            )
+            connection.exec_driver_sql(INSERT_INTERVIEW)
+            connection.execute(text("set local role rest_client_test"))
+            assert connection.execute(text("select count(*) from interview_sessions")).scalar_one() == 0
+            assert connection.execute(text("select count(*) from interview_turns")).scalar_one() == 0
+        finally:
+            transaction.rollback()
+
+
+def test_interview_turn_positions_are_unique(engine: Engine) -> None:
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.exec_driver_sql(INSERT_INTERVIEW)
+            with pytest.raises(IntegrityError):
+                connection.execute(
+                    text(
+                        "insert into interview_turns (id, session_id, position, question, topic, "
+                        "is_follow_up) values (gen_random_uuid(), '00000000-0000-0000-0000-000000000003', "
+                        "0, 'Q2?', 'sql', false)"
+                    )
+                )
+        finally:
+            transaction.rollback()
+
+
+def test_deleting_a_resume_keeps_its_interviews(engine: Engine) -> None:
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.exec_driver_sql(INSERT_INTERVIEW)
+            connection.execute(text("delete from resumes"))
+            assert connection.execute(text("select resume_id from interview_sessions")).all() == [(None,)]
+            connection.execute(text("delete from users"))
+            assert connection.execute(text("select count(*) from interview_turns")).scalar_one() == 0
+        finally:
+            transaction.rollback()
