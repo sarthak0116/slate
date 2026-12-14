@@ -1,6 +1,6 @@
 from slate.domain.resume import Education, Experience, parse_text
 from slate.llm.client import FakeLLM, LLMTimeout, LLMUnavailable
-from slate.llm.resume_extract import MAX_MODEL_CHARS, build_prompt, extract_with_model, merge
+from slate.llm.resume_extract import MAX_MODEL_CHARS, ModelExtraction, build_prompt, extract_with_model, merge
 
 RESUME = "\n".join(
     [
@@ -329,3 +329,22 @@ def test_tips_about_the_hidden_details_are_dropped() -> None:
 
 def test_the_prompt_says_hidden_details_are_present() -> None:
     assert "hidden for privacy" in build_prompt("x")
+
+
+def test_merge_counts_one_job_once_when_titles_differ_in_detail() -> None:
+    parsed = parse_text(
+        "Priya\nExperience\nData Intern, Zeta Analytics (6 months)\nEducation\nB.Tech CSE, IIITM, 2025\n"
+    )
+    assert [(j.title, j.org) for j in parsed.experience] == [("Intern", "Zeta Analytics")]
+    found = ModelExtraction(
+        experience=(
+            Experience("Data Intern", "Zeta Analytics", 6),
+            Experience("Analyst", "Other Co", 3),
+        ),
+        education=(Education("B.Tech CSE", "IIITM", 2025),),
+    )
+    merged = merge(parsed, found)
+    assert [(j.title, j.org) for j in merged.experience] == [
+        ("Intern", "Zeta Analytics"),
+        ("Analyst", "Other Co"),
+    ]

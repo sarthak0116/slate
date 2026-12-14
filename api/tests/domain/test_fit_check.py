@@ -154,3 +154,9 @@ def test_unproven_or_list_suggests_proving_only_listed_skills() -> None:
     fit = check("Basic Qualifications\n- Experience with AWS or Docker\n")
     assert fit.checked[0].mark == "unproven"
     assert [f.title for f in fit.fixes if f.kind == "resume_fix"] == ["Prove aws"]
+
+
+def test_learn_fix_wording_when_no_other_role_asks() -> None:
+    fit = check("Basic Qualifications\n- Python\n- Docker\n")
+    (learn,) = [f for f in fit.fixes if f.kind == "learn"]
+    assert learn.detail == "Required here. No other role in Slate asks for it yet."

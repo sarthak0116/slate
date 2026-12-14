@@ -82,11 +82,15 @@ for (const viewport of SIZES) {
       await page.goto("/app/resume");
       await expect(page.getByRole("heading", { level: 1, name: "Start with your resume" })).toBeVisible({ timeout: 15_000 });
 
-      for (const place of PLACES.slice(2, 4)) {
-        await page.goto(place.path);
-        await expect(page.getByRole("heading", { level: 1, name: place.name })).toBeVisible();
-        await expect(page.getByText("Not built yet")).toBeVisible();
-      }
+      // Roles is built (roles.spec.ts): without a resume it lists roles and asks for one to match against.
+      await page.goto("/app/roles");
+      await expect(page.getByRole("heading", { level: 1, name: "Roles" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("main").getByText("to see how well you fit each role")).toBeVisible();
+      await expect(page.getByRole("button", { name: /Check a job you found/ })).toBeVisible();
+
+      await page.goto("/app/drafts");
+      await expect(page.getByRole("heading", { level: 1, name: "Drafts" })).toBeVisible();
+      await expect(page.getByText("Not built yet")).toBeVisible();
 
       await page.goto("/app/interview");
       await expect(page.getByRole("heading", { level: 1, name: "Interview" })).toBeVisible();

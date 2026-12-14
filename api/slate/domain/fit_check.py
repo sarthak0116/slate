@@ -241,7 +241,10 @@ def _fixes(
                     continue
                 where = "Required here" if kind == "minimum" else "Preferred here"
                 others = m.demand - 1
-                detail = f"{where}, and asked for in {others} of {m.of - 1} other roles in Slate."
+                if others > 0:
+                    detail = f"{where}, and asked for in {others} of {m.of - 1} other roles in Slate."
+                else:
+                    detail = f"{where}. No other role in Slate asks for it yet."
                 fixes.append(Fix("learn", m.title, detail, eta_weeks=m.eta_weeks))
 
     have = sorted(ev.listed)
