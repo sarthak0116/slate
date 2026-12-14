@@ -296,3 +296,73 @@ def test_revise_recomputes_requirements(client: TestClient) -> None:
         headers=ASHA,
     )
     assert r.status_code == 201 and r.json()["requirements"]["items"][0]["skills"] == ["tableau"]
+
+
+# Fit check
+
+CHECK_RESUME = (
+    "Asha Verma\nSkills: Python, SQL, AWS\nExperience\nSoftware Intern, Acme (8 months)\n"
+    "- Built REST APIs in Python\nEducation\nB.Tech CSE, IIITM Gwalior, 2027\n"
+)
+
+
+def resume_from(client: TestClient, headers: dict[str, str], text: str) -> str:
+    r = client.post("/v1/resumes", json={"text": text}, headers=headers)
+    assert r.status_code == 201, r.text
+    resume_id: str = r.json()["id"]
+    return resume_id
+
+
+def test_check_returns_verdict_marks_fixes_and_note(client: TestClient) -> None:
+    resume_id = resume_from(client, ASHA, CHECK_RESUME)
+    posting = "Basic Qualifications\n- Python\n- AWS\n- Docker\nPreferred Qualifications\n- SQL\n"
+    target = create_target(client, ASHA, BODY | {"rawText": posting})
+    r = client.get(f"/v1/targets/{target['id']}/check", params={"resumeId": resume_id}, headers=ASHA)
+    assert r.status_code == 200, r.text
+    assert r.headers["cache-control"] == "no-store"
+    fit = r.json()
+    assert fit["verdict"] == "stretch"
+    assert (fit["minimumMet"], fit["minimumTotal"], fit["preferredMet"], fit["preferredTotal"]) == (
+        2,
+        3,
+        1,
+        1,
+    )
+    assert fit["holdingBack"].startswith('"Docker"')
+    assert [(i["text"], i["mark"]) for i in fit["requirements"]] == [
+        ("Python", "met"),
+        ("AWS", "unproven"),
+        ("Docker", "missing"),
+        ("SQL", "unproven"),
+    ]
+    assert fit["requirements"][0]["resumeEvidence"] == "- Built REST APIs in Python"
+    assert fit["fixes"][0]["kind"] == "resume_fix"
+    assert fit["note"].startswith("This is a fit check")
+
+
+def test_check_needs_owned_target_and_resume(client: TestClient) -> None:
+    mine = resume_from(client, ASHA, CHECK_RESUME)
+    theirs_target = create_target(client, BEN)
+    r = client.get(f"/v1/targets/{theirs_target['id']}/check", params={"resumeId": mine}, headers=ASHA)
+    assert r.status_code == 404 and r.json()["error"]["message"] == "Target not found."
+    my_target = create_target(client, ASHA)
+    theirs_resume = resume_from(client, BEN, CHECK_RESUME)
+    r = client.get(f"/v1/targets/{my_target['id']}/check", params={"resumeId": theirs_resume}, headers=ASHA)
+    assert r.status_code == 404 and r.json()["error"]["message"] == "Resume not found."
+
+
+def test_check_needs_a_resume_id(client: TestClient) -> None:
+    target = create_target(client, ASHA)
+    r = client.get(f"/v1/targets/{target['id']}/check", headers=ASHA)
+    assert r.status_code == 422
+
+
+def test_check_target_without_requirements_uses_rules(client: TestClient, engine: Engine) -> None:
+    resume_id = resume_from(client, ASHA, CHECK_RESUME)
+    target = create_target(client, ASHA, BODY | {"rawText": "Minimum qualifications:\nPython\n"})
+    with engine.begin() as connection:
+        connection.execute(
+            text("update targets set requirements = null where id = :id"), {"id": target["id"]}
+        )
+    r = client.get(f"/v1/targets/{target['id']}/check", params={"resumeId": resume_id}, headers=ASHA)
+    assert r.status_code == 200 and r.json()["requirements"][0]["mark"] == "met"

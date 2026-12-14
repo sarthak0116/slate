@@ -37,7 +37,8 @@ class Requirements:
 
 _BULLET = re.compile(r"^[\s\-–—•*·▪●◦]+")
 _MIN_HEAD = re.compile(
-    r"^(basic|minimum|required|must[- ]have|key)\b.{0,40}$|^(requirements|qualifications|what we need to see"
+    r"^(basic|minimum|required|must[- ]have|key (skills|requirements|qualifications))\b.{0,40}$"
+    r"|^(requirements|qualifications|what we need to see"
     r"|what you('|’)ll need|what you need|who you are|you have|you should have|eligibility)\b.{0,20}$",
     re.I,
 )
@@ -48,7 +49,7 @@ _PREF_HEAD = re.compile(
 )
 _OTHER_HEAD = re.compile(
     r"^(about|description|responsibilities|what you('|’)ll do|the role|overview|benefits|perks|why|our|job"
-    r"|who we are|location|salary|compensation|team)\b.{0,40}$",
+    r"|who we are|location|salary|compensation|team|key)\b.{0,40}$",
     re.I,
 )
 _YEARS = re.compile(r"\b(\d{1,2}) {0,3}(?:\+|(?:-|–|to) {0,3}\d{1,2})? {0,3}\+? {0,3}(?:years?|yrs?)\b", re.I)
@@ -82,14 +83,15 @@ def degree_in(lines: list[str]) -> Degree | None:
 
 
 def _heading(line: str) -> Kind | Literal["other"] | None:
-    if len(line) > 60:
-        return None
     bare = line.rstrip(":").strip()
+    # Headings are short; "Team player who loves challenges" is a requirement, not a heading.
+    if len(line) > 60 or len(bare.split()) > 6:
+        return None
     if _PREF_HEAD.match(bare):
         return "preferred"
     if _MIN_HEAD.match(bare):
         return "minimum"
-    if _OTHER_HEAD.match(bare) or (line.endswith(":") and len(line) <= 40):
+    if (_OTHER_HEAD.match(bare) and len(bare.split()) <= 3) or (line.endswith(":") and len(line) <= 40):
         return "other"
     return None
 

@@ -11,10 +11,13 @@ from slate.api.auth import Principal, current_user, get_engine, get_resume_llm
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import drafts, link_checks, llm_calls, resumes, targets
+from slate.db import jobs as job_repo
 from slate.db.engine import session_scope
 from slate.domain import jobs
 from slate.domain import targets as domain
-from slate.domain.requirements import requirements_by_rules, to_json
+from slate.domain.fit_check import NOTE, check_fit
+from slate.domain.requirements import from_json, requirements_by_rules, to_json
+from slate.domain.roadmap import load_learning
 from slate.links.readers import read_link
 from slate.links.types import LinkError, ReadPosting
 from slate.llm.client import LLMClient
@@ -215,6 +218,82 @@ def revise_target(
         lineage = targets.lineage_ids(session, principal.id, revised.root_id)
         drafts.reset_for_target(session, principal.id, lineage, revised.id, drafts.now(session))
     return _target_out(stored)
+
+
+class CheckedOut(ApiModel):
+    kind: Literal["minimum", "preferred"]
+    text: str
+    quote: str
+    mark: Literal["met", "unproven", "missing", "unknown"]
+    # The resume line that shows a met requirement in use.
+    resume_evidence: str | None
+
+
+class FixOut(ApiModel):
+    kind: Literal["resume_fix", "learn", "apply"]
+    title: str
+    detail: str
+    eta_weeks: int | None
+    job_id: uuid.UUID | None
+
+
+class FitCheckOut(ApiModel):
+    verdict: Literal["not_yet", "stretch", "worth_applying", "strong_fit"]
+    minimum_met: int
+    minimum_total: int
+    preferred_met: int
+    preferred_total: int
+    holding_back: str | None
+    requirements: list[CheckedOut]
+    fixes: list[FixOut]
+    note: str
+
+
+@router.get("/targets/{target_id}/check", response_model=FitCheckOut)
+def check_target(
+    target_id: uuid.UUID,
+    resume_id: Annotated[uuid.UUID, Query(alias="resumeId")],
+    principal: Principal = Depends(current_user),
+    engine: Engine = Depends(get_engine),
+) -> FitCheckOut:
+    """How the resume version fits this posting's own requirements. Not a hiring prediction."""
+    with session_scope(engine) as session:
+        stored = targets.get(session, principal.id, target_id)
+        if stored is None:
+            raise _not_found()
+        resume = resumes.get(session, principal.id, resume_id)
+        if resume is None:
+            raise ApiError(404, "not_found", "Resume not found.")
+        listings = [(s.id, s.listing) for s in job_repo.list_listings(session)]
+    req = (
+        from_json(stored.requirements)
+        if stored.requirements
+        else requirements_by_rules(stored.target.raw_text)
+    )
+    fit = check_fit(resume.parsed, resume.source_text, req, listings, load_learning())
+    return FitCheckOut(
+        verdict=fit.verdict,
+        minimum_met=fit.minimum_met,
+        minimum_total=fit.minimum_total,
+        preferred_met=fit.preferred_met,
+        preferred_total=fit.preferred_total,
+        holding_back=fit.holding_back,
+        requirements=[
+            CheckedOut(
+                kind=c.requirement.kind,
+                text=c.requirement.text,
+                quote=c.requirement.quote,
+                mark=c.mark,
+                resume_evidence=c.resume_evidence,
+            )
+            for c in fit.checked
+        ],
+        fixes=[
+            FixOut(kind=f.kind, title=f.title, detail=f.detail, eta_weeks=f.eta_weeks, job_id=f.job_id)
+            for f in fit.fixes
+        ],
+        note=NOTE,
+    )
 
 
 def _target_out(stored: targets.StoredTarget) -> Target:

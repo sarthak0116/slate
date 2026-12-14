@@ -71,3 +71,11 @@ def test_hostile_text_is_fast() -> None:
     start = time.perf_counter()
     requirements_by_rules("Basic Qualifications\n" + "1- " * 70_000)
     assert time.perf_counter() - start < 0.5
+
+
+def test_content_lines_starting_like_headings_stay_content() -> None:
+    r = requirements_by_rules(
+        "Basic Qualifications\n- Team player who loves challenges\n- Our stack is Python\n"
+        "Key Responsibilities\n- Ship features\n"
+    )
+    assert [i.text for i in r.items] == ["Team player who loves challenges", "Our stack is Python"]
