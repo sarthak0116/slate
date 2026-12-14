@@ -398,3 +398,16 @@ def test_sample_listings_are_active_today() -> None:
     # The demo runs on these listings, so none may show closed in the current demo period.
     today = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
     assert {c.freshness for c in search_jobs("", "", [], sample_listings(), now=today)} == {"active"}
+
+
+def test_adzuna_unseen_over_3_days_is_unknown() -> None:
+    item = listing(source="adzuna", last_seen_at=NOW - timedelta(days=4))
+    assert freshness(item, NOW) == "unknown"
+
+
+def test_adzuna_seen_within_3_days_is_active() -> None:
+    assert freshness(listing(source="adzuna", last_seen_at=NOW - timedelta(days=2)), NOW) == "active"
+
+
+def test_board_unseen_is_not_unknown_by_age_alone() -> None:
+    assert freshness(listing(source="lever:cred", last_seen_at=NOW - timedelta(days=4)), NOW) == "active"

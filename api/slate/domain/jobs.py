@@ -5,7 +5,8 @@ Freshness vocabulary:
     stale             still listed, but not updated for more than STALE_AFTER_DAYS (an age warning only)
     no_longer_listed  absent after a successful complete refresh of its source; never "expired",
                       because the posting may have been filled, paused, renamed or briefly removed
-    unknown           the last refresh failed or was partial, so there is no evidence either way
+    unknown           the last refresh failed or was partial, so there is no evidence either way; an
+                      Adzuna listing not seen for more than ADZUNA_UNKNOWN_AFTER_DAYS is unknown too
     closed            the source confirmed it closed, or a source-stated deadline has provably passed
 
 Location limits: "Remote, US", "Remote - US" and "Remote (US)" are not treated as equal, and no
@@ -26,6 +27,8 @@ Freshness = Literal["active", "stale", "no_longer_listed", "unknown", "closed"]
 Observation = Literal["present", "missing_after_complete_refresh", "fetch_failed", "source_closed"]
 
 STALE_AFTER_DAYS = 30
+# An Adzuna search is not a complete list, so absence proves nothing; only age turns it unknown.
+ADZUNA_UNKNOWN_AFTER_DAYS = 3
 
 _LOCATION_ALIASES = {
     "bangalore": "bengaluru",
@@ -178,6 +181,10 @@ def freshness(listing: Listing, now: datetime) -> Freshness:
         return "unknown"
     if listing.observed == "missing_after_complete_refresh":
         return "no_longer_listed"
+    seen = listing.last_seen_at
+    if listing.source == "adzuna" and seen is not None and seen.tzinfo is not None:
+        if (now - seen).total_seconds() / 86400 > ADZUNA_UNKNOWN_AFTER_DAYS:
+            return "unknown"
     # A naive updated_at has no knowable age, so it stays active like a missing one.
     updated = listing.updated_at
     if updated is not None and updated.tzinfo is not None:

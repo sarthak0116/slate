@@ -17,7 +17,8 @@ Fetch = Callable[[str], bytes]
 
 ALLOWED_HOSTS = frozenset({"api.adzuna.com", "boards-api.greenhouse.io", "api.lever.co", "api.ashbyhq.com"})
 TIMEOUT_SECONDS = 15
-MAX_BYTES = 5_000_000
+# Big boards send every description at once (Stripe, Databricks: tens of MB). Hosts are fixed and trusted.
+MAX_BYTES = 40_000_000
 
 
 class FetchError(Exception):
