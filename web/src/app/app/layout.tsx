@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { MeGate, MeProvider } from "@/lib/me";
+import { PinnedResumeProvider } from "@/lib/pinnedResume";
 import { AccountMenuProvider } from "@/components/app/AccountMenu";
 import { ContextBar } from "@/components/app/ContextBar";
 import { TabBar } from "@/components/app/TabBar";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <MeProvider>
+      <PinnedResumeProvider>
       <AccountMenuProvider>
         <div className="shell">
           <TopBar />
@@ -25,6 +27,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           </main>
         </div>
       </AccountMenuProvider>
+      </PinnedResumeProvider>
     </MeProvider>
   );
 }

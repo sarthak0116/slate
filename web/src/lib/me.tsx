@@ -5,7 +5,7 @@ import { ApiError, apiFetch } from "./api";
 import { createBrowserSupabase } from "./supabase/client";
 
 export type Me = { id: string; email: string | null; isAnonymous: boolean };
-export type MeState = { state: "loading" } | { state: "ready"; me: Me } | { state: "error"; retry: () => void };
+export type MeState = { state: "loading" } | { state: "ready"; me: Me; token: string } | { state: "error"; retry: () => void };
 
 const MeContext = createContext<MeState>({ state: "loading" });
 
@@ -24,7 +24,7 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
         const me = await apiFetch<Me>("/v1/me", forToken);
         if (forToken !== token) return; // a newer session has taken over: this answer is stale
         refreshed = false;
-        setState({ state: "ready", me });
+        setState({ state: "ready", me, token: forToken });
       } catch (e) {
         if (forToken !== token) return;
         if (e instanceof ApiError && e.status === 401) {

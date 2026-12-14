@@ -61,8 +61,9 @@ for (const viewport of SIZES) {
         await expect(page).toHaveURL(new RegExp(`${place.path}$`));
         await expect(nav.getByRole("link", { name: place.name, exact: true })).toHaveAttribute("aria-current", "page");
 
+        // The version list comes from the API (slow against slate-dev on a cold start); later places reuse it.
         const context = page.getByRole("group", { name: "Resume and role" });
-        await expect(context).toContainText("No resume yet");
+        await expect(context).toContainText("No resume yet", { timeout: 15_000 });
         await expect(context).toContainText("No role yet");
       }
 
@@ -77,7 +78,11 @@ for (const viewport of SIZES) {
         ),
       ).toBeVisible();
 
-      for (const place of PLACES.slice(1, 4)) {
+      // Resume is built (resume.spec.ts); the shared guest has none, so it opens on the form.
+      await page.goto("/app/resume");
+      await expect(page.getByRole("heading", { level: 1, name: "Start with your resume" })).toBeVisible({ timeout: 15_000 });
+
+      for (const place of PLACES.slice(2, 4)) {
         await page.goto(place.path);
         await expect(page.getByRole("heading", { level: 1, name: place.name })).toBeVisible();
         await expect(page.getByText("Not built yet")).toBeVisible();
@@ -101,6 +106,16 @@ for (const viewport of SIZES) {
       await page.unroute("**/v1/me");
       await retry.click();
       await expect(page.getByRole("heading", { name: "Start with your resume" })).toBeVisible();
+    });
+
+    test("the context bar says so when the resume list can't load", async ({ page }) => {
+      await page.route("http://localhost:8000/v1/resumes", (route) =>
+        route.request().method() === "GET" ? answer(500, { error: { code: "internal", message: "boom" } })(route) : route.fallback(),
+      );
+      await page.goto("/app/roles");
+      const context = page.getByRole("group", { name: "Resume and role" });
+      await expect(context).toContainText("Can't load", { timeout: 15_000 });
+      await expect(context).not.toContainText("No resume yet");
     });
 
     test("a 401 from the API signs the tab out to /signin", async ({ page }) => {

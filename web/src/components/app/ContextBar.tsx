@@ -1,16 +1,121 @@
-/** The desk's first row: the pinned resume and role. Nothing can be pinned in this step, so both are plain text. */
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { usePinnedResume } from "@/lib/pinnedResume";
+import type { ResumeListItem } from "@/lib/resume";
+
+export const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/** The desk's first row: the pinned resume (a menu of its versions) and the role (nothing to choose yet). */
 export function ContextBar() {
+  const pinned = usePinnedResume();
+  const list = pinned.state === "ready" ? pinned.list : [];
+  const current = pinned.state === "ready" ? list.find((r) => r.id === pinned.pinnedId) : undefined;
+
   return (
     <div className="ctx" role="group" aria-label="Resume and role">
-      <p className="ctx__item">
+      <div className="ctx__item">
         <span className="ctx__label">Resume</span>
-        <span className="ctx__value">No resume yet</span>
-      </p>
+        {pinned.state === "ready" && current ? (
+          <VersionMenu list={list} current={current} onPick={pinned.pin} />
+        ) : (
+          <span className="ctx__value">
+            {pinned.state === "loading" ? "…" : pinned.state === "error" ? "Can't load" : "No resume yet"}
+          </span>
+        )}
+      </div>
       <span className="ctx__rule" aria-hidden="true" />
       <p className="ctx__item">
         <span className="ctx__label">Aiming at</span>
         <span className="ctx__value">No role yet</span>
       </p>
+    </div>
+  );
+}
+
+function VersionMenu({
+  list,
+  current,
+  onPick,
+}: {
+  list: ResumeListItem[];
+  current: ResumeListItem;
+  onPick: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // An account can keep more than one resume: then each version also says which resume it belongs to.
+  const manyResumes = new Set(list.map((r) => r.rootId)).size > 1;
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector<HTMLElement>("[aria-checked=true]")?.focus();
+    const down = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+        return;
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])];
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next = items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
+      next?.focus();
+      e.preventDefault();
+    };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+
+  return (
+    <div className="ctx__menu" ref={root}>
+      <button
+        ref={button}
+        type="button"
+        className="ctx__pick"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="ctx__value">
+          v{current.version} ({shortDate(current.createdAt)})
+        </span>
+        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </button>
+      {open && (
+        <div ref={menu} className="ctx__list" role="menu" aria-label="Resume versions">
+          {list.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={r.id === current.id}
+              className="ctx__option"
+              onClick={() => {
+                onPick(r.id);
+                setOpen(false);
+                button.current?.focus();
+              }}
+            >
+              {manyResumes && `${r.name ?? "Untitled resume"} · `}v{r.version} · {shortDate(r.createdAt)} · {r.skillCount}{" "}
+              {r.skillCount === 1 ? "skill" : "skills"}
+            </button>
+          ))}
+          <Link role="menuitem" className="ctx__option ctx__option--new" href="/app/resume?new=1" onClick={() => setOpen(false)}>
+            Upload a new resume
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
