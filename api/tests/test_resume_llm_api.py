@@ -105,3 +105,43 @@ def test_model_text_never_reaches_the_response(migrated_url: str) -> None:
     r = client_with(migrated_url, FakeLLM([reply])).post("/v1/resumes", json={"text": TEXT}, headers=ASHA)
     body = r.text
     assert "essay" not in body and "OpenAI" not in body and "Ignore previous" not in body
+
+
+INSIGHT = {
+    **POWER_BI,
+    "summary": "Strongest in Python, SQL and Power BI.",
+    "tips": ["Add a number to each bullet."],
+}
+
+
+def test_the_summary_and_tips_come_back_with_the_resume_and_stay_with_it(migrated_url: str) -> None:
+    client = client_with(migrated_url, FakeLLM([INSIGHT]))
+    created = client.post("/v1/resumes", json={"text": TEXT}, headers=ASHA).json()
+    assert created["insight"] == {"summary": INSIGHT["summary"], "tips": INSIGHT["tips"]}
+    again = client.get(f"/v1/resumes/{created['id']}", headers=ASHA).json()
+    assert again["insight"] == created["insight"]
+
+
+def test_a_review_keeps_the_summary(migrated_url: str) -> None:
+    client = client_with(migrated_url, FakeLLM([INSIGHT]))
+    created = client.post("/v1/resumes", json={"text": TEXT}, headers=ASHA).json()
+    body = {"confirm": [], "remove": ["sql"], "add": [], "confirmed": True}
+    reviewed = client.post(f"/v1/resumes/{created['id']}/review", json=body, headers=ASHA).json()
+    assert reviewed["insight"] == created["insight"]
+
+
+def test_without_the_model_there_is_no_summary_but_still_a_score(migrated_url: str) -> None:
+    data = client_with(migrated_url, None).post("/v1/resumes", json={"text": TEXT}, headers=ASHA).json()
+    assert data["insight"] is None
+    score = data["score"]
+    assert score["total"] == sum(c["points"] for c in score["checks"])
+    assert {c["id"] for c in score["checks"]} == {
+        "contact",
+        "sections",
+        "skills",
+        "numbers",
+        "verbs",
+        "dates",
+        "length",
+        "voice",
+    }

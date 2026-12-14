@@ -12,7 +12,10 @@ export function SkillChips({
   lines,
   selected,
   onSelect,
+  shown,
 }: {
+  /** During the reading pass, the skills reached so far; the rest wait out of sight. */
+  shown?: Set<string>;
   resume: Resume;
   /** The resume's lines, so a pick can quote the whole line it came from. */
   lines: string[];
@@ -34,6 +37,7 @@ export function SkillChips({
                 <button
                   type="button"
                   className="chip"
+                  data-waiting={(shown && !shown.has(s.skill)) || undefined}
                   aria-pressed={selected === s.skill}
                   onClick={() => onSelect(s.skill)}
                 >
@@ -57,6 +61,7 @@ export function SkillChips({
                 <button
                   type="button"
                   className="chip chip--uncertain"
+                  data-waiting={(shown && !shown.has(u.skill)) || undefined}
                   aria-pressed={selected === u.skill}
                   onClick={() => onSelect(u.skill)}
                 >

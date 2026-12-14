@@ -8,11 +8,14 @@ export function Paper({
   proved,
   uncertain,
   selectedLine,
+  scanAt = Infinity,
 }: {
   lines: string[];
   proved: Set<number>;
   uncertain: Set<number>;
   selectedLine: number | null;
+  /** During the reading pass, the line the scan has reached: lines below it are not marked yet. */
+  scanAt?: number;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
 
@@ -28,8 +31,9 @@ export function Paper({
       {lines.map((line, i) => {
         const cls = [
           "paper__line",
-          proved.has(i) && "is-proved",
-          uncertain.has(i) && "is-uncertain",
+          i <= scanAt && proved.has(i) && "is-proved",
+          i <= scanAt && uncertain.has(i) && "is-uncertain",
+          i === scanAt && "is-scan",
           selectedLine === i && "is-selected",
         ]
           .filter(Boolean)

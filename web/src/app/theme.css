@@ -893,7 +893,7 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
 .chip--added { border: 1px dashed var(--line-strong); background: none; }
 .chip--static { cursor: default; }
 .chip--static:hover { border-color: transparent; }
-.chips__detail { display: grid; gap: var(--s-1); width: 100%; padding: var(--s-3) var(--s-4); border-left: 2px solid var(--sl-proved); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); font-size: var(--t-small); overflow-wrap: anywhere; }
+.chips__detail { display: grid; gap: var(--s-1); width: 100%; padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); background: var(--bg); font-size: var(--t-small); overflow-wrap: anywhere; }
 
 .history { display: grid; gap: var(--s-2); width: 100%; }
 .history__list { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; font-size: var(--t-small); overflow-wrap: anywhere; }
@@ -939,7 +939,80 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .chip, .review__choice, .seg__opt, .paper__line { transition: none; }
   .ctx__list { animation: none; }
+  .scanner__line, .chip, .typed__caret, .scanner, .arrive, .resume__side--arrive > * { animation: none; }
 }
+
+/* Reading: a scan line sweeps the paper while Slate's agent works, then one real pass marks what it found. */
+.scanner { position: relative; overflow: hidden; display: grid; align-content: start; gap: 0; }
+.scanner .skel--line { margin: 7px 0; }
+.scanner__line {
+  position: absolute; left: 0; right: 0; top: -28px; height: 28px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--paper-proved) 20%, transparent));
+  border-bottom: 1.5px solid var(--paper-proved);
+  animation: scan-sweep 2.4s cubic-bezier(.45, 0, .2, 1) 450ms infinite;
+}
+.scanner { animation: paper-in 300ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes paper-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes scan-sweep { 0% { top: -28px; } 88%, 100% { top: 100%; } }
+.paper__line.is-scan { box-shadow: inset 0 -1.5px 0 var(--paper-proved); background: color-mix(in oklab, var(--paper-proved) 10%, transparent); }
+.chip[data-waiting] { visibility: hidden; }
+.chip { animation: chip-in 220ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes chip-in { from { opacity: 0; transform: translateY(4px) scale(.96); } }
+
+.progress { display: grid; gap: var(--s-2); width: 100%; font-size: var(--t-small); color: var(--muted); }
+.progress__bar { height: 4px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 10%, transparent); overflow: hidden; }
+.progress__bar span { display: block; height: 100%; background: var(--action); transition: width 160ms linear; }
+
+/* Slate's read: score and band first, then the summary, the fixes worth most, what passes, the agent's ideas. */
+.verdict { display: grid; gap: var(--s-5); width: 100%; padding: var(--s-5); border-radius: var(--r-md); background: var(--bg); }
+.verdict__head { display: flex; gap: var(--s-4); align-items: center; }
+.verdict__band { font: 400 26px/1.1 var(--font-display); letter-spacing: -.03em; }
+.verdict__band .muted { font: 400 15px/1 var(--font-text); letter-spacing: 0; }
+.verdict__gain { margin-top: var(--s-1); font-size: var(--t-small); }
+.verdict__wait, .verdict__none { font-size: var(--t-small); }
+.verdict__block { display: grid; gap: var(--s-2); }
+.typed { position: relative; font-size: 16px; line-height: 1.6; max-width: 62ch; }
+.typed__room { visibility: hidden; }
+.typed__ink { position: absolute; inset: 0; }
+.typed__caret { display: inline-block; width: 7px; height: 1.05em; margin-left: 1px; vertical-align: -2px; background: var(--ink); animation: caret 900ms steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.score__ring {
+  --score: 0; flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--sl-proved) calc(var(--score) * 1%), color-mix(in oklab, var(--ink) 10%, transparent) 0);
+}
+.score__ring b { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 400 26px/1 var(--font-display); letter-spacing: -.03em; }
+.fixes { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+/* Each fix carries its rank in a priority-coloured dot and tag: red high (10+ points), amber medium (5-9), muted low. */
+.fix {
+  --pri: var(--muted);
+  display: grid; grid-template-columns: 28px 1fr auto; gap: var(--s-3); align-items: start;
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-2); border-radius: var(--r-sm); background: var(--surface);
+}
+.fix[data-priority="high"] { --pri: var(--sl-missing); }
+.fix[data-priority="medium"] { --pri: #a8794a; }
+html:root[data-theme="dark"] .fix[data-priority="medium"] { --pri: #d9a96a; }
+.fix__index { justify-self: center; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--pri); color: var(--bg); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fix[data-priority="low"] .fix__index { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--muted); }
+.fix__body { display: grid; gap: 2px; min-width: 0; }
+.fix__title { font-size: 15px; font-weight: 500; }
+.fix__detail { font-size: var(--t-small); color: var(--muted); }
+.fix__meta { display: grid; justify-items: end; gap: 2px; }
+.fix__level { padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--pri); background: color-mix(in oklab, var(--pri) 14%, transparent); }
+.fix__gain { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.passed { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.passed li { padding: 2px 10px; border-radius: 999px; background: var(--surface); font-size: 13px; color: var(--muted); }
+.passed li span { color: var(--sl-proved); }
+.ideas { display: grid; gap: var(--s-2); margin: 0; padding-left: 18px; font-size: var(--t-small); max-width: 62ch; list-style: disc; }
+.ideas li::marker { color: var(--sl-proved); }
+
+/* Arrival after a fresh read: each part rises 10px into place, one after another (--i sets the order). */
+.arrive { animation: arrive 380ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+.resume__side--arrive > * { animation: arrive 420ms cubic-bezier(.2, .8, .2, 1) both; }
+.resume__side--arrive > :nth-child(2) { animation-delay: 60ms; }
+.resume__side--arrive > :nth-child(3) { animation-delay: 120ms; }
+.resume__side--arrive > :nth-child(n + 4) { animation-delay: 180ms; }
+.score__ring b { font-variant-numeric: tabular-nums; }
 
 /* Loading placeholders: the shape of what is coming, breathing slowly. */
 .skel { display: block; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); animation: skel-breathe 1.4s ease-in-out infinite; }

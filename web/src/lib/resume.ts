@@ -33,6 +33,10 @@ export type Resume = {
   uncertainSkills: UncertainSkill[];
   education: { degree: string; institute: string; year: number | null }[];
   experience: { title: string; org: string; months: number | null }[];
+  /** From a fixed checklist: the same resume always gets the same score. */
+  score: { total: number; checks: { id: string; label: string; points: number; max: number; detail: string }[] };
+  /** Slate's agent's summary and tips; null when this version was read without the model. */
+  insight: { summary: string | null; tips: string[] } | null;
 };
 
 export type ResumeListItem = {
@@ -190,4 +194,10 @@ export function displayName(skill: string, text: string | undefined): string {
   const words = skill.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const match = new RegExp(`(?<![\\w+#])${words.join("\\s+")}(?![\\w+#])`, "i").exec(text);
   return match ? match[0] : skill;
+}
+
+/** Skill names in the order the reading pass reaches their lines; skills with no line come last. */
+export function revealOrder(r: Resume): string[] {
+  const all = [...r.skills, ...r.uncertainSkills].map((s, i) => ({ skill: s.skill, line: s.line ?? Infinity, i }));
+  return all.sort((a, b) => a.line - b.line || a.i - b.i).map((s) => s.skill);
 }

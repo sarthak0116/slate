@@ -62,6 +62,15 @@ for (const viewport of SIZES) {
       await expect(uncertain(page).getByRole("button", { name: "Docker", exact: true })).toBeVisible();
       await expect(context(page)).toContainText("v1");
 
+      // Slate's read: the score first, then every check as a fix or as already there.
+      const verdict = page.getByRole("region", { name: "Slate's read" });
+      await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100$/ })).toBeVisible(SLOW);
+      // Once reading ends, every check is either a fix or already there.
+      await expect(verdict).toHaveAttribute("aria-busy", "false", SLOW);
+      await expect(verdict.locator(".passed li, .fix").first()).toBeVisible();
+      const fixes = await verdict.locator(".fix").count();
+      await expect(verdict.locator(".passed li")).toHaveCount(8 - fixes);
+
       // Picking a chip marks its line on the paper.
       const sql = found(page).getByRole("button", { name: "SQL", exact: true });
       await sql.click();

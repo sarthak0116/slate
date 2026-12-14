@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
-import type { Resume } from "@/lib/resume";
+import { sourceLines, type Resume } from "@/lib/resume";
+import { uploadWithProgress } from "@/lib/upload";
+import { Scanner } from "./Scanner";
 import { useAccountMenu } from "../AccountMenu";
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
@@ -29,6 +31,8 @@ export function NewResume({
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploaded, setUploaded] = useState<number | null>(null); // share of the PDF sent, while it uploads
+  const [readingText, setReadingText] = useState<string | null>(null); // the text being read, once known
   const [error, setError] = useState<{ message: string; guestLimit: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -45,6 +49,14 @@ export function NewResume({
   };
 
   const ready = mode === "pdf" ? file !== null : text.trim() !== "";
+  const uploading = uploaded !== null && uploaded < 1;
+
+  const readResume = (body: string) =>
+    apiFetch<Resume>("/v1/resumes", token, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: body }),
+    });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,15 +66,17 @@ export function NewResume({
     try {
       let resume: Resume;
       if (mode === "pdf") {
+        // First the PDF's text, so the paper can show it while it is read.
         const body = new FormData();
         body.append("file", file!);
-        resume = await apiFetch<Resume>("/v1/resumes/pdf", token, { method: "POST", body });
+        setUploaded(0);
+        const extracted = await uploadWithProgress<{ text: string }>("/v1/resumes/pdf/text", token, body, setUploaded);
+        setUploaded(null);
+        setReadingText(extracted.text);
+        resume = await readResume(extracted.text);
       } else {
-        resume = await apiFetch<Resume>("/v1/resumes", token, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
-        });
+        setReadingText(text);
+        resume = await readResume(text);
       }
       await onCreated(resume);
     } catch (err) {
@@ -70,14 +84,20 @@ export function NewResume({
       const guestLimit = api.code === "guest_limit";
       setError({ message: guestLimit ? GUEST_NOTE : api.message, guestLimit });
       setSending(false);
+      setUploaded(null);
+      setReadingText(null);
     }
   };
 
   return (
     <div className="resume">
-      <div className="sheet-outline resume__empty" aria-hidden="true">
-        <p>Your resume will sit here as paper, each proving line marked.</p>
-      </div>
+      {readingText !== null ? (
+        <Scanner lines={sourceLines(readingText)} />
+      ) : (
+        <div className="sheet-outline resume__empty" aria-hidden="true">
+          <p>Your resume will sit here as paper, each proving line marked.</p>
+        </div>
+      )}
       <form className="resume__side" onSubmit={submit}>
         <h1 className="t-h2">Start with your resume</h1>
         <p className="muted">{LIMITS}</p>
@@ -161,7 +181,7 @@ export function NewResume({
 
         <div className="btn-row">
           <button type="submit" className="btn btn--primary" disabled={!ready || sending}>
-            {sending ? "Reading…" : "Read my resume"}
+            {!sending ? "Read my resume" : uploading ? "Uploading…" : "Reading…"}
           </button>
           {onCancel && (
             <button type="button" className="btn btn--secondary" onClick={onCancel} disabled={sending}>
@@ -169,6 +189,20 @@ export function NewResume({
             </button>
           )}
         </div>
+        {sending && (
+          <div className="progress" role="status">
+            {uploading ? (
+              <>
+                <div className="progress__bar" aria-hidden="true">
+                  <span style={{ width: `${Math.round((uploaded ?? 0) * 100)}%` }} />
+                </div>
+                <span>Uploading {Math.round((uploaded ?? 0) * 100)}%</span>
+              </>
+            ) : (
+              <span>Slate&apos;s agent is reading your resume line by line…</span>
+            )}
+          </div>
+        )}
         {guest && !error?.guestLimit && <p className="resume__note">{GUEST_NOTE}</p>}
       </form>
     </div>

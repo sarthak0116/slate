@@ -59,6 +59,7 @@ def test_upgrade_creates_resumes(engine: Engine) -> None:
         "source_sha256": ("text", "NO"),
         "parsed": ("jsonb", "NO"),
         "review_status": ("text", "NO"),
+        "insight": ("jsonb", "YES"),
         "created_at": ("timestamp with time zone", "NO"),
     }
     assert table_columns(engine, "resume_skills") == {
@@ -478,3 +479,7 @@ def test_downgrade_drops_llm_calls(engine: Engine, migrated_url: str) -> None:
         assert table_columns(engine, "llm_calls") == {}
     finally:
         command.upgrade(config, "head")
+
+
+def test_resumes_have_an_optional_insight(engine: Engine) -> None:
+    assert table_columns(engine, "resumes")["insight"][0] == "jsonb"
