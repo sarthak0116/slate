@@ -17,7 +17,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from slate.api.auth import Principal, current_user, get_engine, get_settings, require_account
+from slate.api.auth import Principal, current_user, get_engine, get_llm, require_account
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import drafts, jobs, resumes, targets
@@ -36,8 +36,7 @@ from slate.domain.drafts import (
     source_preserving_draft,
     template_draft,
 )
-from slate.llm.client import LLMClient, make_llm_client
-from slate.settings import Settings
+from slate.llm.client import LLMClient
 
 router = APIRouter(tags=["drafts"])
 
@@ -87,11 +86,6 @@ class EditDraft(ApiModel):
 class ApprovalRequest(ApiModel):
     draft_id: uuid.UUID
     decision: Literal["approve", "reject"]
-
-
-def get_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
-    """None without a key. Tests override this dependency with a FakeLLM."""
-    return make_llm_client(settings)
 
 
 def _not_found(what: str) -> ApiError:

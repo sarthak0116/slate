@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-SkillSource = Literal["known_phrase", "skills_list", "user_statement"]
+SkillSource = Literal["known_phrase", "skills_list", "user_statement", "model_quote"]
 ReviewStatus = Literal["not_reviewed", "user_confirmed", "self_reported"]
 
 # Canonical skill -> spelling variants. Never equate broad subjects with tools
@@ -260,6 +260,11 @@ _INSTRUCTION_HEADING = re.compile(
     r"example skills|job requirements|instructions|tips)\s*[:：]?\s*(.*)$",
     re.I,
 )
+
+
+def is_uncertain_phrase(text: str) -> bool:
+    """True when the text holds a negated, aspirational or instructional word (the parser's own test)."""
+    return bool(_UNCERTAIN.search(normalize(text)))
 
 
 def _review_text(text: str) -> str:

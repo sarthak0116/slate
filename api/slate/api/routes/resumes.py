@@ -7,14 +7,16 @@ from pydantic import StrictBool
 from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
 
-from slate.api.auth import Principal, current_user, get_engine
+from slate.api.auth import Principal, current_user, get_engine, get_resume_llm
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
-from slate.db import drafts, resumes
+from slate.db import drafts, llm_calls, resumes
 from slate.db.engine import session_scope
 from slate.domain import resume as domain
 from slate.domain.review import apply_skill_review
 from slate.domain.skills import ReviewStatus, SkillSource, evidence_lines
+from slate.llm.client import LLMClient, LLMUnavailable
+from slate.llm.resume_extract import extract_with_model, merge
 
 router = APIRouter(tags=["resumes"])
 
@@ -99,18 +101,24 @@ def _not_found() -> ApiError:
 
 @router.post("/resumes", response_model=Resume, status_code=201)
 def create_resume(
-    body: CreateResume, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
+    body: CreateResume,
+    principal: Principal = Depends(current_user),
+    engine: Engine = Depends(get_engine),
+    llm: LLMClient | None = Depends(get_resume_llm),
 ) -> Resume:
-    return _create(engine, principal, body.text)
+    return _create(engine, principal, body.text, llm)
 
 
 @router.post("/resumes/pdf", response_model=Resume, status_code=201)
 async def create_resume_from_pdf(
-    file: UploadFile, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
+    file: UploadFile,
+    principal: Principal = Depends(current_user),
+    engine: Engine = Depends(get_engine),
+    llm: LLMClient | None = Depends(get_resume_llm),
 ) -> Resume:
     data = await file.read()
     text = await run_in_threadpool(domain.extract_pdf_text, data)
-    return await run_in_threadpool(_create, engine, principal, text)
+    return await run_in_threadpool(_create, engine, principal, text, llm)
 
 
 @router.get("/resumes", response_model=list[ResumeListItem])
@@ -153,14 +161,29 @@ def review_resume(
     return _resume_out(stored)
 
 
-def _create(engine: Engine, principal: Principal, text: str) -> Resume:
+def _create(engine: Engine, principal: Principal, text: str, llm: LLMClient | None) -> Resume:
     parsed = domain.parse_text(text)
+    if llm is not None and _may_call_model(engine, principal):
+        try:
+            parsed = merge(parsed, extract_with_model(text, llm))
+        except LLMUnavailable:
+            pass  # the rule parser's result stands on its own
     with session_scope(engine) as session:
         resumes.lock_user(session, principal.id)
         if principal.is_anonymous and resumes.count_roots(session, principal.id) >= GUEST_MAX_LINEAGES:
             raise ApiError(403, "guest_limit", "Create an account to keep more than one resume.")
         stored = resumes.create_root(session, principal.id, text, parsed)
     return _resume_out(stored)
+
+
+def _may_call_model(engine: Engine, principal: Principal) -> bool:
+    """Reserves one model call within the usage limits, in its own short transaction, so the call
+    itself holds no lock. A guest who could not keep the resume anyway spends nothing."""
+    with session_scope(engine) as session:
+        resumes.lock_user(session, principal.id)
+        if principal.is_anonymous and resumes.count_roots(session, principal.id) >= GUEST_MAX_LINEAGES:
+            raise ApiError(403, "guest_limit", "Create an account to keep more than one resume.")
+        return llm_calls.reserve(session, principal.id, anonymous=principal.is_anonymous)
 
 
 def _resume_out(stored: resumes.StoredResume) -> Resume:
