@@ -1,10 +1,11 @@
 import pytest
 
-from slate.domain.jobs import JobsError, Listing, load_sample_listings
-from slate.domain.roadmap import LearningStep, Resource, build_roadmap, load_sample_learning
+from slate.domain.jobs import JobsError, Listing
+from slate.domain.roadmap import LearningStep, Resource, build_roadmap, load_learning
+from tests.listings import sample_listings
 
-LISTINGS = load_sample_listings()
-LEARNING = load_sample_learning()
+LISTINGS = sample_listings()
+LEARNING = load_learning()
 
 
 def listing(source_id: str, title: str, skills: list[str]) -> Listing:

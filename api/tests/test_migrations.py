@@ -1,11 +1,20 @@
+from collections.abc import Iterator
+
 import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
-from slate.domain.jobs import load_sample_listings
 from tests.conftest import alembic_config
+from tests.listings import insert_listings, sample_listings
+
+
+@pytest.fixture(autouse=True)
+def reseed_samples(engine: Engine) -> Iterator[None]:
+    # Some tests here run the migrations again, and 0010 deletes the sample fixtures other files use.
+    yield
+    insert_listings(engine, sample_listings())
 
 
 def table_columns(engine: Engine, table: str) -> dict[str, tuple[str, str]]:
@@ -112,6 +121,10 @@ def test_upgrade_creates_jobs(engine: Engine) -> None:
         "skills": ("ARRAY", "NO"),
         "observed": ("text", "NO"),
         "updated_at": ("timestamp with time zone", "NO"),
+        "level": ("text", "NO"),
+        "source_name": ("text", "NO"),
+        "posted_at": ("timestamp with time zone", "YES"),
+        "last_seen_at": ("timestamp with time zone", "NO"),
     }
 
 
@@ -126,11 +139,33 @@ def sample_rows(engine: Engine) -> list[tuple[object, ...]]:
         return [tuple(row) for row in rows]
 
 
-def test_upgrade_seeds_sample_jobs(engine: Engine) -> None:
-    assert sample_rows(engine) == [
-        (j.source, j.source_id, j.title, j.company, j.location, j.deadline, j.url, list(j.skills), "present")
-        for j in sorted(load_sample_listings(), key=lambda j: j.source_id)
-    ]
+def test_0010_removes_sample_jobs(engine: Engine, migrated_url: str) -> None:
+    # The test session seeds the old samples as fixtures; the migration step deletes them on real databases.
+    script = ScriptDirectory.from_config(alembic_config(migrated_url))
+    module = script.get_revision("0010_real_jobs").module
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            assert (
+                connection.execute(text("select count(*) from jobs where source = 'sample'")).scalar_one() > 0
+            )
+            module.remove_samples(connection)
+            assert (
+                connection.execute(text("select count(*) from jobs where source = 'sample'")).scalar_one()
+                == 0
+            )
+        finally:
+            transaction.rollback()
+
+
+def test_level_is_intern_or_entry(engine: Engine) -> None:
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(
+                "insert into jobs (source, source_id, title, company, location, url, skills, observed, "
+                "level) values ('t', 'x', 'T', 'C', 'Pune', 'https://e.com', '{}', 'present', 'senior')"
+            )
+        )
 
 
 def test_job_seed_is_idempotent(engine: Engine, migrated_url: str) -> None:

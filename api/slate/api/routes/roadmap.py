@@ -8,7 +8,7 @@ from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import jobs, resumes
 from slate.db.engine import session_scope
-from slate.domain.roadmap import build_roadmap, load_sample_learning
+from slate.domain.roadmap import build_roadmap, load_learning
 
 router = APIRouter(tags=["roadmap"])
 
@@ -48,7 +48,7 @@ def create_roadmap(
             raise ApiError(404, "not_found", "Resume not found.")
         stored = jobs.list_listings(session)
     skills = [e.skill for e in resume.parsed.skills]
-    milestones = build_roadmap(skills, body.target_role, [s.listing for s in stored], load_sample_learning())
+    milestones = build_roadmap(skills, body.target_role, [s.listing for s in stored], load_learning())
     return Roadmap(
         target_role=body.target_role,
         milestones=[

@@ -72,7 +72,7 @@ class ResumeSkill(Base):
 
 
 class Job(Base):
-    """A shared job listing, not user-owned. The constraints, RLS and sample seed live in migration 0004."""
+    """A shared job listing, not user-owned. Constraints and RLS live in migrations 0004 and 0010."""
 
     __tablename__ = "jobs"
     __table_args__ = (UniqueConstraint("source", "source_id"),)
@@ -88,6 +88,12 @@ class Job(Base):
     skills: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
     observed: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    level: Mapped[str] = mapped_column(Text, nullable=False, server_default="entry")
+    source_name: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 

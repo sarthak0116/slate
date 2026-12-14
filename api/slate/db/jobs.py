@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
-from typing import cast
+from typing import Literal, cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,4 +40,8 @@ def _listing(row: Job) -> Listing:
         skills=tuple(row.skills),
         updated_at=row.updated_at,
         observed=cast(Observation, row.observed),
+        level=cast(Literal["intern", "entry"], row.level),
+        source_name=row.source_name,
+        posted_at=row.posted_at,
+        last_seen_at=row.last_seen_at,
     )

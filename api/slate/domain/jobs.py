@@ -1,4 +1,4 @@
-"""Job matching, location filtering, freshness and search. Pure functions, no I/O except the sample loader.
+"""Job matching, location filtering, freshness and search. Pure functions, no I/O.
 
 Freshness vocabulary:
     active            seen in the latest complete refresh and not past the stale cutoff
@@ -12,12 +12,10 @@ Location limits: "Remote, US", "Remote - US" and "Remote (US)" are not treated a
 place database is used, so a region and a city cannot be told apart.
 """
 
-import json
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from importlib.resources import files
 from typing import Literal
 
 from slate.domain.errors import DomainError
@@ -55,6 +53,11 @@ class Listing:
     skills: tuple[str, ...]
     updated_at: datetime | None = None
     observed: Observation = "present"
+    level: Literal["intern", "entry"] = "entry"
+    # Display name of where it came from, e.g. "Stripe careers page" or "Adzuna".
+    source_name: str = ""
+    posted_at: datetime | None = None
+    last_seen_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -224,21 +227,3 @@ def search_jobs(
             )
         )
     return tuple(sorted(cards, key=lambda c: (-c.match_score, c.source, c.source_id)))
-
-
-def load_sample_listings() -> tuple[Listing, ...]:
-    """The curated sample listings the database is seeded from."""
-    data = json.loads(files("slate.domain").joinpath("data/sample_jobs.json").read_text(encoding="utf-8"))
-    return tuple(
-        Listing(
-            source=row["source"],
-            source_id=row["sourceId"],
-            title=row["title"],
-            company=row["company"],
-            location=row["location"],
-            deadline=row["deadline"],
-            url=row["url"],
-            skills=tuple(row["skills"]),
-        )
-        for row in data["listings"]
-    )

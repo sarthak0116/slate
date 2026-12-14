@@ -62,14 +62,14 @@ def build_roadmap(
     return tuple(milestones)
 
 
-def load_sample_learning() -> dict[str, LearningStep]:
+def load_learning() -> dict[str, LearningStep]:
     """The curated learning step for each skill, keyed by normalized skill name."""
-    data = json.loads(files("slate.domain").joinpath("data/sample_jobs.json").read_text(encoding="utf-8"))
+    data = json.loads(files("slate.domain").joinpath("data/learning.json").read_text(encoding="utf-8"))
     return {
         normalize_skill(skill): LearningStep(
             title=step["title"],
             resources=tuple(Resource(r["label"], r["url"]) for r in step["resources"]),
             eta_weeks=step["etaWeeks"],
         )
-        for skill, step in data["learning"].items()
+        for skill, step in data.items()
     }
