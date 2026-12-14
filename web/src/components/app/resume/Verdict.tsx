@@ -1,5 +1,6 @@
 "use client";
 
+import { priority } from "@/lib/priority";
 import type { Resume } from "@/lib/resume";
 import { TypedText } from "./TypedText";
 
@@ -51,17 +52,24 @@ export function Verdict({ resume, reading, type }: { resume: Resume; reading: bo
         <div className="verdict__block">
           <h3 className="chips__h">Fix first</h3>
           <ol className="fixes">
-            {fixes.map((c) => (
-              <li key={c.id} className="fix">
-                <span className="fix__gain" aria-label={`up to ${c.max - c.points} points`}>
-                  +{c.max - c.points}
-                </span>
-                <span className="fix__body">
-                  <span className="fix__title">{c.label}</span>
-                  <span className="fix__detail">{c.detail}</span>
-                </span>
-              </li>
-            ))}
+            {fixes.map((c, i) => {
+              const level = priority(c.max - c.points);
+              return (
+                <li key={c.id} className="fix" data-priority={level}>
+                  <span className="fix__index" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span className="fix__body">
+                    <span className="fix__title">{c.label}</span>
+                    <span className="fix__detail">{c.detail}</span>
+                  </span>
+                  <span className="fix__meta">
+                    <span className="fix__level">{level[0].toUpperCase() + level.slice(1)}</span>
+                    <span className="fix__gain">+{c.max - c.points}</span>
+                  </span>
+                </li>
+              );
+            })}
           </ol>
         </div>
       )}
@@ -82,11 +90,11 @@ export function Verdict({ resume, reading, type }: { resume: Resume; reading: bo
       {!reading && tips.length > 0 && (
         <div className="verdict__block">
           <h3 className="chips__h">Ideas from Slate&apos;s agent</h3>
-          <ol className="ideas">
+          <ul className="ideas">
             {tips.map((t, i) => (
               <li key={i}>{t}</li>
             ))}
-          </ol>
+          </ul>
         </div>
       )}
     </section>
