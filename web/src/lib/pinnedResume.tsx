@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { apiFetch } from "./api";
 import { useMe } from "./me";
-import { pickPinned, pinKey, type ResumeListItem } from "./resume";
+import { pickPinned, pinKey, type Resume, type ResumeListItem } from "./resume";
 import { createResumeCache, type ResumeCache } from "./resumeCache";
 import { createBrowserSupabase } from "./supabase/client";
 
@@ -21,6 +21,8 @@ export type PinnedState =
       userId: string;
       /** Versions already fetched for this person (they never change). */
       cache: ResumeCache;
+      /** One version: from the cache, a request already on its way, or a new request. */
+      fetchResume: (id: string) => Promise<Resume>;
     };
 
 type Loaded = { userId: string; list: ResumeListItem[]; pinnedId: string | null } | { userId: string; failed: true };
@@ -51,6 +53,25 @@ export function PinnedResumeProvider({ children }: { children: React.ReactNode }
   const token = me.state === "ready" ? me.token : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [cache] = useState(createResumeCache);
+  const inflight = useRef(new Map<string, Promise<Resume>>()); // "user:id" -> request on its way
+  const getResume = useCallback(
+    (forUser: string, id: string, forToken: string): Promise<Resume> => {
+      const hit = cache.get(forUser, id);
+      if (hit) return Promise.resolve(hit);
+      const key = `${forUser}:${id}`;
+      let request = inflight.current.get(key);
+      if (!request) {
+        request = apiFetch<Resume>(`/v1/resumes/${id}`, forToken).then((r) => {
+          cache.put(forUser, r);
+          return r;
+        });
+        request.finally(() => inflight.current.delete(key)).catch(() => {});
+        inflight.current.set(key, request);
+      }
+      return request;
+    },
+    [cache],
+  );
   const [earlyMissed, setEarlyMissed] = useState(0); // the early load failed: load again with /v1/me's token
 
   // The newest token for requests, and the person and request they must still match when they answer.
@@ -72,6 +93,9 @@ export function PinnedResumeProvider({ children }: { children: React.ReactNode }
     if (!forToken) return;
     // Pin the new version before asking for the list, so a retry after a failed load still lands on it.
     if (pinId) writeStored(forUser, pinId);
+    // The version pinned last time is most likely the one shown: fetch it alongside the list.
+    const likely = readStored(forUser);
+    if (likely) getResume(forUser, likely, forToken).catch(() => {}); // gone or unreachable: the page asks again
     try {
       const list = await apiFetch<ResumeListItem[]>("/v1/resumes", forToken);
       if (!fresh()) return; // a newer load, or another person, has taken over
@@ -88,7 +112,7 @@ export function PinnedResumeProvider({ children }: { children: React.ReactNode }
       }
       setLoaded({ userId: forUser, failed: true });
     }
-  }, []);
+  }, [getResume]);
 
   // Ask for the list with the session's own token, alongside /v1/me instead of after it.
   useEffect(() => {
@@ -127,6 +151,7 @@ export function PinnedResumeProvider({ children }: { children: React.ReactNode }
         token,
         userId,
         cache,
+        fetchResume: (id: string) => getResume(userId, id, token),
       };
     }
   }

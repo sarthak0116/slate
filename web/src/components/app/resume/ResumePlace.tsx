@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { apiFetch } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import { nextVersion, sourceLines, type Resume, type ResumeListItem } from "@/lib/resume";
@@ -46,7 +45,7 @@ export function ResumePlace() {
       key={`${pinned.userId}:${pinned.pinnedId}`}
       resumeId={pinned.pinnedId}
       initial={pinned.cache.get(pinned.userId, pinned.pinnedId) ?? null}
-      remember={(r) => pinned.cache.put(pinned.userId, r)}
+      fetchResume={pinned.fetchResume}
       list={pinned.list}
       token={pinned.token}
       onReviewed={(saved) => {
@@ -61,15 +60,14 @@ export function ResumePlace() {
 function ResumeView({
   resumeId,
   initial,
-  remember,
+  fetchResume,
   list,
   token,
   onReviewed,
 }: {
   resumeId: string;
   initial: Resume | null;
-  /** Keeps a fetched version for the next visit. */
-  remember: (resume: Resume) => void;
+  fetchResume: (id: string) => Promise<Resume>;
   list: ResumeListItem[];
   token: string;
   onReviewed: (saved: Resume) => Promise<void>;
@@ -81,19 +79,16 @@ function ResumeView({
   const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => {
-    if (resume?.id === resumeId) return; // already have it (a create or review returned it)
+    if (resume?.id === resumeId) return; // already have it (cached, or a create or review returned it)
     let live = true; // an answer that lands after this view moved on is dropped
-    apiFetch<Resume>(`/v1/resumes/${resumeId}`, token).then(
-      (r) => {
-        remember(r);
-        if (live) setResume(r);
-      },
+    fetchResume(resumeId).then(
+      (r) => live && setResume(r),
       () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
-    // The token refreshes about hourly for the same person; a new token alone is no reason to fetch again.
+    // fetchResume is rebuilt with each new token (about hourly); a new token alone is no reason to fetch again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeId, attempt]);
 
