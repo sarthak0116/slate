@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from slate.api.errors import ApiError
 from slate.db.engine import make_engine, session_scope
 from slate.db.models import User
+from slate.llm.client import LLMClient, make_llm_client
 from slate.settings import Settings
 
 
@@ -120,6 +121,16 @@ def get_engine(request: Request, settings: Settings = Depends(get_settings)) -> 
         state.engine = make_engine(settings.database_url)
     engine: Engine = state.engine
     return engine
+
+
+def get_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
+    """None without a key. Tests override this dependency with a FakeLLM."""
+    return make_llm_client(settings)
+
+
+def get_resume_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
+    """The model for resume extraction, kept apart from drafting's so each can be swapped alone."""
+    return make_llm_client(settings, settings.gemini_resume_model)
 
 
 def get_jwks(request: Request, settings: Settings = Depends(get_settings)) -> JwksSource | None:

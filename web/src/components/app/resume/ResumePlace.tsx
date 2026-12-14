@@ -134,6 +134,7 @@ function ResumeView({
             {shortDate(resume.createdAt)}
           </p>
           <SkillChips resume={resume} lines={lines} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
+          <History resume={resume} />
           <div className="btn-row">
             <button type="button" className="btn btn--primary" onClick={() => setReviewing(true)}>
               Review skills
@@ -178,5 +179,38 @@ function ResumeSkeleton() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Education and experience as Slate read them, as plain text. Nothing shows when none was found. */
+function History({ resume }: { resume: Resume }) {
+  const months = (n: number | null) => (n === null ? null : `${n} ${n === 1 ? "month" : "months"}`);
+  const groups = [
+    {
+      id: "education-h",
+      title: "Education",
+      rows: resume.education.map((e) => [e.degree, e.institute, e.year?.toString() ?? null]),
+    },
+    { id: "experience-h", title: "Experience", rows: resume.experience.map((e) => [e.title, e.org, months(e.months)]) },
+  ].filter((g) => g.rows.length > 0);
+  if (groups.length === 0) return null;
+  return (
+    <>
+      {groups.map((g) => (
+        <section key={g.id} className="history" aria-labelledby={g.id}>
+          <h2 id={g.id} className="chips__h">
+            {g.title}
+          </h2>
+          <ul className="history__list">
+            {g.rows.map((row, i) => (
+              <li key={i}>
+                <span className="history__main">{row[0]}</span>
+                <span className="muted"> · {row.slice(1).filter(Boolean).join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
   );
 }

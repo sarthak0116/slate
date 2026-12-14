@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = []
     gemini_api_key: SecretStr | None = None
     gemini_model: str = DEFAULT_GEMINI_MODEL
+    # Resume extraction is a small task: the lite model answers in seconds where the full one queues.
+    gemini_resume_model: str = "gemini-3.5-flash-lite"
 
     @field_validator("cors_origins", mode="before")
     @classmethod

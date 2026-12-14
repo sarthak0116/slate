@@ -418,3 +418,63 @@ def test_deleting_a_resume_keeps_its_interviews(engine: Engine) -> None:
             assert connection.execute(text("select count(*) from interview_turns")).scalar_one() == 0
         finally:
             transaction.rollback()
+
+
+def test_upgrade_creates_llm_calls(engine: Engine) -> None:
+    columns = table_columns(engine, "llm_calls")
+    assert set(columns) == {"id", "user_id", "purpose", "created_at"}
+
+
+def test_llm_calls_hidden_from_other_roles(engine: Engine) -> None:
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(text("create role rest_client_test"))
+            connection.execute(text("grant select on llm_calls to rest_client_test"))
+            connection.execute(
+                text(
+                    "insert into users (id, is_anonymous) "
+                    "values ('00000000-0000-0000-0000-0000000000a1', false)"
+                )
+            )
+            connection.execute(
+                text(
+                    "insert into llm_calls (id, user_id, purpose) values "
+                    "(gen_random_uuid(), '00000000-0000-0000-0000-0000000000a1', 'resume_extract')"
+                )
+            )
+            connection.execute(text("set local role rest_client_test"))
+            assert connection.execute(text("select count(*) from llm_calls")).scalar_one() == 0
+        finally:
+            transaction.rollback()
+
+
+def test_resume_skills_accept_model_quotes(engine: Engine) -> None:
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            connection.execute(
+                text(
+                    "insert into users (id, is_anonymous) "
+                    "values ('00000000-0000-0000-0000-0000000000a2', false)"
+                )
+            )
+            connection.exec_driver_sql(INSERT_RESUME)
+            inserted = connection.execute(
+                text(
+                    "insert into resume_skills (resume_id, skill, source, review_status, evidence_text) "
+                    "select id, 'power bi', 'model_quote', 'not_reviewed', 'Power BI' from resumes limit 1"
+                )
+            )
+            assert inserted.rowcount == 1
+        finally:
+            transaction.rollback()
+
+
+def test_downgrade_drops_llm_calls(engine: Engine, migrated_url: str) -> None:
+    config = alembic_config(migrated_url)
+    command.downgrade(config, "0007_interview")
+    try:
+        assert table_columns(engine, "llm_calls") == {}
+    finally:
+        command.upgrade(config, "head")
