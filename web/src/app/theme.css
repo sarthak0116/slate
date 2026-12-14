@@ -738,6 +738,58 @@ button.menu__row:hover, button.menu__row:focus-visible { background: var(--surfa
 .ctx__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctx__rule { width: 1px; height: 20px; flex: none; background: var(--line-strong); }
 
+/* The pinned resume's version menu. It drops into the desk, so it sits above the place. */
+.ctx__menu { position: relative; min-width: 0; z-index: 5; }
+.ctx__pick {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.ctx__pick:hover .ctx__value { text-decoration: underline; text-underline-offset: 3px; }
+.ctx__list {
+  position: absolute;
+  top: calc(100% - var(--s-1));
+  left: calc(-1 * var(--s-3));
+  width: max-content;
+  min-width: 260px;
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: 60vh;
+  overflow-y: auto;
+  display: grid;
+  padding: var(--s-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  box-shadow: 0 10px 24px -16px color-mix(in oklab, var(--ink) 40%, transparent);
+}
+.ctx__option {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ctx__option:hover, .ctx__option:focus-visible { background: var(--surface); }
+.ctx__option[aria-checked="true"] { font-weight: 500; }
+.ctx__option[aria-checked="true"]::after { content: "✓"; margin-left: auto; padding-left: var(--s-4); color: var(--sl-proved); }
+.ctx__option--new { margin-top: var(--s-1); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--muted); }
+
 /* Status line: a dot, then what the agent or place is doing. The ink ring means waiting, never a verdict. */
 .status { display: flex; align-items: center; gap: var(--s-2); font-size: var(--t-small); font-weight: 500; color: var(--muted); }
 .dot { width: 8px; height: 8px; flex: none; border-radius: 999px; }

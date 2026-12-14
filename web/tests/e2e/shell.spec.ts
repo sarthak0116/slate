@@ -61,8 +61,9 @@ for (const viewport of SIZES) {
         await expect(page).toHaveURL(new RegExp(`${place.path}$`));
         await expect(nav.getByRole("link", { name: place.name, exact: true })).toHaveAttribute("aria-current", "page");
 
+        // The version list comes from the API (slow against slate-dev on a cold start); later places reuse it.
         const context = page.getByRole("group", { name: "Resume and role" });
-        await expect(context).toContainText("No resume yet");
+        await expect(context).toContainText("No resume yet", { timeout: 15_000 });
         await expect(context).toContainText("No role yet");
       }
 
