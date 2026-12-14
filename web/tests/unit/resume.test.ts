@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   displayName,
+  revealOrder,
   emptyReview,
   isSelfReported,
   nextVersion,
@@ -12,6 +13,7 @@ import {
   toggleDismissed,
   toggleRemoved,
   typeSkill,
+  type Resume,
   type ResumeListItem,
   type ResumeSkill,
 } from "@/lib/resume";
@@ -201,5 +203,19 @@ describe("displayName", () => {
 
   it("falls back to the API name without a line to read", () => {
     expect(displayName("git", undefined)).toBe("git");
+  });
+});
+
+describe("revealOrder", () => {
+  it("lists skills in the order their lines appear, unplaced ones last", () => {
+    const r = {
+      skills: [
+        { skill: "sql", line: 4 },
+        { skill: "git", line: null },
+        { skill: "python", line: 1 },
+      ],
+      uncertainSkills: [{ skill: "docker", line: 3 }],
+    } as unknown as Resume;
+    expect(revealOrder(r)).toEqual(["python", "docker", "sql", "git"]);
   });
 });

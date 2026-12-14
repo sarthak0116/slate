@@ -5,12 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { startTransition, useEffect, useState, ViewTransition } from "react";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
-import { nextVersion, sourceLines, type Resume, type ResumeListItem } from "@/lib/resume";
+import { nextVersion, revealOrder, sourceLines, type Resume, type ResumeListItem } from "@/lib/resume";
 import { shortDate } from "../ContextBar";
 import { NewResume } from "./NewResume";
 import { Paper } from "./Paper";
 import { Review } from "./Review";
 import { SkillChips } from "./SkillChips";
+import { useReveal } from "./useReveal";
+import { Verdict } from "./Verdict";
 
 /** The Resume place: the form when there is nothing to show (or a new one was asked for), else the pinned version. */
 export function ResumePlace() {
@@ -18,6 +20,8 @@ export function ResumePlace() {
   const pinned = usePinnedResume();
   const router = useRouter();
   const asksNew = useSearchParams().get("new") === "1";
+  // The version just read: it gets one reading pass and its summary types out. Later visits show it still.
+  const [justRead, setJustRead] = useState<string | null>(null);
 
   if (pinned.state === "loading" || me.state !== "ready") return <ResumeSkeleton />;
   if (pinned.state === "error") return <Retry onRetry={pinned.retry} />;
@@ -25,6 +29,7 @@ export function ResumePlace() {
   // The form keeps saying "Reading…" until the new version is in the list and pinned.
   const created = async (resume: Resume) => {
     pinned.cache.put(pinned.userId, resume); // shown at once instead of fetched again
+    setJustRead(resume.id);
     await pinned.refresh(resume.id);
     if (asksNew) router.replace("/app/resume");
   };
@@ -44,6 +49,7 @@ export function ResumePlace() {
     <ViewTransition key={`${pinned.userId}:${pinned.pinnedId}`} enter="version-in" exit="version-out" update="version-in" default="none">
       <ResumeView
         resumeId={pinned.pinnedId}
+        fresh={justRead === pinned.pinnedId}
         initial={pinned.cache.get(pinned.userId, pinned.pinnedId) ?? null}
         fetchResume={pinned.fetchResume}
         list={pinned.list}
@@ -60,6 +66,7 @@ export function ResumePlace() {
 /** One version, fetched for exactly this person and id (the parent remounts it when either changes). */
 function ResumeView({
   resumeId,
+  fresh,
   initial,
   fetchResume,
   list,
@@ -67,6 +74,7 @@ function ResumeView({
   onReviewed,
 }: {
   resumeId: string;
+  fresh: boolean;
   initial: Resume | null;
   fetchResume: (id: string) => Promise<Resume>;
   list: ResumeListItem[];
@@ -94,6 +102,9 @@ function ResumeView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeId, attempt]);
 
+  const lines = resume ? sourceLines(resume.sourceText) : [];
+  const reveal = useReveal(fresh && resume !== null, lines.length);
+
   if (failed)
     return (
       <Retry
@@ -103,12 +114,21 @@ function ResumeView({
         }}
       />
     );
+
   if (!resume) return <ResumeSkeleton />;
 
-  const lines = sourceLines(resume.sourceText);
   const lineSet = (items: { line: number | null }[]) =>
     new Set(items.flatMap((s) => (s.line !== null && s.line < lines.length ? [s.line] : [])));
   const pick = [...resume.skills, ...resume.uncertainSkills].find((s) => s.skill === selected);
+  // During the reading pass a skill shows once the scan reaches its line (skills with no line at the end).
+  const shown = reveal.done
+    ? undefined
+    : new Set(
+        revealOrder(resume).filter((skill) => {
+          const line = [...resume.skills, ...resume.uncertainSkills].find((s) => s.skill === skill)?.line;
+          return line !== null && line !== undefined && line <= reveal.at;
+        }),
+      );
 
   return (
     <div className="resume">
@@ -117,6 +137,7 @@ function ResumeView({
         proved={lineSet(resume.skills)}
         uncertain={lineSet(resume.uncertainSkills)}
         selectedLine={pick?.line ?? null}
+        scanAt={reveal.at}
       />
       {reviewing ? (
         <Review
@@ -133,7 +154,8 @@ function ResumeView({
             v{resume.version} · {resume.skills.length} {resume.skills.length === 1 ? "skill" : "skills"} ·{" "}
             {shortDate(resume.createdAt)}
           </p>
-          <SkillChips resume={resume} lines={lines} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
+          <Verdict resume={resume} reading={!reveal.done} type={fresh} />
+          <SkillChips resume={resume} lines={lines} shown={shown} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
           <History resume={resume} />
           <div className="btn-row">
             <button type="button" className="btn btn--primary" onClick={() => setReviewing(true)}>

@@ -62,6 +62,11 @@ for (const viewport of SIZES) {
       await expect(uncertain(page).getByRole("button", { name: "Docker", exact: true })).toBeVisible();
       await expect(context(page)).toContainText("v1");
 
+      // Slate's read: a checklist score that adds up, with each check listed.
+      const verdict = page.getByRole("region", { name: "Slate's read" });
+      await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100$/ })).toBeVisible(SLOW);
+      await expect(verdict.locator(".score__checks li")).toHaveCount(8);
+
       // Picking a chip marks its line on the paper.
       const sql = found(page).getByRole("button", { name: "SQL", exact: true });
       await sql.click();

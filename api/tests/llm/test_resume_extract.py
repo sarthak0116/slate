@@ -315,3 +315,17 @@ def test_tips_must_be_short_strings() -> None:
 def test_the_prompt_asks_for_a_summary_and_tips() -> None:
     prompt = build_prompt("x")
     assert '"summary"' in prompt and '"tips"' in prompt
+
+
+def test_tips_about_the_hidden_details_are_dropped() -> None:
+    tips = [
+        "Add contact information and name placeholders to the top of the resume.",
+        "Include your email and phone number.",
+        "Add a LinkedIn link.",
+        "Add dates to each role.",
+    ]
+    assert run({"tips": tips}).tips == ("Add dates to each role.",)
+
+
+def test_the_prompt_says_hidden_details_are_present() -> None:
+    assert "hidden for privacy" in build_prompt("x")
