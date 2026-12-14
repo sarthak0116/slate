@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/authErrors";
+import { EMAIL_CODE_LENGTH, emailSignInReducer, initialEmailSignIn } from "@/lib/emailSignIn";
+
+const codeLabel = `${EMAIL_CODE_LENGTH}-digit code`;
+const codePattern = new RegExp(`^\\d{${EMAIL_CODE_LENGTH}}$`);
 
 const START_ERRORS: Record<string, string> = {
   guest: "Guest sign-in is not available right now. Sign in with email instead.",
@@ -15,18 +19,18 @@ export function AuthCard() {
   const router = useRouter();
   const [status, setStatus] = useState(START_ERRORS[params.get("error") ?? ""] ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [email, setEmail] = useState("");
+  const [entry, dispatch] = useReducer(emailSignInReducer, initialEmailSignIn);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
     const form = e.currentTarget;
-    const f = new FormData(form);
+    const address = entry.address.trim();
     const next: Record<string, string> = {};
-    if (email) {
-      if (!/^\d{6}$/.test(String(f.get("code") || "").trim())) next.code = "Write the 6-digit code from the email.";
-    } else if (!/^\S+@\S+\.\S+$/.test(String(f.get("email") || ""))) {
+    if (entry.step === "code") {
+      if (!codePattern.test(entry.code.trim())) next.code = `Write the ${codeLabel} from the email.`;
+    } else if (!/^\S+@\S+\.\S+$/.test(address)) {
       next.email = "Write an email address with an @.";
     }
     setErrors(next);
@@ -39,15 +43,14 @@ export function AuthCard() {
     setBusy(true);
     setStatus("");
     const supabase = createBrowserSupabase();
-    if (!email) {
-      const address = String(f.get("email")).trim();
+    if (entry.step === "email") {
       const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
       setBusy(false);
       if (error) return setStatus(authMessage(error));
-      setEmail(address);
+      dispatch({ type: "sent", address });
       return;
     }
-    const { error } = await supabase.auth.verifyOtp({ email, token: String(f.get("code")).trim(), type: "email" });
+    const { error } = await supabase.auth.verifyOtp({ email: address, token: entry.code.trim(), type: "email" });
     if (error) {
       setBusy(false);
       return setStatus(authMessage(error));
@@ -83,20 +86,19 @@ export function AuthCard() {
     window.location.assign(data.url);
   };
 
-  const field = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement>, hint?: string) => (
-    <div className="field">
+  const field = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
+    <div className="field" key={name}>
       <label htmlFor={name}>{label}</label>
       <input
         id={name}
         name={name}
         aria-invalid={errors[name] ? true : undefined}
-        aria-describedby={errors[name] ? `${name}-err` : hint ? `${name}-hint` : undefined}
+        aria-describedby={errors[name] ? `${name}-err` : undefined}
+        readOnly={busy}
         {...props}
       />
       {errors[name] ? (
         <span className="field__hint field__error" id={`${name}-err`}>{errors[name]}</span>
-      ) : hint ? (
-        <span className="field__hint" id={`${name}-hint`}>{hint}</span>
       ) : null}
     </div>
   );
@@ -106,7 +108,7 @@ export function AuthCard() {
       <div className="auth-card">
         <div className="stack-4">
           <h1>Sign in to Slate</h1>
-          <p className="muted">No passwords. We email you a 6-digit code.</p>
+          <p className="muted">No passwords. We email you a {codeLabel}.</p>
         </div>
         <button type="button" className="btn btn--secondary" disabled={busy} onClick={google}>
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -119,9 +121,21 @@ export function AuthCard() {
         </button>
         <p className="or">or with email</p>
         <form className="stack-4" onSubmit={submit} noValidate>
-          {email ? (
+          {entry.step === "code" ? (
             <>
-              {field("code", "6-digit code", { autoComplete: "one-time-code", inputMode: "numeric", maxLength: 6, autoFocus: true }, `We email the code to ${email}.`)}
+              <p className="field__hint" id="code-recipient" style={{ overflowWrap: "anywhere" }}>
+                We sent a code to {entry.address}.
+              </p>
+              {field("code", codeLabel, {
+                type: "text",
+                inputMode: "numeric",
+                maxLength: EMAIL_CODE_LENGTH,
+                autoComplete: "one-time-code",
+                autoFocus: true,
+                "aria-describedby": errors.code ? "code-recipient code-err" : "code-recipient",
+                value: entry.code,
+                onChange: (event) => dispatch({ type: "edit", value: event.target.value }),
+              })}
               <button type="submit" className="btn btn--primary" disabled={busy}>Sign in</button>
               <button
                 key="back"
@@ -129,7 +143,7 @@ export function AuthCard() {
                 className="btn btn--secondary"
                 disabled={busy}
                 onClick={() => {
-                  setEmail("");
+                  dispatch({ type: "changeEmail" });
                   setStatus("");
                   setErrors({});
                 }}
@@ -139,7 +153,15 @@ export function AuthCard() {
             </>
           ) : (
             <>
-              {field("email", "Email", { type: "email", autoComplete: "email", inputMode: "email", spellCheck: false })}
+              {field("email", "Email", {
+                type: "email",
+                autoComplete: "email",
+                inputMode: "email",
+                spellCheck: false,
+                autoFocus: entry.address !== "",
+                value: entry.address,
+                onChange: (event) => dispatch({ type: "edit", value: event.target.value }),
+              })}
               <button type="submit" className="btn btn--primary" disabled={busy}>Email me a code</button>
             </>
           )}
