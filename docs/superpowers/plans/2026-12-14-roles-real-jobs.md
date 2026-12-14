@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the 5 sample listings with real entry-level and internship listings from Adzuna and public company career boards. Score pasted job descriptions the same way, make the roadmap work over "the roles in view", and build the Roles card-grid screen.
+**Goal:** Replace the 5 sample listings with real entry-level and internship listings from Adzuna and public company career boards. Let a student check any job link or pasted description for an honest fit verdict and how to get closer. Score pasted job descriptions the same way as listings, make the roadmap work over "the roles in view", and build the Roles card-grid screen.
 
 **Architecture:**
 - A new `slate/feeds` package pulls each source on a refresh command and stores normalised listings in `jobs`. It contains adapters, a normaliser and the refresh orchestrator.
@@ -20,9 +20,10 @@
 - Real data only. No sample listing may reach the `jobs` table outside tests.
 - Store only levels `intern` and `entry`. Mid and senior roles are dropped at ingest.
 - India only: an Indian city or "India" in the location, or a remote listing that names India.
-- Outbound hosts are fixed: `api.adzuna.com`, `boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`. Each call has a 15 s timeout and a 5 MB response cap. No user input ever reaches a fetch.
+- Feed refresh outbound hosts are fixed: `api.adzuna.com`, `boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`. Each call has a 15 s timeout and a 5 MB response cap. No user input ever reaches a fetch.
 - The Adzuna key comes from settings `adzuna_app_id` / `adzuna_app_key` (SecretStr), read from `.env`. It is never logged and never appears in an exception message. Adzuna needs the key in the query string, so redact the URL in every error path.
 - A missing Adzuna key skips Adzuna with a warning, and the boards still refresh.
+- The link reader (Task 7) follows spec §4 fetch safety exactly: https on port 443 only, public IPs only, connect to the vetted IP, ≤3 re-checked redirects, 10 s, 2 MB, 2,048-char URLs, no userinfo, 10 link checks per user per hour.
 - No network in tests. Adapters take an injected `Fetch` callable. Fixtures live in `api/tests/fixtures/feeds/`.
 - Matching stays deterministic: same input, same scores. Ties break on `(source, source_id)`.
 - Text from sources and users is rendered as text, never HTML.
@@ -51,7 +52,7 @@
 1. A source returns HTML entities or nested HTML in its description, for example Greenhouse `content` is entity-escaped HTML. Skills must still be found, and no markup may reach the card. Test in Task 1.
 2. One board fails mid-refresh with a timeout, a 404 or invalid JSON. Its listings must turn `unknown`, never `no_longer_listed`. Every other source must still refresh, and the Adzuna key must not appear in the logged error. Test in Task 4.
 3. A pasted job description names no catalog skills. The card shows a match of null or 0 with the "names no required skills" reason, the roadmap request containing it still works, and nothing breaks. Test in Task 5.
-4. The pinned resume changes, or the user switches account, while a jobs or roadmap response is in flight. The late response must not paint. Test in Task 7 (helper) and Task 8 (e2e).
+4. The pinned resume changes, or the user switches account, while a jobs or roadmap response is in flight. The late response must not paint. Test in Task 10 (helper) and Task 11 (e2e).
 5. A deadline has passed, so the listing reads `closed`. Ruling: hide `closed` from the grid like `no_longer_listed`, because a student cannot apply. It costs a little if a source states the wrong deadline. Test in Task 5.
 
 ---
@@ -532,7 +533,253 @@ git commit -am "Build the roadmap from the roles in view and let guests use it"
 
 ---
 
-### Task 7: Web data layer for Roles
+### Task 7: Safe link reader
+
+**Files:**
+- Create: `api/slate/links/__init__.py`, `api/slate/links/safe_fetch.py`, `api/slate/links/readers.py`
+- Create: `api/tests/fixtures/links/` with `amazon_search.json`, `google_job.html`, `workday_job.json`, `microsoft_job.json`, `jsonld_job.html` and `no_jsonld.html`
+- Test: `api/tests/links/test_safe_fetch.py`, `api/tests/links/test_readers.py`
+
+**Interfaces:**
+- Consumes: `html_to_text` (Task 1), `fetch_board` / `Board` (Task 2) for Greenhouse, Lever and Ashby job URLs.
+- Produces:
+  - `class LinkError(DomainError)` with codes `link_not_allowed` and `link_unreadable`.
+  - `Resolve = Callable[[str], list[str]]`, which returns the IPs for a host.
+  - `safe_fetch(url: str, *, resolve: Resolve = system_resolve, open_ip: OpenIp = https_open_ip) -> FetchedPage`
+  - `@dataclass(frozen=True) class FetchedPage: url: str; content_type: str; body: bytes`
+  - `@dataclass(frozen=True) class ReadPosting: title: str; company: str; location: str; url: str; text: str; site: str`
+  - `read_link(url: str, fetch: Callable[[str], FetchedPage] = safe_fetch) -> ReadPosting`
+  - `BLOCKED_SITES = ("linkedin.com", "naukri.com", "indeed.com", "glassdoor.com", "glassdoor.co.in", "instahyre.com")`
+
+- [ ] **Step 1: Record the fixtures**
+
+Fetch each one once by hand:
+- an Amazon `search.json` filtered to one India job;
+- one Google job page;
+- one Workday job JSON (any public tenant with an India job);
+- one Microsoft job JSON;
+- one careers page that has `JobPosting` JSON-LD, and one that has none.
+
+Trim them to the parts the readers use.
+
+- [ ] **Step 2: Write the failing tests**
+
+```python
+@pytest.mark.parametrize("url", [
+    "http://example.com/job", "https://example.com:8443/job", "https://user:pw@example.com/job",
+    "https://" + "a" * 2050 + ".com", "ftp://example.com/x",
+])
+def test_bad_urls_refused(url):
+    with pytest.raises(LinkError, match="link_not_allowed"): safe_fetch(url, resolve=public, open_ip=never)
+
+@pytest.mark.parametrize("ip", ["127.0.0.1", "10.0.0.5", "172.16.1.1", "192.168.1.1", "169.254.169.254",
+                                "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "224.0.0.1"])
+def test_private_addresses_refused(ip):
+    with pytest.raises(LinkError, match="link_not_allowed"):
+        safe_fetch("https://evil.example/job", resolve=lambda h: [ip], open_ip=never)
+
+def test_any_private_ip_among_answers_refuses(): ...      # resolve returns ["93.184.216.34", "10.0.0.1"]
+def test_connects_to_the_vetted_ip(): ...                 # open_ip receives the IP that resolve returned, with the Host/SNI set to the host
+def test_redirect_to_private_host_refused(): ...          # first hop 302 -> https://internal.example (resolves 10.x)
+def test_more_than_3_redirects_refused(): ...
+def test_body_over_2mb_refused(): ...
+def test_blocked_sites_refused_by_name():
+    with pytest.raises(LinkError) as e: read_link("https://www.linkedin.com/jobs/view/1", fetch=never)
+    assert e.value.code == "link_not_allowed" and "Paste the description" in e.value.message
+def test_amazon_reader(): p = read_link(AMZ_URL, fetch=fixture("amazon_search.json")); assert "Basic qualifications" in p.text or "BASIC QUALIFICATIONS" in p.text.upper()
+def test_google_reader_finds_minimum_and_preferred(): ...
+def test_greenhouse_lever_ashby_job_urls_use_their_apis(): ...
+def test_workday_and_microsoft_readers(): ...
+def test_generic_page_uses_jsonld_jobposting(): ...
+def test_generic_page_without_jsonld_is_unreadable():
+    with pytest.raises(LinkError, match="link_unreadable"): read_link("https://acme.example/careers/1", fetch=fixture("no_jsonld.html"))
+```
+
+- [ ] **Step 3: Run them and watch them fail**
+
+Run: `uv run pytest tests/links -q`. Expected: FAIL on import.
+
+- [ ] **Step 4: Implement**
+
+- **`safe_fetch`:**
+  - Parse with `urllib.parse`. Require `https`, port none or 443, no userinfo, and a URL of at most 2,048 characters.
+  - Resolve with `socket.getaddrinfo`. Every address must be `ipaddress.ip_address(x).is_global` and not multicast; otherwise refuse.
+  - `https_open_ip` uses `http.client.HTTPSConnection(ip, 443, timeout=10)` with `server_hostname=host` through an `ssl` context wrapper and sends `Host: host`. No redirects are followed automatically.
+  - Follow `Location` by hand, at most 3 hops, running the same checks on each.
+  - Read at most 2,000,001 bytes; refuse anything larger.
+  - Keep a 10 s overall deadline across hops.
+- **`read_link`:**
+  - Check `BLOCKED_SITES` on the registrable host suffix first.
+  - Then dispatch by host and path pattern to the per-site reader, using the table in spec §4.
+  - Fallback: parse `<script type="application/ld+json">` blocks, including `@graph` arrays, find `@type` `JobPosting`, and take `title`, `hiringOrganization.name`, `jobLocation`, and `description` (passed through `html_to_text`), plus `qualifications`, `experienceRequirements`, `educationRequirements` and `skills` when present.
+  - Empty text means `link_unreadable`.
+
+- [ ] **Step 5: Run them and watch them pass, then run mypy**
+
+Expected: pass and clean.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add api/slate/links api/tests/links api/tests/fixtures/links
+git commit -m "Read job links safely from Amazon, Google, Workday, Microsoft, ATS boards and JobPosting data"
+```
+
+---
+
+### Task 8: Requirements extraction and link targets
+
+**Files:**
+- Create: `api/slate/domain/requirements.py`, `api/slate/llm/requirements_extract.py`
+- Create: `api/slate/db/migrations/versions/0011_target_requirements.py`
+- Create: `api/slate/db/link_checks.py`
+- Modify:
+  - `api/slate/db/models.py` (`Target.requirements` JSONB null; `Target.label` text not null default `'user_pasted_not_verified'`, check in (`user_pasted_not_verified`, `fetched_from_link`); `LinkCheck` table `id, user_id, created_at`)
+  - `api/slate/db/targets.py`
+  - `api/slate/api/routes/targets.py`
+- Test: `api/tests/domain/test_requirements.py`, `api/tests/llm/test_requirements_extract.py`, `api/tests/test_targets_api.py`, `api/tests/test_migrations.py`
+
+**Interfaces:**
+- Consumes: `read_link` (Task 7), `get_resume_llm` (`api/slate/api/auth.py`), `llm_calls.reserve(..., purpose="requirements_extract")`, `find_known_skills`.
+- Produces:
+  - `@dataclass(frozen=True) class Requirement: kind: Literal["minimum","preferred"]; text: str; quote: str; skills: tuple[str, ...]`
+  - `@dataclass(frozen=True) class Requirements: items: tuple[Requirement, ...]; years_min: int | None; degree: Literal["bachelor","master","phd"] | None; by: Literal["model","rules"]`
+  - `requirements_by_rules(text: str) -> Requirements`
+  - `extract_requirements(text: str, llm: LLMClient) -> Requirements | None`, which returns None so the caller falls back to rules.
+  - `to_json(r) -> dict` and `from_json(d) -> Requirements`
+  - `link_checks.reserve(session, user_id) -> bool`, allowing 10 per user per rolling hour under an advisory lock, like `llm_calls`.
+  - `POST /v1/targets/from-link {url}` returns 201 `Target`. `Target` and `TargetListItem` gain `label: Literal["user_pasted_not_verified","fetched_from_link"]`. `Target` gains `requirements: RequirementsOut | None`.
+
+- [ ] **Step 1: Write the failing tests**
+
+```python
+def test_rules_split_by_headings():
+    text = "About\nBuild things.\nBasic Qualifications\n- 1+ years of Java\n- Bachelor's in CS\nPreferred Qualifications\n- AWS\n"
+    r = requirements_by_rules(text)
+    assert [i.kind for i in r.items] == ["minimum", "minimum", "preferred"]
+    assert r.years_min == 1 and r.degree == "bachelor" and r.by == "rules"
+def test_rules_without_headings_every_skill_is_minimum(): ...
+def test_model_items_whose_quote_is_not_in_text_are_dropped(): ...   # FakeLLM returns one real, one invented quote
+def test_model_output_invalid_returns_none(): ...
+def test_posting_fence_tags_inside_text_are_defused(): ...           # mirrors resume_extract test
+def test_hostile_text_is_fast(): ...                                  # 200 KB of "1-" repeated, < 0.5 s
+# API
+def test_from_link_creates_target_with_requirements(client, monkeypatch): ...  # override read_link + get_resume_llm
+def test_from_link_blocked_site_is_400_link_not_allowed(client): ...
+def test_from_link_unreadable_is_422_link_unreadable(client): ...
+def test_from_link_11th_in_an_hour_is_429(client): ...
+def test_from_link_over_llm_limit_falls_back_to_rules(client): ...    # requirements.by == "rules"
+def test_pasted_target_gets_rules_requirements_without_model(client): ...
+def test_revise_recomputes_requirements(client): ...
+# migrations
+def test_upgrade_adds_target_requirements_and_label(engine): ...
+```
+
+- [ ] **Step 2: Run them and watch them fail**
+
+Expected: FAIL.
+
+- [ ] **Step 3: Implement**
+
+- **Prompt:** mirrors `resume_extract.build_prompt`. The posting is fenced in `<posting>` tags, and any fence tags inside it are defused. It asks for JSON `{minimum:[{text,quote}], preferred:[...], yearsMin, degree}`.
+- **Verification:**
+  - A quote must be in the posting text after whitespace normalisation, and at most 300 characters.
+  - At most 25 items.
+  - `skills` come from `find_known_skills(quote)`.
+  - `years_min` must be 0–20 and its digits must appear in some quote.
+- **Model order:** call the model only when `reserve` allows it. Otherwise, or when the result is None, use `requirements_by_rules`.
+- **HTTP errors:**
+  - `link_not_allowed` → 400
+  - `link_unreadable` → 422
+  - `link_rate_limited` → 429
+- **Mapping a `ReadPosting` to a target:** `title`, `organization = company`, `raw_text = text`, `source_url = url` (the final URL after redirects) and `label = "fetched_from_link"`.
+
+- [ ] **Step 4: Run the full API check**
+
+Expected: all pass.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add -A api
+git commit -m "Create targets from job links and split their requirements into minimum and preferred"
+```
+
+---
+
+### Task 9: Fit verdict and how to get closer
+
+**Files:**
+- Create: `api/slate/domain/fit_check.py`
+- Modify: `api/slate/api/routes/targets.py` (add `GET /v1/targets/{target_id}/check`)
+- Test: `api/tests/domain/test_fit_check.py`, `api/tests/test_targets_api.py`
+
+**Interfaces:**
+- Consumes:
+  - `Requirements` (Task 8);
+  - `ParsedResume`, `total_experience_months` (`slate/domain/resume.py:224`), and `SkillEvidence.source` (`skills_list` means listed but unproven);
+  - `build_roadmap` (Task 6) and the stored listings, for the learn fixes and "look at these meanwhile".
+- Produces:
+  - `Mark = Literal["met","unproven","missing","unknown"]`
+  - `Verdict = Literal["not_yet","stretch","worth_applying","strong_fit"]`
+  - `@dataclass(frozen=True) class Checked: requirement: Requirement; mark: Mark; resume_evidence: str | None`
+  - `@dataclass(frozen=True) class Fix: kind: Literal["resume_fix","learn","apply"]; title: str; detail: str; eta_weeks: int | None = None; job_id: uuid.UUID | None = None`
+  - `@dataclass(frozen=True) class FitCheck: verdict: Verdict; minimum_met: int; minimum_total: int; preferred_met: int; preferred_total: int; holding_back: str | None; checked: tuple[Checked, ...]; fixes: tuple[Fix, ...]`
+  - `check_fit(parsed: ParsedResume, req: Requirements, listings: Sequence[StoredListing], learning: Mapping[str, LearningStep]) -> FitCheck`
+  - `NOTE = "This is a fit check against the posting's own requirements, not a hiring prediction. Slate has no data on who gets hired."`
+
+- [ ] **Step 1: Write the failing tests** (one per rule in spec §4)
+
+```python
+def test_years_missing_is_not_yet(): ...            # years_min=1, resume 0 months
+def test_internship_months_count_toward_years(): ...  # 14 months of internships, years_min=1 -> not blocked
+def test_degree_missing_is_not_yet(): ...
+def test_over_half_minimum_missing_is_not_yet(): ...
+def test_one_or_two_minimum_missing_is_stretch(): ...
+def test_all_minimum_half_preferred_is_strong_fit(): ...
+def test_all_minimum_less_than_half_preferred_is_worth_applying(): ...
+def test_skills_list_only_is_unproven_and_counts_as_met(): ...
+def test_unknown_items_are_not_counted(): ...          # "Strong communication skills"
+def test_holding_back_order_years_then_degree_then_skills(): ...
+def test_fixes_order_and_cap_6(): ...                  # resume_fix first, then learn minimum, learn preferred, apply; len <= 6
+def test_apply_fix_lists_up_to_3_listings_fully_met(): ...
+def test_same_input_same_output(): ...
+# API
+def test_check_returns_verdict_and_note(client): ...
+def test_check_other_users_target_or_resume_404(client): ...
+def test_check_target_without_requirements_uses_rules_on_the_fly(client): ...  # older pasted targets
+```
+
+- [ ] **Step 2: Run them and watch them fail**
+
+Expected: FAIL.
+
+- [ ] **Step 3: Implement `check_fit` and the route**
+
+- **Marks:**
+  - A requirement is `met` when it has skills and every one has resume evidence from a source other than `skills_list`. `resume_evidence` is that evidence line.
+  - It is `unproven` when every skill is on the resume and some only through `skills_list`.
+  - It is `missing` when any skill is absent.
+  - A requirement with no skills is `unknown`, unless it is the years or degree item, which compares against months or education.
+- **Response:**
+  - The route's camelCase response matches spec §4 `GET /v1/targets/{id}/check`.
+  - `holdingBack` is the full sentence, quoting the requirement text.
+  - `note` is `NOTE`.
+
+- [ ] **Step 4: Run the full API check**
+
+Expected: all pass.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add -A api
+git commit -m "Check a job's fit against its own requirements and list how to get closer"
+```
+
+---
+
+### Task 10: Web data layer for Roles
 
 **Files:**
 - Create: `web/src/lib/roles.ts`, `web/src/lib/useRoles.ts`
@@ -556,6 +803,8 @@ git commit -am "Build the roadmap from the roles in view and let guests use it"
   - It fetches `/v1/jobs` and `/v1/targets` in parallel with the pinned `resumeId`.
   - Each request is tagged with `{userId, resumeId, query, location}`, and a response is dropped if the tag no longer matches (Review Focus 4).
   - `roadmap(token, body): Promise<RoadmapDto>`, plus `createTarget` and `reviseTarget` wrappers.
+  - `targetFromLink(token, url): Promise<TargetDto>` and `checkFit(token, targetId, resumeId): Promise<FitCheckDto>`.
+  - In `roles.ts`: `looksLikeLink(input: string): boolean`, true for one https token with no spaces, and `VERDICT_LABEL: Record<Verdict, string>` = `{not_yet: "Not yet", stretch: "Stretch", worth_applying: "Worth applying", strong_fit: "Strong fit"}`. Unit tests cover both.
 
 - [ ] **Step 1: Write the failing unit tests**
 
@@ -589,7 +838,7 @@ git commit -m "Merge jobs and pasted jobs into role cards with filters, sort and
 
 ---
 
-### Task 8: Roles screen
+### Task 11: Roles screen
 
 **Files:**
 - Create in `web/src/components/app/roles/`:
@@ -599,6 +848,7 @@ git commit -m "Merge jobs and pasted jobs into role cards with filters, sort and
   - `PasteTile.tsx`: the tile and the inline form, which also handles edit and revise
   - `GapStrip.tsx`
   - `PlanSheet.tsx`: a side sheet, or a bottom sheet under 640 px
+  - `FitCheckView.tsx`: the opened card for user-added jobs, laid out as the approved mockup `job-check.html`. It shows the verdict word with a four-step scale, the "What's holding you back" box, the minimum and preferred checklists with ✓ / ! / ✕ marks and the proving resume line, "How to get closer" with kind tags, and the honesty note.
   - `RolesSkeleton.tsx`
 - Create: `web/public/adzuna-logo.svg`, Adzuna's official logo asset. Download it from Adzuna's developer branding page; if no official asset is available, use their text logo per their terms, and record it in the ledger as a Ruling.
 - Modify: `web/src/app/app/roles/page.tsx` (render `<Suspense><RolesPlace/></Suspense>`, like Resume), `web/src/app/theme.css` (a `.roles*` section)
@@ -635,6 +885,11 @@ test("roles: grid, filters, open in place, paste, plan", async ({ page }) => {
   await expect(page.getByText("Jobs by Adzuna")).toBeVisible();
 });
 test("roles: no resume shows cards without a match and a link to Resume", ...);
+test("roles: pasted description gets a verdict and fixes", async ({ page }) => {
+  // paste text with "Basic Qualifications\n- Python\n- Docker\nPreferred Qualifications\n- AWS"; resume has Python only
+  // expect "Stretch", "You meet 1 of 2 minimum qualifications", "What's holding you back", "not a hiring prediction"
+});
+test("roles: a LinkedIn link is refused with a paste hint", ...);  // no network: refused by name before any fetch
 test("roles: 320px is one column with no horizontal scroll", ...);
 ```
 
@@ -642,7 +897,11 @@ test("roles: 320px is one column with no horizontal scroll", ...);
 
 Run: `cd web && pnpm e2e roles.spec.ts`. Expected: FAIL (the heading is still the NotBuilt text).
 
-- [ ] **Step 3: Build the components to the spec §3**
+- [ ] **Step 3: Build the components to the spec §3 and §4**
+
+- **Paste tile:** one field. `looksLikeLink` sends the input to `targetFromLink`; anything else opens the title, organisation and description form. While a link is being read, show the Resume `Scanner` over the posting text once it returns.
+- **Listing cards:** opened listing cards get "Check my chances", which calls `targetFromLink(listing.url)` and then opens the new pasted card's `FitCheckView`.
+- **Link errors:** shown inline in the tile with the API's message.
 
 - **Grid:** `display:grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))`.
 - **Opened card:** spans `grid-column: 1 / -1` in place, wrapped in a `ViewTransition` with a per-card `name`. Only one card is open at a time. Escape closes it and returns focus to the card.
@@ -667,7 +926,7 @@ Check at 1440 and 375 px in light and dark. Compare against the approved mockup 
 
 ```bash
 git add -A web
-git commit -m "Build the Roles screen: card grid with filters, paste tile, open-in-place fit and plan sheet"
+git commit -m "Build the Roles screen: card grid, filters, paste or link tile, fit check, open-in-place fit and plan sheet"
 ```
 
 ---

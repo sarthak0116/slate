@@ -18,7 +18,8 @@ This replaces the spec's "start with curated sample listings" (SPEC.md §2 non-g
 ## Non-goals
 
 - Scraping sites whose terms forbid it (Naukri, LinkedIn, Indeed). No HTML scraping of any site.
-- Fetching the URL a student pastes. It stays display-only (SPEC.md §4.3).
+- Fetching arbitrary pages: only the readers in §4, behind the fetch-safety rules there.
+- A hiring probability: Slate has no outcome data, so it gives a fit verdict instead.
 - Applying through Slate, saving or bookmarking jobs, alerts.
 - Showing listings outside India, except remote roles open to India.
 - Drafts from a card (Drafts screen, phase 5) and deleting pasted jobs (data controls, phase 10).
@@ -124,7 +125,88 @@ Roles
 - **Motion and look:** cards arrive with the same staggered `.arrive` motion as the Resume screen. Opening a card uses a view transition, so it grows from where it sits. No left-border stripes, no pop-in. Reduced motion is respected. One column on phones, down to 320 px.
 - **Stale guards:** responses are tagged with the user, pinned resume version and query, and late ones are dropped (SPEC.md §5). This follows the pattern in `pinnedResume.tsx`.
 
-### 4. Knock-on changes
+### 4. Check a job from a link (added 2026-12-14, owner-approved)
+
+The owner wants a student to paste a link to any job (Google, Amazon and so on) and get back the posting's requirements compared with their resume, an honest verdict on their chances, and how to get closer. This replaces "a pasted URL is displayed only, never fetched" (SPEC.md §4.3) for links added through this flow. Mockup: `.superpowers/brainstorm/.../job-check.html`.
+
+**Input.** The paste tile takes a link or pasted text. Grid listings also get a "Check my chances" button that runs the same check on that listing's URL.
+
+**Reading a link.** Each site uses its own reader; a link no reader handles is refused with an ask to paste the text:
+
+| Site | How |
+|---|---|
+| `amazon.jobs/…/jobs/{id}` | `https://www.amazon.jobs/en/search.json` filtered to that job id. It gives `basic_qualifications`, `preferred_qualifications` and `description`. |
+| `google.com/about/careers/applications/jobs/results/{id}` | The job page HTML. Read the "Minimum qualifications", "Preferred qualifications" and "About the job" sections. `robots.txt` allows single job pages for `*`. |
+| Greenhouse, Lever and Ashby job URLs | Their public APIs (§1), for that one job. |
+| `*.myworkdayjobs.com` | Workday's public `wday/cxs/{tenant}/{site}/job/{path}` JSON. |
+| `jobs.careers.microsoft.com` | Microsoft's public job-detail JSON. |
+| Any other `https` page | Only the schema.org `JobPosting` JSON-LD it publishes for Google Jobs. If there is none, refuse and ask for the text. |
+| LinkedIn, Naukri, Indeed, Glassdoor, Instahyre | Refused by name ("This site doesn't allow reading its pages. Paste the description instead."). |
+
+**Fetch safety (SSRF).**
+- Only `https` on port 443. The host must resolve only to public addresses. Loopback, private, link-local, CGNAT, multicast, reserved and IPv6 ULA ranges are refused.
+- Connect to the resolved address that was checked, so DNS rebinding can't swap it.
+- At most 3 redirects, and each one is re-checked the same way.
+- 10 s total, 2 MB cap, no cookies, a fixed User-Agent.
+- No user-supplied headers. URLs up to 2,048 characters, with no credentials in the URL.
+- Per user: 10 link checks an hour. Each check that calls the model also counts toward the existing `llm_calls` limits (guest 3 a day, shared with resume reading).
+
+**Requirements.**
+- Gemini (`gemini_resume_model`) splits the posting into `minimum[]`, `preferred[]`, `years_min` (an int or null) and `degree` (`bachelor | master | phd | null`).
+- Each item has `text`, a `quote` that must appear verbatim in the posting text, and `skills[]` from the catalog.
+- Items whose quote isn't in the text are dropped. The posting is fenced in the prompt, as resume reading does.
+- Rules fallback, used when the model is unavailable, the limit is reached or the output is invalid:
+  - Lines under headings matching minimum, basic or required qualifications become `minimum`; lines under preferred or nice-to-have become `preferred`.
+  - With no headings, every catalog skill becomes `minimum`.
+  - `years_min` comes from the bounded years regex; `degree` from degree words.
+- The result is stored on the target version (`requirements jsonb`), so reopening never calls the model again.
+- The target keeps `raw_text` (the read text), `source_url`, and a new label: `fetched_from_link` instead of `user_pasted_not_verified`.
+
+**Comparing with the resume** (deterministic, per pinned resume version). Each requirement gets one mark:
+- `met` (✓): every skill in it is on the resume with evidence beyond the skills list, that is, any source other than `skills_list`. The proving resume line is shown.
+- `unproven` (!): on the resume, but only in the skills list.
+- `missing` (✕): not on the resume.
+
+Requirements with no catalog skill:
+- Years compare against `total_experience_months` (internships count, and the card says so).
+- Degree compares against parsed education.
+- Anything else is `unknown`: shown with no mark and left out of the counts.
+
+**Verdict** (fixed rules, in order):
+1. **Not yet:** a `years_min` or `degree` requirement is missing, or more than half of the counted minimum items are missing.
+2. **Stretch:** 1–2 minimum items are missing.
+3. **Strong fit:** no minimum item is missing, and at least half of the counted preferred items are met.
+4. **Worth applying:** no minimum item is missing.
+
+An `unproven` item counts as met for the verdict but appears in the fixes. The headline reads "You meet X of Y minimum qualifications and A of B preferred." "What's holding you back" quotes the first missing minimum item: years, then degree, then skills, in posting order.
+
+**How to get closer**, in this order, with at most 6 items:
+1. Resume fixes: `unproven` items ("Prove AWS: add a line where you used it"), and undated experience when years matter.
+2. Missing minimum skills, each a roadmap milestone, with demand counted across the grid listings.
+3. Missing preferred skills, the same way.
+4. "Look at these meanwhile": up to 3 grid listings whose minimum skills the resume fully meets.
+
+**Honesty line**, always shown: "This is a fit check against the posting's own requirements, not a hiring prediction. Slate has no data on who gets hired."
+
+**API**
+- `POST /v1/targets/from-link {url}`: reads the link, extracts requirements and creates the target. Status 201 returns the `Target` with `requirements`.
+- Errors:
+  - `link_not_allowed`: a refused site or address.
+  - `link_unreadable`: no reader worked or no JobPosting was found.
+  - `link_rate_limited`.
+- Pasted-text targets also get `requirements`: rules only, or the model when the limit allows. That way every user-added job can be checked.
+- `GET /v1/targets/{id}/check?resumeId=` returns `{verdict, minimumMet, minimumTotal, preferredMet, preferredTotal, holdingBack: str | null, requirements: [{kind, text, quote, mark, resumeEvidence}], fixes: [{kind: resume_fix|learn|apply, title, detail, etaWeeks?, jobId?}], note}`.
+
+**Screen.** The opened card of a user-added job shows the check instead of the plain skill fit:
+- the verdict word on a four-step scale;
+- the "holding you back" box;
+- the minimum and preferred checklists;
+- "How to get closer";
+- the honesty line.
+
+The scanner animation runs over the posting text while it's being read. Same look rules: no stripes, staggered arrival.
+
+### 5. Knock-on changes
 
 - SPEC.md §2 (non-goals), §4.2, §4.7 and §9 are updated to match this design.
 - Code and tests that read `sample_jobs.json` or rely on the seeded sample rows (job search, roadmap, drafts from a listing, migrations tests) switch to fixtures inserted by the tests. The sample listings move into `api/tests/fixtures/` and stay test-only.
@@ -134,6 +216,7 @@ Roles
 - Real data only; no sample listings.
 - Adzuna plus company career boards.
 - Entry-level and internships only, by default and always.
+- Check a job from a link: a fit verdict (Not yet / Stretch / Worth applying / Strong fit) built on the minimum qualifications, with blockers and how to get closer (§4).
 - Card grid; no tabs; mix of option 1 (paste tile, pasted cards inline, strip with side-sheet roadmap) and option 2 (filter chips, cards open in place with their own roadmap).
 
 ## My calls (owner can override)
