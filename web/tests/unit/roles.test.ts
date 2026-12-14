@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import {
+  VERDICT_LABEL,
+  applyFilter,
+  closingThisWeek,
+  filterCounts,
+  isCurrent,
+  looksLikeLink,
+  mostMissing,
+  seenLabel,
+  sortCards,
+  toCards,
+  type JobCardDto,
+  type RoleCard,
+  type TargetDto,
+} from "@/lib/roles";
+
+const NOW = new Date("2026-12-14T10:00:00Z");
+
+function job(over: Partial<JobCardDto> = {}): JobCardDto {
+  return {
+    id: "j1",
+    title: "Data Intern",
+    company: "Groww",
+    location: "Bengaluru",
+    deadline: null,
+    url: "https://e.com/j1",
+    matchScore: 0.5,
+    matchedSkills: ["sql"],
+    missingSkills: ["tableau"],
+    reason: "Matches 1 of 2.",
+    freshness: "active",
+    level: "intern",
+    sourceName: "Groww careers page",
+    postedAt: "2026-12-12T00:00:00Z",
+    ...over,
+  };
+}
+
+function target(over: Partial<TargetDto> = {}): TargetDto {
+  return {
+    id: "t1",
+    parentId: null,
+    rootId: "t1",
+    version: 1,
+    title: "Analyst Trainee",
+    organization: "Deloitte",
+    rawSha256: "x",
+    sourceUrl: null,
+    label: "user_pasted_not_verified",
+    createdAt: "2026-12-13T00:00:00Z",
+    matchScore: 0.7,
+    matchedSkills: ["excel"],
+    missingSkills: ["power bi"],
+    reason: "Matches 1 of 2.",
+    ...over,
+  };
+}
+
+function card(over: Partial<RoleCard> = {}): RoleCard {
+  return { ...toCards([job()], [])[0], ...over };
+}
+
+describe("toCards", () => {
+  it("merges listings and the newest version of each pasted job", () => {
+    const old = target({ id: "t1", version: 1 });
+    const newer = target({ id: "t2", parentId: "t1", version: 2, title: "Analyst Trainee v2" });
+    const cards = toCards([job()], [newer, old]);
+    expect(cards.map((c) => [c.kind, c.id, c.title])).toEqual([
+      ["listing", "j1", "Data Intern"],
+      ["pasted", "t2", "Analyst Trainee v2"],
+    ]);
+    expect(cards[1]).toMatchObject({ company: "Deloitte", level: null, matched: ["excel"], missing: ["power bi"] });
+  });
+
+  it("keeps null matches as empty lists", () => {
+    const [c] = toCards([job({ matchScore: null, matchedSkills: null, missingSkills: null, reason: null })], []);
+    expect(c).toMatchObject({ matchScore: null, matched: [], missing: [], reason: null });
+  });
+});
+
+describe("filters", () => {
+  const cards = [
+    card({ id: "a", level: "intern" }),
+    card({ id: "b", level: "entry", location: "Remote, India" }),
+    card({ id: "c", level: "entry", deadline: "2026-12-18" }),
+    { ...toCards([], [target()])[0] },
+  ];
+
+  it("filters by kind, level, remote and closing", () => {
+    expect(applyFilter(cards, "all", NOW).map((c) => c.id)).toEqual(["a", "b", "c", "t1"]);
+    expect(applyFilter(cards, "yours", NOW).map((c) => c.id)).toEqual(["t1"]);
+    expect(applyFilter(cards, "intern", NOW).map((c) => c.id)).toEqual(["a"]);
+    expect(applyFilter(cards, "entry", NOW).map((c) => c.id)).toEqual(["b", "c"]);
+    expect(applyFilter(cards, "remote", NOW).map((c) => c.id)).toEqual(["b"]);
+    expect(applyFilter(cards, "closing", NOW).map((c) => c.id)).toEqual(["c"]);
+  });
+
+  it("counts every filter", () => {
+    expect(filterCounts(cards, NOW)).toEqual({ all: 4, yours: 1, intern: 1, entry: 2, remote: 1, closing: 1 });
+  });
+});
+
+describe("closingThisWeek", () => {
+  it("is true within 7 days and false once passed or later", () => {
+    expect(closingThisWeek(card({ deadline: "2026-12-13" }), NOW)).toBe(false);
+    expect(closingThisWeek(card({ deadline: "2026-12-14" }), NOW)).toBe(true);
+    expect(closingThisWeek(card({ deadline: "2026-12-21" }), NOW)).toBe(true);
+    expect(closingThisWeek(card({ deadline: "2026-12-22" }), NOW)).toBe(false);
+    expect(closingThisWeek(card({ deadline: null }), NOW)).toBe(false);
+    expect(closingThisWeek(card({ deadline: "soon" }), NOW)).toBe(false);
+  });
+});
+
+describe("sortCards", () => {
+  const a = card({ id: "a", matchScore: 0.5, postedAt: "2026-12-01T00:00:00Z", deadline: "2027-01-10" });
+  const b = card({ id: "b", matchScore: 0.9, postedAt: null, deadline: null });
+  const c = card({ id: "c", matchScore: null, postedAt: "2026-12-10T00:00:00Z", deadline: "2026-12-20" });
+
+  it("sorts by fit, newest and deadline with nulls last", () => {
+    expect(sortCards([a, b, c], "fit").map((x) => x.id)).toEqual(["b", "a", "c"]);
+    expect(sortCards([a, b, c], "newest").map((x) => x.id)).toEqual(["c", "a", "b"]);
+    expect(sortCards([a, b, c], "deadline").map((x) => x.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("is stable on ties by kind then id", () => {
+    const x = card({ id: "x", matchScore: 0.5 });
+    const y = card({ id: "w", matchScore: 0.5 });
+    expect(sortCards([x, y], "fit").map((z) => z.id)).toEqual(["w", "x"]);
+  });
+});
+
+describe("mostMissing", () => {
+  it("counts each skill once per card, ignoring case", () => {
+    const cards = [
+      card({ id: "1", missing: ["Tableau", "tableau", "Go"] }),
+      card({ id: "2", missing: ["tableau", "Power BI"] }),
+      card({ id: "3", missing: ["Go", "Docker"] }),
+    ];
+    expect(mostMissing(cards)).toEqual([
+      { skill: "Go", count: 2 },
+      { skill: "Tableau", count: 2 },
+      { skill: "Docker", count: 1 },
+    ]);
+  });
+});
+
+describe("seenLabel", () => {
+  it("names where it came from and when it was posted", () => {
+    expect(seenLabel(card({ sourceName: "Groww careers page", postedAt: "2026-12-14T01:00:00Z" }), NOW)).toBe(
+      "careers page · posted today",
+    );
+    expect(seenLabel(card({ sourceName: "Adzuna", postedAt: "2026-12-12T00:00:00Z" }), NOW)).toBe(
+      "via Adzuna · posted 2 days ago",
+    );
+    expect(seenLabel(card({ sourceName: "Adzuna", postedAt: null }), NOW)).toBe("via Adzuna");
+    expect(seenLabel(card({ freshness: "unknown", postedAt: null }), NOW)).toBe("careers page · may be closed");
+    expect(seenLabel(toCards([], [target()])[0], NOW)).toBe("you pasted this");
+    expect(seenLabel(toCards([], [target({ label: "fetched_from_link" })])[0], NOW)).toBe("you added this link");
+  });
+});
+
+describe("looksLikeLink", () => {
+  it("is true only for one http(s) token", () => {
+    expect(looksLikeLink("  https://www.amazon.jobs/en/jobs/1  ")).toBe(true);
+    expect(looksLikeLink("http://example.com/job")).toBe(true);
+    expect(looksLikeLink("Need Python. See https://x.com")).toBe(false);
+    expect(looksLikeLink("www.example.com")).toBe(false);
+  });
+});
+
+describe("VERDICT_LABEL", () => {
+  it("has the four words", () => {
+    expect(Object.values(VERDICT_LABEL)).toEqual(["Not yet", "Stretch", "Worth applying", "Strong fit"]);
+  });
+});
+
+describe("isCurrent", () => {
+  it("drops a response once the person, resume or query changed", () => {
+    const tag = { userId: "u", resumeId: "r", query: "data", location: "" };
+    expect(isCurrent(tag, { ...tag })).toBe(true);
+    expect(isCurrent(tag, { ...tag, resumeId: "r2" })).toBe(false);
+    expect(isCurrent(tag, { ...tag, userId: "u2" })).toBe(false);
+    expect(isCurrent(tag, { ...tag, query: "dat" })).toBe(false);
+  });
+});
