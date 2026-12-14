@@ -25,8 +25,10 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const { data } = await supabase.auth.getUser();
-  const route = routeFor(request.nextUrl.pathname, data.user !== null);
+  // getClaims verifies the token against Supabase's cached public keys (refreshing an expired session first),
+  // so a navigation doesn't wait on a round trip to Supabase Auth the way getUser did.
+  const { data } = await supabase.auth.getClaims();
+  const route = routeFor(request.nextUrl.pathname, Boolean(data?.claims));
   if (!route) return response;
 
   const redirect = NextResponse.redirect(new URL(route.redirect, request.url));
