@@ -917,6 +917,66 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   .paper { padding: var(--s-5) var(--s-4); font-size: 13px; }
 }
 
+/* Roles: the sample listings, each scored against the resume version pinned for the app. The chips and the
+   fit bar are the landing's own (.skills, .skill, .fit-bar), so a role reads the same here as on the page. */
+.jobs { display: grid; gap: var(--s-5); padding: 40px var(--s-6) var(--s-7); }
+.jobs__head { display: grid; gap: var(--s-2); }
+.jobs__head .muted { max-width: 60ch; }
+
+.jobs__need { display: grid; justify-items: start; gap: var(--s-3); padding: var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+.jobs__need .muted { max-width: 56ch; }
+.jobs__need .btn { margin-top: var(--s-1); }
+
+.jobs__filters { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto; gap: var(--s-3); align-items: end; }
+.jobs__field { min-width: 0; }
+.jobs__pick {
+  height: 48px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/1 var(--font-text);
+}
+.jobs__pick:focus-visible { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent); }
+.jobs__clear { justify-self: start; }
+
+.jobs__count { font-size: var(--t-small); color: var(--muted); }
+.jobs__list { display: grid; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+
+.job { display: grid; gap: var(--s-4); padding: var(--s-5); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); }
+.job__head { display: grid; gap: 2px; }
+.job__title { font: 500 20px/1.3 var(--font-text); letter-spacing: -.01em; }
+.job__where { font-size: var(--t-small); color: var(--muted); }
+
+.job__fit { display: grid; gap: var(--s-2); }
+.job__stat { font: 400 22px/1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.job__bar { max-width: 320px; }
+.job__reason { font-size: var(--t-small); max-width: 62ch; }
+.job__skills { display: grid; gap: var(--s-2); }
+.job__skills-h { font-size: var(--t-label); font-weight: 500; color: var(--muted); }
+
+.job__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--line); font-size: var(--t-small); color: var(--muted); }
+.job__fresh { font-weight: 500; }
+.job[data-freshness="closed"] .job__fresh, .job[data-freshness="no_longer_listed"] .job__fresh { color: var(--ink); }
+.job__open { margin-left: auto; }
+
+.job--skel { gap: var(--s-3); }
+.jobs__error { display: grid; justify-items: start; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-sm); background: color-mix(in oklab, var(--sl-missing) 12%, transparent); font-size: var(--t-small); }
+.jobs__none { display: grid; justify-items: start; gap: var(--s-3); padding: var(--s-6) var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+.jobs__none .btn { margin-top: var(--s-1); }
+
+@media (max-width: 1023px) {
+  .jobs__filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .jobs__clear { grid-column: 1 / -1; }
+}
+@media (max-width: 639px) {
+  .jobs { padding: var(--s-6) var(--s-4) var(--s-5); }
+  .jobs__filters { grid-template-columns: minmax(0, 1fr); }
+  .job { padding: var(--s-4); }
+  .job__open { margin-left: 0; width: 100%; }
+}
+
 /* Motion. Only named parts animate (the page itself does not crossfade). Leaving is quicker than arriving:
    the old place fades out (80ms), then the new one rises 8px into view (180ms), so the two never overlap. Off when the system asks for less motion. */
 :root { view-transition-name: none; }
