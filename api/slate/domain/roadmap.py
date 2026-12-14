@@ -1,12 +1,12 @@
-"""Gap-based learning roadmap: skills a target role's listings want that the resume lacks."""
+"""Gap-based learning roadmap: skills the roles in view want that the resume lacks."""
 
 import json
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib.resources import files
 
-from slate.domain.jobs import JobsError, Listing, phrase_pattern
+from slate.domain.jobs import Listing
 from slate.domain.skills import normalize as normalize_skill
 
 
@@ -30,35 +30,38 @@ class Milestone:
     resources: tuple[Resource, ...]
     eta_weeks: int
     skill: str
+    # How many of the roles in view ask for the skill, out of how many roles.
+    demand: int
+    of: int
 
 
 def build_roadmap(
     resume_skills: Iterable[str],
-    target_role: str,
-    listings: Iterable[Listing],
+    listings: Sequence[Listing],
     learning: Mapping[str, LearningStep],
+    focus: Listing | None = None,
 ) -> tuple[Milestone, ...]:
-    """One milestone per missing skill, most-requested first, ties broken by skill name.
-
-    The role's listings are those whose title contains the role as whole words. A skill counts once
-    per listing."""
-    role = " ".join(target_role.split())
-    key = phrase_pattern(role) if normalize_skill(role) else None
-    role_listings = [item for item in listings if key and key.search(normalize_skill(item.title))]
-    if not role_listings:
-        raise JobsError("role_unknown", "No listings match that target role.")
+    """One milestone per skill the roles in view want and the resume lacks, most-requested first, ties
+    broken by skill name. A skill counts once per listing. With `focus`, only that role's missing skills
+    are listed, still counted across every role in view."""
     if isinstance(resume_skills, str):
         resume_skills = [resume_skills]
     have = {normalize_skill(s) for s in resume_skills}
-    demand = Counter(
-        skill for item in role_listings for skill in {normalize_skill(s) for s in item.skills} - have if skill
-    )
+
+    def wants(item: Listing) -> set[str]:
+        return {skill for skill in (normalize_skill(s) for s in item.skills) if skill} - have
+
+    demand = Counter(skill for item in listings for skill in wants(item))
+    chosen = wants(focus) if focus is not None else set(demand)
     milestones = []
-    for skill in sorted(demand, key=lambda s: (-demand[s], s)):
+    for skill in sorted(chosen, key=lambda s: (-demand[s], s)):
         step = learning.get(skill, LearningStep(f"Learn {skill}", (), 2))
-        evidence = f"{demand[skill]} of {len(role_listings)} {role} listings"
-        why = f"{skill} appears in {evidence} but is not on your resume."
-        milestones.append(Milestone(step.title, why, step.resources, step.eta_weeks, skill))
+        why = (
+            f"{skill} appears in {demand[skill]} of {len(listings)} roles in view but is not on your resume."
+        )
+        milestones.append(
+            Milestone(step.title, why, step.resources, step.eta_weeks, skill, demand[skill], len(listings))
+        )
     return tuple(milestones)
 
 

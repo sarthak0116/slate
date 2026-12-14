@@ -32,7 +32,7 @@ Slate never puts words in the user's mouth. Every claim in a draft must trace ba
 ### Non-goals (for now)
 
 - Sending applications or contacting employers.
-- Live job scraping. Start with curated sample listings plus user-pasted job descriptions.
+- Scraping sites whose terms forbid it (LinkedIn, Naukri, Indeed). Listings come from the Adzuna India API and public company career boards (Greenhouse, Lever, Ashby), plus job descriptions and links users add. See docs/superpowers/specs/2026-12-14-roles-real-jobs-design.md.
 - Verifying that claims are true. Slate checks claims against the source; it does not fact-check the source.
 - Personality, emotion, honesty or hiring-suitability assessment from voice or video.
 - Native mobile apps. The responsive web app (installable as a PWA) is the mobile surface.
@@ -58,7 +58,8 @@ Slate never puts words in the user's mouth. Every claim in a draft must trace ba
 
 ### 4.2 Job matches
 
-- `GET /v1/jobs?query=&location=&resumeId=` returns job cards: title, company, location, deadline, url, `matchScore` (0-1), `matchedSkills`, `missingSkills`, a one-sentence `reason`, and `freshness` (`active`, `stale`, `no_longer_listed`, `unknown`, `closed`).
+- `GET /v1/jobs?query=&location=&resumeId=` returns job cards: title, company, location, deadline, url, `matchScore` (0-1), `matchedSkills`, `missingSkills`, a one-sentence `reason`, `freshness` (`active`, `stale`, `unknown`), `level` (`intern` or `entry`), `sourceName` and `postedAt`. Listings that are `closed` or `no_longer_listed` are hidden. At most 500 cards: best match first with a resume, newest first without.
+- Only India intern and entry-level listings are stored, by a refresh job (`python -m slate.feeds`) that is the only code talking to job sources.
 - Score and reason come from the same matched/missing split, so they always agree. Matching ignores case and whitespace; a repeated required skill counts once.
 - Location matching handles aliases (Bangalore finds Bengaluru) and multi-city labels. "Remote, India" is not matched by a plain "Remote" search.
 - Same input, same scores.
@@ -66,7 +67,7 @@ Slate never puts words in the user's mouth. Every claim in a draft must trace ba
 
 ### 4.3 Targets (user-pasted job descriptions)
 
-- The user can paste a job description with title, organization and an optional URL. The URL is displayed only, never fetched.
+- The user can paste a job description with title, organization and an optional URL; that URL is displayed only, never fetched. A job link added through `POST /v1/targets/from-link` is read by the safe link reader (design doc §4).
 - Stored exactly as pasted, hashed (SHA-256), labelled `user_pasted_not_verified`.
 - Revising a target creates a new version and resets approvals of drafts tied to earlier versions.
 - Target text is context, never applicant evidence.
@@ -109,9 +110,9 @@ Checks run at generate, edit, approve and export. Template and source-preserving
 
 ### 4.7 Roadmap
 
-- `POST /v1/roadmap` with `resumeId` and `targetRole` returns ordered milestones: title, why, resources, etaWeeks, skill.
-- Milestones come from real gaps: skills the target role's listings want that the resume lacks, ordered by how many listings ask for them.
-- Unknown role returns `role_unknown`. Optionally the LLM can suggest resources, but the gap list stays deterministic.
+- `POST /v1/roadmap` with `resumeId` and the roles in view (`jobIds` up to 500, `targetIds` up to 50, optional `focusJobId` or `focusTargetId`) returns ordered milestones: title, why, resources, etaWeeks, skill, demand ("21 of 143").
+- Milestones come from real gaps: skills the given roles want that the resume lacks, ordered by how many of them ask for each. With a focus, only that role's gaps are listed, still counted across all.
+- Guests may use it. Optionally the LLM can suggest resources, but the gap list stays deterministic.
 
 ### 4.8 Mock interview
 
@@ -218,7 +219,7 @@ Each phase ends with tests passing in CI and a working demo of what exists. The 
 1. **Skeleton**: repo layout, uv and pnpm projects, ruff, pytest, CI, `/v1/health`, error shape, request limits, dev auth, Postgres with Alembic. Verify: CI green, health check test.
 2. **App shell and sign-in**: the five places in the web app, guest sessions, email code and Google sign-in through Supabase, sign out, guest upgrade. Verify: Playwright test from the home page to a guest on `/app/resume`.
 3. **Resume**: text and PDF parse, skill evidence, uncertain skills, immutable versions, skill review, list and reopen. Verify: parser unit tests built from the old suite's cases, per-user isolation test.
-4. **Roles**: jobs, targets, roadmap. Seeded sample listings, matching with reason, freshness, location aliases; pasted targets with versioning and approval reset on revision; gap-based milestones. Verify: determinism and alias tests.
+4. **Roles**: jobs, targets, roadmap. Real listings from Adzuna and career boards (no samples), matching with reason, freshness, location aliases; pasted targets with versioning and approval reset on revision; gap-based milestones. Verify: determinism and alias tests.
 5. **Drafts and gate**: template and source-preserving drafts, claim checks, edit-creates-version, approval events, export and download. Verify: a bypass test that calls approve and export directly, and a test that editing invalidates approval.
 6. **Interview**: fallback coach first, then the Gemini coach, memory across sessions, voice metrics contract. Verify: tests with `FakeLLM`; no network in tests.
 7. **AI drafts**: grounded prompt, grounding checks, approval blocking.
@@ -230,7 +231,7 @@ Web screens throughout: stale-response guards, text-only rendering, responsive l
 
 ## 10. Open questions
 
-- Real job source: which feed or API, and its terms of use?
+- ~~Real job source~~: settled 2026-12-14 — Adzuna India API (attribution required, check quota and terms) plus public Greenhouse, Lever and Ashby boards. See the Roles design doc.
 - DOCX upload support, and whether to render tailored drafts as PDF or DOCX.
 - Retention period for uploaded resumes and interview transcripts.
 - Whether the CLI needs interview voice mode or text only.

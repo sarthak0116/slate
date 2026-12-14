@@ -192,5 +192,95 @@
         "url": "https://www.figma.com/resources/learn-design/"
       }
     ]
+  },
+  "customer service": {
+    "title": "Show customer service",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line about helping customers or users: the problem and how you solved it",
+        "url": null
+      }
+    ]
+  },
+  "leadership": {
+    "title": "Show leadership",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line where you led something: a club, event or project, and its result",
+        "url": null
+      }
+    ]
+  },
+  "organisation": {
+    "title": "Show organisation",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line where you planned or ran something with dates, people or a budget",
+        "url": null
+      }
+    ]
+  },
+  "problem solving": {
+    "title": "Show problem solving",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line with a problem you solved, how, and the measurable result",
+        "url": null
+      }
+    ]
+  },
+  "teamwork": {
+    "title": "Show teamwork",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line about a group project: your part and what the team shipped",
+        "url": null
+      }
+    ]
+  },
+  "numeracy": {
+    "title": "Show numeracy",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line where you worked with numbers: analysis, budgets or metrics",
+        "url": null
+      }
+    ]
+  },
+  "coaching": {
+    "title": "Show coaching",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line where you taught or mentored others, and how many",
+        "url": null
+      }
+    ]
+  },
+  "responsibility": {
+    "title": "Show responsibility",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line about something you owned end to end",
+        "url": null
+      }
+    ]
+  },
+  "cash handling": {
+    "title": "Show cash handling",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line about handling payments or cash, with the volume",
+        "url": null
+      }
+    ]
   }
 }
