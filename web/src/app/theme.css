@@ -893,7 +893,7 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
 .chip--added { border: 1px dashed var(--line-strong); background: none; }
 .chip--static { cursor: default; }
 .chip--static:hover { border-color: transparent; }
-.chips__detail { display: grid; gap: var(--s-1); width: 100%; padding: var(--s-3) var(--s-4); border-left: 2px solid var(--sl-proved); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); font-size: var(--t-small); overflow-wrap: anywhere; }
+.chips__detail { display: grid; gap: var(--s-1); width: 100%; padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); background: var(--bg); font-size: var(--t-small); overflow-wrap: anywhere; }
 
 .history { display: grid; gap: var(--s-2); width: 100%; }
 .history__list { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; font-size: var(--t-small); overflow-wrap: anywhere; }
@@ -939,7 +939,7 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .chip, .review__choice, .seg__opt, .paper__line { transition: none; }
   .ctx__list { animation: none; }
-  .scanner__line, .chip, .typed__caret, .scanner { animation: none; }
+  .scanner__line, .chip, .typed__caret, .scanner, .arrive, .resume__side--arrive > * { animation: none; }
 }
 
 /* Reading: a scan line sweeps the paper while Slate's agent works, then one real pass marks what it found. */
@@ -971,7 +971,9 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
 .verdict__gain { margin-top: var(--s-1); font-size: var(--t-small); }
 .verdict__wait, .verdict__none { font-size: var(--t-small); }
 .verdict__block { display: grid; gap: var(--s-2); }
-.typed { font-size: 15px; line-height: 1.6; padding-left: var(--s-3); border-left: 2px solid var(--sl-proved); min-height: 3.2em; max-width: 62ch; }
+.typed { position: relative; font-size: 16px; line-height: 1.6; max-width: 62ch; }
+.typed__room { visibility: hidden; }
+.typed__ink { position: absolute; inset: 0; }
 .typed__caret { display: inline-block; width: 7px; height: 1.05em; margin-left: 1px; vertical-align: -2px; background: var(--ink); animation: caret 900ms steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 .score__ring {
@@ -980,12 +982,11 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
 }
 .score__ring b { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 400 26px/1 var(--font-display); letter-spacing: -.03em; }
 .fixes { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
-/* Each fix carries its rank and a priority colour: red high (10+ points), amber medium (5-9), muted low. */
+/* Each fix carries its rank in a priority-coloured dot and tag: red high (10+ points), amber medium (5-9), muted low. */
 .fix {
   --pri: var(--muted);
   display: grid; grid-template-columns: 28px 1fr auto; gap: var(--s-3); align-items: start;
   padding: var(--s-3) var(--s-3) var(--s-3) var(--s-2); border-radius: var(--r-sm); background: var(--surface);
-  box-shadow: inset 3px 0 0 var(--pri);
 }
 .fix[data-priority="high"] { --pri: var(--sl-missing); }
 .fix[data-priority="medium"] { --pri: #a8794a; }
@@ -1003,6 +1004,15 @@ html:root[data-theme="dark"] .fix[data-priority="medium"] { --pri: #d9a96a; }
 .passed li span { color: var(--sl-proved); }
 .ideas { display: grid; gap: var(--s-2); margin: 0; padding-left: 18px; font-size: var(--t-small); max-width: 62ch; list-style: disc; }
 .ideas li::marker { color: var(--sl-proved); }
+
+/* Arrival after a fresh read: each part rises 10px into place, one after another (--i sets the order). */
+.arrive { animation: arrive 380ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+.resume__side--arrive > * { animation: arrive 420ms cubic-bezier(.2, .8, .2, 1) both; }
+.resume__side--arrive > :nth-child(2) { animation-delay: 60ms; }
+.resume__side--arrive > :nth-child(3) { animation-delay: 120ms; }
+.resume__side--arrive > :nth-child(n + 4) { animation-delay: 180ms; }
+.score__ring b { font-variant-numeric: tabular-nums; }
 
 /* Loading placeholders: the shape of what is coming, breathing slowly. */
 .skel { display: block; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); animation: skel-breathe 1.4s ease-in-out infinite; }

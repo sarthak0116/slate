@@ -148,7 +148,7 @@ function ResumeView({
           onSaved={onReviewed}
         />
       ) : (
-        <div className="resume__side">
+        <div className={fresh ? "resume__side resume__side--arrive" : "resume__side"}>
           <h1 className="t-h2">{resume.name ?? "Your resume"}</h1>
           <p className="muted">
             v{resume.version} · {resume.skills.length} {resume.skills.length === 1 ? "skill" : "skills"} ·{" "}
