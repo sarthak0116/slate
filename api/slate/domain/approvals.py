@@ -28,6 +28,10 @@ Decision = Literal["approve", "reject", "clear"]
 Status = Literal["draft", "approved", "rejected"]
 
 EXPORT_LABEL = "Slate application draft, not a full original CV"
+_CONTEXT_HEADINGS = {
+    "pasted_target": "PASTED TARGET CONTEXT (user-pasted, not verified, not applicant evidence)",
+    "job_listing": "JOB LISTING CONTEXT (sample listing, not applicant evidence)",
+}
 
 
 @dataclass(frozen=True)
@@ -137,11 +141,11 @@ def export_text(
         "COVER NOTE",
         draft.cover_note,
         "",
-        "PASTED TARGET CONTEXT (user-pasted, not verified, not applicant evidence)",
+        _CONTEXT_HEADINGS[target.kind],
         f"Title: {target.title}",
         f"Organization: {target.organization}",
         f"Target SHA-256: {target.raw_sha256}",
-        "Raw pasted text:",
+        "Raw pasted text:" if target.kind == "pasted_target" else "Listing text:",
         target.raw_text,
     ]
     return "\n".join(lines) + "\n"
