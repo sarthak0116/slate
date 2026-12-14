@@ -220,7 +220,27 @@ def test_upgrade_creates_targets(engine: Engine) -> None:
         "source_url": ("text", "YES"),
         "label": ("text", "NO"),
         "created_at": ("timestamp with time zone", "NO"),
+        "requirements": ("jsonb", "YES"),
     }
+
+
+def test_upgrade_adds_link_checks_and_target_labels(engine: Engine) -> None:
+    assert table_columns(engine, "link_checks") == {
+        "id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+    with engine.connect() as connection:
+        checks = dict(
+            connection.execute(
+                text(
+                    "select conname, pg_get_constraintdef(oid) from pg_constraint "
+                    "where conname in ('targets_label_valid', 'llm_calls_purpose_valid')"
+                )
+            ).all()
+        )
+    assert "fetched_from_link" in checks["targets_label_valid"]
+    assert "requirements_extract" in checks["llm_calls_purpose_valid"]
 
 
 def test_targets_hidden_from_other_roles(engine: Engine) -> None:

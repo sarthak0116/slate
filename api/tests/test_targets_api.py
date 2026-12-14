@@ -8,6 +8,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from slate.api.app import create_app
+from slate.api.auth import get_resume_llm
+from slate.api.routes.targets import get_link_reader
+from slate.links.types import LinkError, ReadPosting
+from slate.llm.client import FakeLLM
 from tests.test_auth import make_settings
 from tests.test_jobs_api import ASHA, BEN, GUEST, create_resume
 
@@ -56,6 +60,20 @@ def test_create_stores_the_exact_text(client: TestClient) -> None:
         "sourceUrl": "https://ex.com/jd",
         "label": "user_pasted_not_verified",
         "createdAt": data["createdAt"],
+        # RAW has no headings, so every line naming a catalog skill is a minimum requirement.
+        "requirements": {
+            "items": [
+                {
+                    "kind": "minimum",
+                    "text": "We want Python and SQL.",
+                    "quote": "We want Python and SQL.",
+                    "skills": ["python", "sql"],
+                }
+            ],
+            "yearsMin": None,
+            "degree": None,
+            "by": "rules",
+        },
     }
     assert client.get(f"/v1/targets/{data['id']}", headers=ASHA).json() == data
 
@@ -88,7 +106,7 @@ def test_list_is_newest_first_without_raw_text(client: TestClient) -> None:
     assert [i["id"] for i in items] == [second["id"], first["id"]]
     assert "rawText" not in items[0]
     no_match = {"matchScore": None, "matchedSkills": None, "missingSkills": None, "reason": None}
-    assert items[0] == {k: v for k, v in second.items() if k != "rawText"} | no_match
+    assert items[0] == {k: v for k, v in second.items() if k not in ("rawText", "requirements")} | no_match
 
 
 def test_revise_creates_the_next_version(client: TestClient) -> None:
@@ -160,3 +178,121 @@ def test_targets_other_users_resume_404(client: TestClient) -> None:
     resume_id = create_resume(client, BEN)
     r = client.get("/v1/targets", params={"resumeId": resume_id}, headers=ASHA)
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
+
+
+# Links
+
+
+POSTING = ReadPosting(
+    title="Software Development Engineer",
+    company="Amazon",
+    location="Hyderabad, Telangana, IND",
+    url="https://www.amazon.jobs/en/jobs/1/sde",
+    text=(
+        "Basic qualifications\n- 1+ years of professional experience\n- Python\n"
+        "Preferred qualifications\n- AWS\n"
+    ),
+    site="amazon.jobs",
+)
+
+
+def link_client(migrated_url: str, reader: Any, llm: Any = None) -> TestClient:
+    app = create_app(make_settings(migrated_url))
+    app.dependency_overrides[get_link_reader] = lambda: reader
+    app.dependency_overrides[get_resume_llm] = lambda: llm
+    return TestClient(app)
+
+
+def from_link(client: TestClient, headers: dict[str, str] = ASHA, url: str = POSTING.url) -> Any:
+    return client.post("/v1/targets/from-link", json={"url": url}, headers=headers)
+
+
+def test_from_link_creates_target_with_rules_requirements(migrated_url: str) -> None:
+    client = link_client(migrated_url, lambda url: POSTING)
+    r = from_link(client)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["label"] == "fetched_from_link" and body["sourceUrl"] == POSTING.url
+    assert (body["title"], body["organization"]) == ("Software Development Engineer", "Amazon")
+    assert body["rawText"] == POSTING.text
+    req = body["requirements"]
+    assert req["by"] == "rules" and req["yearsMin"] == 1
+    assert [(i["kind"], i["skills"]) for i in req["items"]] == [
+        ("minimum", []),
+        ("minimum", ["python"]),
+        ("preferred", ["aws"]),
+    ]
+
+
+def test_from_link_uses_the_model_when_allowed(migrated_url: str) -> None:
+    llm = FakeLLM(
+        [
+            {
+                "minimum": [{"text": "Python", "quote": "Python"}],
+                "preferred": [],
+                "yearsMin": None,
+                "degree": None,
+            }
+        ]
+    )
+    r = from_link(link_client(migrated_url, lambda url: POSTING, llm))
+    assert r.status_code == 201, r.text
+    assert r.json()["requirements"]["by"] == "model" and len(llm.prompts) == 1
+
+
+def test_from_link_over_llm_limit_falls_back_to_rules(migrated_url: str, engine: Engine) -> None:
+    client = link_client(migrated_url, lambda url: POSTING, FakeLLM([]))
+    for _ in range(3):
+        assert from_link(client, GUEST).status_code == 201
+    r = from_link(client, GUEST)
+    assert r.status_code == 201 and r.json()["requirements"]["by"] == "rules"
+
+
+def test_from_link_blocked_site_is_400(migrated_url: str) -> None:
+    def reader(url: str) -> ReadPosting:
+        raise LinkError.not_allowed("This site doesn't allow other apps to read its pages.")
+
+    r = from_link(link_client(migrated_url, reader))
+    assert r.status_code == 400 and r.json()["error"]["code"] == "link_not_allowed"
+
+
+def test_from_link_unreadable_is_422(migrated_url: str) -> None:
+    def reader(url: str) -> ReadPosting:
+        raise LinkError.unreadable()
+
+    r = from_link(link_client(migrated_url, reader))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "link_unreadable"
+
+
+def test_from_link_11th_in_an_hour_is_429(migrated_url: str) -> None:
+    def reader(url: str) -> ReadPosting:
+        raise LinkError.unreadable()
+
+    client = link_client(migrated_url, reader)
+    for _ in range(10):
+        assert from_link(client).status_code == 422
+    r = from_link(client)
+    assert r.status_code == 429 and r.json()["error"]["code"] == "link_rate_limited"
+
+
+def test_from_link_body_is_validated(migrated_url: str) -> None:
+    client = link_client(migrated_url, lambda url: POSTING)
+    for body in ({}, {"url": ""}, {"url": "x" * 2100}):
+        r = client.post("/v1/targets/from-link", json=body, headers=ASHA)
+        assert r.status_code == 422 and r.json()["error"]["code"] == "invalid_request"
+
+
+def test_pasted_target_gets_rules_requirements(client: TestClient) -> None:
+    body = create_target(client, ASHA, BODY | {"rawText": "Minimum qualifications:\nPython\nSQL\n"})
+    assert body["label"] == "user_pasted_not_verified"
+    assert [i["skills"] for i in body["requirements"]["items"]] == [["python"], ["sql"]]
+
+
+def test_revise_recomputes_requirements(client: TestClient) -> None:
+    first = create_target(client, ASHA, BODY | {"rawText": "Minimum qualifications:\nPython\n"})
+    r = client.post(
+        f"/v1/targets/{first['id']}/revise",
+        json=BODY | {"rawText": "Minimum qualifications:\nTableau\n"},
+        headers=ASHA,
+    )
+    assert r.status_code == 201 and r.json()["requirements"]["items"][0]["skills"] == ["tableau"]

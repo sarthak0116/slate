@@ -1,17 +1,24 @@
 import uuid
+from collections.abc import Callable
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import Field
 from sqlalchemy import Engine
 
-from slate.api.auth import Principal, current_user, get_engine
+from slate.api.auth import Principal, current_user, get_engine, get_resume_llm
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
-from slate.db import drafts, resumes, targets
+from slate.db import drafts, link_checks, llm_calls, resumes, targets
 from slate.db.engine import session_scope
 from slate.domain import jobs
 from slate.domain import targets as domain
+from slate.domain.requirements import requirements_by_rules, to_json
+from slate.links.readers import read_link
+from slate.links.types import LinkError, ReadPosting
+from slate.llm.client import LLMClient
+from slate.llm.requirements_extract import extract_requirements
 
 router = APIRouter(tags=["targets"])
 
@@ -26,7 +33,7 @@ class TargetListItem(ApiModel):
     raw_sha256: str
     # Display only: Slate never fetches it.
     source_url: str | None
-    label: Literal["user_pasted_not_verified"]
+    label: Literal["user_pasted_not_verified", "fetched_from_link"]
     created_at: datetime
 
 
@@ -38,9 +45,47 @@ class TargetListEntry(TargetListItem):
     reason: str | None = None
 
 
+class RequirementOut(ApiModel):
+    kind: Literal["minimum", "preferred"]
+    text: str
+    quote: str
+    skills: list[str]
+
+
+class RequirementsOut(ApiModel):
+    items: list[RequirementOut]
+    years_min: int | None
+    degree: Literal["bachelor", "master", "phd"] | None
+    by: Literal["model", "rules"]
+
+
 class Target(TargetListItem):
     # Context for drafts, never applicant evidence.
     raw_text: str
+    # The posting's requirements, read when this version was made. Null for versions made before.
+    requirements: RequirementsOut | None
+
+
+class LinkBody(ApiModel):
+    url: Annotated[str, Field(min_length=1, max_length=2048)]
+
+
+def get_link_reader() -> Callable[[str], ReadPosting]:
+    return read_link
+
+
+def _requirements(engine: Engine, principal: Principal, text: str, llm: LLMClient | None) -> dict[str, Any]:
+    """The model's reading when a call fits the usage limits, otherwise (or when it fails) the rules'."""
+    if llm is not None:
+        with session_scope(engine) as session:
+            allowed = llm_calls.reserve(
+                session, principal.id, anonymous=principal.is_anonymous, purpose="requirements_extract"
+            )
+        if allowed:
+            found = extract_requirements(text, llm)
+            if found is not None:
+                return to_json(found)
+    return to_json(requirements_by_rules(text))
 
 
 class TargetBody(ApiModel):
@@ -56,12 +101,52 @@ def _not_found() -> ApiError:
 
 @router.post("/targets", response_model=Target, status_code=201)
 def create_target(
-    body: TargetBody, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
+    body: TargetBody,
+    principal: Principal = Depends(current_user),
+    engine: Engine = Depends(get_engine),
+    llm: LLMClient | None = Depends(get_resume_llm),
 ) -> Target:
     target = domain.create_target(body.title, body.organization, body.raw_text, body.source_url)
+    requirements = _requirements(engine, principal, target.raw_text, llm)
     with session_scope(engine) as session:
-        stored = targets.create(session, principal.id, target)
+        stored = targets.create(session, principal.id, target, requirements)
     return _target_out(stored)
+
+
+@router.post("/targets/from-link", response_model=Target, status_code=201)
+def create_target_from_link(
+    body: LinkBody,
+    principal: Principal = Depends(current_user),
+    engine: Engine = Depends(get_engine),
+    llm: LLMClient | None = Depends(get_resume_llm),
+    reader: Callable[[str], ReadPosting] = Depends(get_link_reader),
+) -> Target:
+    """Read a job link (see slate.links for which sites and the fetch-safety rules), split its
+    requirements and keep it as a target labelled fetched_from_link."""
+    with session_scope(engine) as session:
+        if not link_checks.reserve(session, principal.id):
+            raise ApiError(429, "link_rate_limited", "You've checked 10 links this hour. Try again later.")
+    try:
+        posting = reader(body.url.strip())
+    except LinkError as exc:
+        raise ApiError(400 if exc.code == "link_not_allowed" else 422, exc.code, exc.message) from None
+    target = domain.create_target(
+        _one_line(posting.title, domain.TITLE_MAX) or "Job posting",
+        _one_line(posting.company, domain.ORGANIZATION_MAX) or posting.site or "Unknown",
+        posting.text[: domain.RAW_TEXT_MAX],
+        posting.url,
+        label=domain.LINK_LABEL,
+    )
+    requirements = _requirements(engine, principal, target.raw_text, llm)
+    with session_scope(engine) as session:
+        stored = targets.create(session, principal.id, target, requirements)
+    return _target_out(stored)
+
+
+def _one_line(value: str, limit: int) -> str:
+    """Display text from another site: printable characters only, one line, within the field limit."""
+    clean = "".join(c for c in value if c.isprintable())
+    return " ".join(clean.split())[:limit]
 
 
 @router.get("/targets", response_model=list[TargetListEntry])
@@ -112,7 +197,12 @@ def revise_target(
     body: TargetBody,
     principal: Principal = Depends(current_user),
     engine: Engine = Depends(get_engine),
+    llm: LLMClient | None = Depends(get_resume_llm),
 ) -> Target:
+    with session_scope(engine) as session:
+        if targets.get(session, principal.id, target_id) is None:
+            raise _not_found()
+    requirements = _requirements(engine, principal, body.raw_text, llm)
     with session_scope(engine) as session:
         resumes.lock_user(session, principal.id)
         parent = targets.get(session, principal.id, target_id)
@@ -121,7 +211,7 @@ def revise_target(
         revised = domain.revise_target(
             parent.target, body.title, body.organization, body.raw_text, body.source_url
         )
-        stored = targets.create(session, principal.id, revised)
+        stored = targets.create(session, principal.id, revised, requirements)
         lineage = targets.lineage_ids(session, principal.id, revised.root_id)
         drafts.reset_for_target(session, principal.id, lineage, revised.id, drafts.now(session))
     return _target_out(stored)
@@ -141,4 +231,5 @@ def _target_out(stored: targets.StoredTarget) -> Target:
         label=t.label,
         created_at=stored.created_at,
         raw_text=t.raw_text,
+        requirements=RequirementsOut.model_validate(stored.requirements) if stored.requirements else None,
     )

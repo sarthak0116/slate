@@ -117,6 +117,8 @@ class Target(Base):
     raw_sha256: Mapped[str] = mapped_column(Text, nullable=False)
     source_url: Mapped[str | None] = mapped_column(Text)
     label: Mapped[str] = mapped_column(Text, nullable=False)
+    # The posting's requirements (slate.domain.requirements JSON), read once when the version is made.
+    requirements: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -224,6 +226,20 @@ class LlmCall(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class LinkCheck(Base):
+    """One job link a user asked Slate to read, for the hourly limit. Constraints and RLS: 0011."""
+
+    __tablename__ = "link_checks"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
