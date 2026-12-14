@@ -913,6 +913,30 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   .paper { padding: var(--s-5) var(--s-4); font-size: 13px; }
 }
 
+/* Motion. Only named parts animate (the page itself does not crossfade). Leaving is quicker than arriving:
+   the old place fades out (80ms), then the new one rises 8px into view (180ms), so the two never overlap. Off when the system asks for less motion. */
+:root { view-transition-name: none; }
+::view-transition-old(.place-out), ::view-transition-old(.version-out), ::view-transition-old(.version-in) {
+  animation: 80ms cubic-bezier(.4, 0, 1, 1) both vt-fade-out;
+}
+::view-transition-new(.place-in), ::view-transition-new(.version-in) {
+  animation: 180ms cubic-bezier(.2, .8, .2, 1) 70ms both vt-rise-in;
+}
+::view-transition-group(.place-in), ::view-transition-group(.version-in) { animation-duration: 250ms; }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(8px); } }
+
+.chip, .review__choice, .seg__opt { transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease); }
+.paper__line { transition: background-color 200ms var(--ease), box-shadow 200ms var(--ease); }
+.ctx__list { animation: menu-in 140ms cubic-bezier(.2, .8, .2, 1) both; transform-origin: top left; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .chip, .review__choice, .seg__opt, .paper__line { transition: none; }
+  .ctx__list { animation: none; }
+}
+
 /* Loading placeholders: the shape of what is coming, breathing slowly. */
 .skel { display: block; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); animation: skel-breathe 1.4s ease-in-out infinite; }
 .skel-paper .skel { background: color-mix(in oklab, var(--paper-ink) 9%, transparent); }

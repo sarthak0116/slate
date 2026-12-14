@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState, ViewTransition } from "react";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import { nextVersion, sourceLines, type Resume, type ResumeListItem } from "@/lib/resume";
@@ -41,18 +41,19 @@ export function ResumePlace() {
   }
 
   return (
-    <ResumeView
-      key={`${pinned.userId}:${pinned.pinnedId}`}
-      resumeId={pinned.pinnedId}
-      initial={pinned.cache.get(pinned.userId, pinned.pinnedId) ?? null}
-      fetchResume={pinned.fetchResume}
-      list={pinned.list}
-      token={pinned.token}
-      onReviewed={(saved) => {
-        pinned.cache.put(pinned.userId, saved);
-        return pinned.refresh(saved.id);
-      }}
-    />
+    <ViewTransition key={`${pinned.userId}:${pinned.pinnedId}`} enter="version-in" exit="version-out" update="version-in" default="none">
+      <ResumeView
+        resumeId={pinned.pinnedId}
+        initial={pinned.cache.get(pinned.userId, pinned.pinnedId) ?? null}
+        fetchResume={pinned.fetchResume}
+        list={pinned.list}
+        token={pinned.token}
+        onReviewed={(saved) => {
+          pinned.cache.put(pinned.userId, saved);
+          return pinned.refresh(saved.id);
+        }}
+      />
+    </ViewTransition>
   );
 }
 
@@ -82,7 +83,8 @@ function ResumeView({
     if (resume?.id === resumeId) return; // already have it (cached, or a create or review returned it)
     let live = true; // an answer that lands after this view moved on is dropped
     fetchResume(resumeId).then(
-      (r) => live && setResume(r),
+      // A transition, so the placeholder gives way with the version's rise-in rather than a jump.
+      (r) => live && startTransition(() => setResume(r)),
       () => live && setFailed(true),
     );
     return () => {
