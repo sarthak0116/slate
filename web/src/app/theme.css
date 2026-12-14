@@ -913,6 +913,18 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   .paper { padding: var(--s-5) var(--s-4); font-size: 13px; }
 }
 
+/* Loading placeholders: the shape of what is coming, breathing slowly. */
+.skel { display: block; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); animation: skel-breathe 1.4s ease-in-out infinite; }
+.skel-paper .skel { background: color-mix(in oklab, var(--paper-ink) 9%, transparent); }
+.skel-paper { display: grid; gap: 14px; min-height: 320px; align-content: start; }
+.skel--line { height: 10px; }
+.skel--title { width: 60%; height: 40px; border-radius: var(--r-sm); }
+.skel--meta { width: 40%; height: 14px; }
+.skel--chip { display: inline-block; height: 36px; }
+.skel--ctx { display: inline-block; width: 96px; height: 12px; vertical-align: middle; }
+@keyframes skel-breathe { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
 /* Home: three columns, the paper in the middle. */
 .home { padding: 40px var(--s-6) var(--s-7); }
 .home__cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px minmax(0, 1fr); gap: 40px; }

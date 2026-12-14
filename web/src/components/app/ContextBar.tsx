@@ -21,7 +21,13 @@ export function ContextBar() {
           <VersionMenu list={list} current={current} onPick={pinned.pin} />
         ) : (
           <span className="ctx__value">
-            {pinned.state === "loading" ? "…" : pinned.state === "error" ? "Can't load" : "No resume yet"}
+            {pinned.state === "loading" ? (
+              <span className="skel skel--ctx" aria-label="Loading" />
+            ) : pinned.state === "error" ? (
+              "Can't load"
+            ) : (
+              "No resume yet"
+            )}
           </span>
         )}
       </div>

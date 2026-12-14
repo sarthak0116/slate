@@ -19,15 +19,13 @@ export function ResumePlace() {
   const pinned = usePinnedResume();
   const router = useRouter();
   const asksNew = useSearchParams().get("new") === "1";
-  // The version a create or review just returned: shown at once instead of fetched again.
-  const [latest, setLatest] = useState<Resume | null>(null);
 
-  if (pinned.state === "loading" || me.state !== "ready") return <p className="desk__state muted">Loading your resume…</p>;
+  if (pinned.state === "loading" || me.state !== "ready") return <ResumeSkeleton />;
   if (pinned.state === "error") return <Retry onRetry={pinned.retry} />;
 
   // The form keeps saying "Reading…" until the new version is in the list and pinned.
   const created = async (resume: Resume) => {
-    setLatest(resume);
+    pinned.cache.put(pinned.userId, resume); // shown at once instead of fetched again
     await pinned.refresh(resume.id);
     if (asksNew) router.replace("/app/resume");
   };
@@ -47,11 +45,12 @@ export function ResumePlace() {
     <ResumeView
       key={`${pinned.userId}:${pinned.pinnedId}`}
       resumeId={pinned.pinnedId}
-      initial={latest?.id === pinned.pinnedId ? latest : null}
+      initial={pinned.cache.get(pinned.userId, pinned.pinnedId) ?? null}
+      remember={(r) => pinned.cache.put(pinned.userId, r)}
       list={pinned.list}
       token={pinned.token}
       onReviewed={(saved) => {
-        setLatest(saved);
+        pinned.cache.put(pinned.userId, saved);
         return pinned.refresh(saved.id);
       }}
     />
@@ -62,12 +61,15 @@ export function ResumePlace() {
 function ResumeView({
   resumeId,
   initial,
+  remember,
   list,
   token,
   onReviewed,
 }: {
   resumeId: string;
   initial: Resume | null;
+  /** Keeps a fetched version for the next visit. */
+  remember: (resume: Resume) => void;
   list: ResumeListItem[];
   token: string;
   onReviewed: (saved: Resume) => Promise<void>;
@@ -82,7 +84,10 @@ function ResumeView({
     if (resume?.id === resumeId) return; // already have it (a create or review returned it)
     let live = true; // an answer that lands after this view moved on is dropped
     apiFetch<Resume>(`/v1/resumes/${resumeId}`, token).then(
-      (r) => live && setResume(r),
+      (r) => {
+        remember(r);
+        if (live) setResume(r);
+      },
       () => live && setFailed(true),
     );
     return () => {
@@ -101,7 +106,7 @@ function ResumeView({
         }}
       />
     );
-  if (!resume) return <p className="desk__state muted">Loading your resume…</p>;
+  if (!resume) return <ResumeSkeleton />;
 
   const lines = sourceLines(resume.sourceText);
   const lineSet = (items: { line: number | null }[]) =>
@@ -153,6 +158,28 @@ function Retry({ onRetry }: { onRetry: () => void }) {
       <button type="button" className="btn btn--secondary" onClick={onRetry}>
         Try again
       </button>
+    </div>
+  );
+}
+
+/** The page's shape while it loads: the paper and the chips, as quiet placeholders. */
+function ResumeSkeleton() {
+  return (
+    <div className="resume" aria-busy="true" aria-label="Loading your resume">
+      <div className="paper skel-paper" aria-hidden="true">
+        {[62, 44, 0, 78, 0, 36, 70, 84, 58].map((w, i) => (
+          <span key={i} className="skel skel--line" style={{ width: `${w}%`, opacity: w ? undefined : 0 }} />
+        ))}
+      </div>
+      <div className="resume__side" aria-hidden="true">
+        <span className="skel skel--title" />
+        <span className="skel skel--meta" />
+        <div className="chips__list">
+          {[56, 72, 48, 64].map((w, i) => (
+            <span key={i} className="skel skel--chip" style={{ width: w }} />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

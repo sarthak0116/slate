@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { apiFetch } from "./api";
 import { useMe } from "./me";
 import { pickPinned, pinKey, type ResumeListItem } from "./resume";
+import { createResumeCache, type ResumeCache } from "./resumeCache";
+import { createBrowserSupabase } from "./supabase/client";
 
 export type PinnedState =
   | { state: "loading" }
@@ -17,6 +19,8 @@ export type PinnedState =
       refresh: (pinId?: string) => Promise<void>;
       token: string;
       userId: string;
+      /** Versions already fetched for this person (they never change). */
+      cache: ResumeCache;
     };
 
 type Loaded = { userId: string; list: ResumeListItem[]; pinnedId: string | null } | { userId: string; failed: true };
@@ -46,20 +50,25 @@ export function PinnedResumeProvider({ children }: { children: React.ReactNode }
   const userId = me.state === "ready" ? me.me.id : null;
   const token = me.state === "ready" ? me.token : null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [cache] = useState(createResumeCache);
+  const [earlyMissed, setEarlyMissed] = useState(0); // the early load failed: load again with /v1/me's token
 
   // The newest token for requests, and the person and request they must still match when they answer.
   const tokenRef = useRef(token);
   const userRef = useRef(userId);
   const seq = useRef(0);
+  const startedFor = useRef<string | null>(null); // whose list the newest load asks for
   useEffect(() => {
     tokenRef.current = token;
     userRef.current = userId;
   }, [token, userId]);
 
-  const load = useCallback(async (forUser: string, pinId?: string) => {
+  const load = useCallback(async (forUser: string, pinId?: string, early?: string) => {
     const mine = ++seq.current;
-    const fresh = () => mine === seq.current && userRef.current === forUser;
-    const forToken = tokenRef.current;
+    startedFor.current = forUser;
+    // Before /v1/me answers there is no person to compare with yet; the value below stays hidden until it does.
+    const fresh = () => mine === seq.current && (userRef.current ?? forUser) === forUser;
+    const forToken = early ?? tokenRef.current;
     if (!forToken) return;
     // Pin the new version before asking for the list, so a retry after a failed load still lands on it.
     if (pinId) writeStored(forUser, pinId);
@@ -71,13 +80,29 @@ export function PinnedResumeProvider({ children }: { children: React.ReactNode }
       setLoaded({ userId: forUser, list, pinnedId });
     } catch {
       if (!fresh()) return;
+      if (early) {
+        // The session's token may be a moment from refreshing: ask again with /v1/me's token, once it has one.
+        startedFor.current = null;
+        setEarlyMissed((n) => n + 1);
+        return;
+      }
       setLoaded({ userId: forUser, failed: true });
     }
   }, []);
 
+  // Ask for the list with the session's own token, alongside /v1/me instead of after it.
   useEffect(() => {
-    if (userId) void load(userId);
-  }, [userId, load]);
+    void createBrowserSupabase()
+      .auth.getSession()
+      .then(({ data }) => {
+        const session = data.session;
+        if (session && startedFor.current === null) void load(session.user.id, undefined, session.access_token);
+      });
+  }, [load]);
+
+  useEffect(() => {
+    if (userId && startedFor.current !== userId) void load(userId);
+  }, [userId, load, earlyMissed]);
 
   const pin = useCallback((id: string) => {
     setLoaded((prev) => {
@@ -101,6 +126,7 @@ export function PinnedResumeProvider({ children }: { children: React.ReactNode }
         refresh: (pinId?: string) => load(userId, pinId),
         token,
         userId,
+        cache,
       };
     }
   }
