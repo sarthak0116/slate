@@ -318,6 +318,8 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
         "experience",
         "educationPreview",
         "experiencePreview",
+        "score",
+        "insight",
     }
     assert set(schemas["ResumeListItem"]["properties"]) == {
         "id",

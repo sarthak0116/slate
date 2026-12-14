@@ -22,6 +22,8 @@ class StoredResume:
     created_at: datetime
     source_text: str
     parsed: ParsedResume
+    # The model's {"summary", "tips"} for this version; None when it was read without the model.
+    insight: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -45,9 +47,17 @@ def count_roots(session: Session, user_id: uuid.UUID) -> int:
     return session.execute(statement).scalar_one()
 
 
-def create_root(session: Session, user_id: uuid.UUID, source_text: str, parsed: ParsedResume) -> StoredResume:
+def create_root(
+    session: Session,
+    user_id: uuid.UUID,
+    source_text: str,
+    parsed: ParsedResume,
+    insight: dict[str, Any] | None = None,
+) -> StoredResume:
     resume_id = uuid.uuid4()
-    return _insert(session, user_id, resume_id, None, resume_id, 1, source_text, parsed, "not_reviewed")
+    return _insert(
+        session, user_id, resume_id, None, resume_id, 1, source_text, parsed, "not_reviewed", insight
+    )
 
 
 def create_reviewed(
@@ -68,6 +78,7 @@ def create_reviewed(
         parent.source_text,
         parsed,
         "user_reviewed",
+        parent.insight,  # the same source text, so the same summary and tips
     )
 
 
@@ -122,6 +133,7 @@ def _insert(
     source_text: str,
     parsed: ParsedResume,
     review_status: str,
+    insight: dict[str, Any] | None = None,
 ) -> StoredResume:
     row = Resume(
         id=resume_id,
@@ -133,6 +145,7 @@ def _insert(
         source_sha256=parsed.source_sha256,
         parsed=asdict(parsed),
         review_status=review_status,
+        insight=insight,
     )
     session.add(row)
     session.flush()
@@ -159,6 +172,7 @@ def _stored(row: Resume) -> StoredResume:
         created_at=row.created_at,
         source_text=row.source_text,
         parsed=_parsed(row.parsed),
+        insight=row.insight,
     )
 
 

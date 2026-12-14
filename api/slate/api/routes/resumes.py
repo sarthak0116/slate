@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, UploadFile
 from pydantic import StrictBool
@@ -14,6 +14,7 @@ from slate.db import drafts, llm_calls, resumes
 from slate.db.engine import session_scope
 from slate.domain import resume as domain
 from slate.domain.review import apply_skill_review
+from slate.domain.score import score_resume
 from slate.domain.skills import ReviewStatus, SkillSource, evidence_lines
 from slate.llm.client import LLMClient, LLMUnavailable
 from slate.llm.resume_extract import extract_with_model, merge
@@ -57,6 +58,24 @@ class SectionPreview(ApiModel):
     source_lines: list[str]
 
 
+class Insight(ApiModel):
+    summary: str | None
+    tips: list[str]
+
+
+class ScoreCheck(ApiModel):
+    id: str
+    label: str
+    points: int
+    max: int
+    detail: str
+
+
+class ResumeScore(ApiModel):
+    total: int
+    checks: list[ScoreCheck]
+
+
 class Resume(ApiModel):
     id: uuid.UUID
     parent_id: uuid.UUID | None
@@ -72,6 +91,8 @@ class Resume(ApiModel):
     experience: list[ExperienceEntry]
     education_preview: SectionPreview
     experience_preview: SectionPreview
+    score: ResumeScore
+    insight: Insight | None
 
 
 class ResumeListItem(ApiModel):
@@ -163,16 +184,21 @@ def review_resume(
 
 def _create(engine: Engine, principal: Principal, text: str, llm: LLMClient | None) -> Resume:
     parsed = domain.parse_text(text)
+    insight: dict[str, Any] | None = None
     if llm is not None and _may_call_model(engine, principal):
         try:
-            parsed = merge(parsed, extract_with_model(text, llm))
+            found = extract_with_model(text, llm)
         except LLMUnavailable:
             pass  # the rule parser's result stands on its own
+        else:
+            parsed = merge(parsed, found)
+            if found.summary or found.tips:
+                insight = {"summary": found.summary, "tips": list(found.tips)}
     with session_scope(engine) as session:
         resumes.lock_user(session, principal.id)
         if principal.is_anonymous and resumes.count_roots(session, principal.id) >= GUEST_MAX_LINEAGES:
             raise ApiError(403, "guest_limit", "Create an account to keep more than one resume.")
-        stored = resumes.create_root(session, principal.id, text, parsed)
+        stored = resumes.create_root(session, principal.id, text, parsed, insight)
     return _resume_out(stored)
 
 
@@ -225,4 +251,14 @@ def _resume_out(stored: resumes.StoredResume) -> Resume:
         experience=[ExperienceEntry(title=e.title, org=e.org, months=e.months) for e in parsed.experience],
         education_preview=preview(parsed.education_preview),
         experience_preview=preview(parsed.experience_preview),
+        score=_score_out(stored),
+        insight=Insight.model_validate(stored.insight) if stored.insight else None,
     )
+
+
+def _score_out(stored: resumes.StoredResume) -> ResumeScore:
+    score = score_resume(stored.source_text, stored.parsed)
+    checks = [
+        ScoreCheck(id=c.id, label=c.label, points=c.points, max=c.max, detail=c.detail) for c in score.checks
+    ]
+    return ResumeScore(total=score.total, checks=checks)

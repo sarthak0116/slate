@@ -53,6 +53,7 @@ class Resume(Base):
     source_sha256: Mapped[str] = mapped_column(Text, nullable=False)
     parsed: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     review_status: Mapped[str] = mapped_column(Text, nullable=False)
+    insight: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -266,3 +266,52 @@ def test_redaction_stays_fast_on_hostile_text() -> None:
         start = time.perf_counter()
         redact(hostile)
         assert time.perf_counter() - start < 0.5
+
+
+GOOD_SUMMARY = "Data Analyst at Acme Analytics for 8 months, strongest in Python, SQL and Power BI."
+
+
+def test_keeps_a_summary_whose_numbers_and_names_are_in_the_resume() -> None:
+    found = run({"summary": GOOD_SUMMARY, "tips": ["Add a number to each bullet."]})
+    assert found.summary == GOOD_SUMMARY
+    assert found.tips == ("Add a number to each bullet.",)
+
+
+def test_drops_a_summary_with_a_number_not_in_the_resume() -> None:
+    assert run({"summary": "Data Analyst for 3 years at Acme Analytics."}).summary is None
+
+
+def test_drops_a_summary_naming_something_not_in_the_resume() -> None:
+    assert run({"summary": "Data Analyst at Google, strong in Python."}).summary is None
+
+
+def test_drops_a_summary_or_tip_holding_a_placeholder_or_link() -> None:
+    found = run(
+        {
+            "summary": "[NAME] is a Data Analyst at Acme Analytics.",
+            "tips": [
+                "Mention [EMAIL] at the top.",
+                "See https://example.com for help.",
+                "Add dates to each role.",
+            ],
+        }
+    )
+    assert found.summary is None
+    assert found.tips == ("Add dates to each role.",)
+
+
+def test_caps_summary_length_and_tip_count() -> None:
+    long = "Data Analyst at Acme Analytics. " * 40
+    found = run({"summary": long, "tips": [f"Tip {n}." for n in range(9)]})
+    assert found.summary is None
+    assert len(found.tips) == 5
+
+
+def test_tips_must_be_short_strings() -> None:
+    found = run({"tips": ["x" * 161, 7, "Add dates to each role."]})
+    assert found.tips == ("Add dates to each role.",)
+
+
+def test_the_prompt_asks_for_a_summary_and_tips() -> None:
+    prompt = build_prompt("x")
+    assert '"summary"' in prompt and '"tips"' in prompt
