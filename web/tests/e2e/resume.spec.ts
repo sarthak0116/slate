@@ -65,7 +65,9 @@ for (const viewport of SIZES) {
       // Slate's read: the score first, then every check as a fix or as already there.
       const verdict = page.getByRole("region", { name: "Slate's read" });
       await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100$/ })).toBeVisible(SLOW);
-      // Every check is either a fix or already there.
+      // Once reading ends, every check is either a fix or already there.
+      await expect(verdict).toHaveAttribute("aria-busy", "false", SLOW);
+      await expect(verdict.locator(".passed li, .fix").first()).toBeVisible();
       const fixes = await verdict.locator(".fix").count();
       await expect(verdict.locator(".passed li")).toHaveCount(8 - fixes);
 
