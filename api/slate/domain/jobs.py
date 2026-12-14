@@ -27,6 +27,9 @@ Freshness = Literal["active", "stale", "no_longer_listed", "unknown", "closed"]
 Observation = Literal["present", "missing_after_complete_refresh", "fetch_failed", "source_closed"]
 
 STALE_AFTER_DAYS = 30
+# A student cannot apply to these, so search leaves them out.
+HIDDEN: frozenset[Freshness] = frozenset({"closed", "no_longer_listed"})
+MAX_RESULTS = 500
 # An Adzuna search is not a complete list, so absence proves nothing; only age turns it unknown.
 ADZUNA_UNKNOWN_AFTER_DAYS = 3
 
@@ -85,6 +88,9 @@ class JobCard:
     missing_skills: tuple[str, ...]
     reason: str
     freshness: Freshness
+    level: Literal["intern", "entry"] = "entry"
+    source_name: str = ""
+    posted_at: datetime | None = None
 
 
 def match(resume_skills: Iterable[str], listing: Listing) -> Match:
@@ -199,6 +205,9 @@ def search_jobs(
     resume_skills: Iterable[str],
     listings: Iterable[Listing],
     now: datetime | None = None,
+    *,
+    newest_first: bool = False,
+    limit: int = MAX_RESULTS,
 ) -> tuple[JobCard, ...]:
     """Listings whose title or a skill contains `query` as whole words and that name the first place in
     `location`, best match first. Ties break on (source, source_id), so the order never depends on
@@ -216,6 +225,9 @@ def search_jobs(
             continue
         if place and place[0] not in location_candidates(item.location):
             continue
+        state = freshness(item, now)
+        if state in HIDDEN:
+            continue
         m = match(resume_skills, item)
         cards.append(
             JobCard(
@@ -230,7 +242,15 @@ def search_jobs(
                 matched_skills=m.matched_skills,
                 missing_skills=m.missing_skills,
                 reason=m.reason,
-                freshness=freshness(item, now),
+                freshness=state,
+                level=item.level,
+                source_name=item.source_name,
+                posted_at=item.posted_at,
             )
         )
-    return tuple(sorted(cards, key=lambda c: (-c.match_score, c.source, c.source_id)))
+    if newest_first:
+        # Newest first, undated last; ties on (source, source_id) so the order never depends on input.
+        cards.sort(key=lambda c: (c.source, c.source_id))
+        cards.sort(key=lambda c: c.posted_at.timestamp() if c.posted_at else float("-inf"), reverse=True)
+        return tuple(cards[:limit])
+    return tuple(sorted(cards, key=lambda c: (-c.match_score, c.source, c.source_id))[:limit])

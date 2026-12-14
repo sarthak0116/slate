@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Engine
 
 from slate.api.auth import Principal, current_user, get_engine
@@ -10,6 +10,7 @@ from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import drafts, resumes, targets
 from slate.db.engine import session_scope
+from slate.domain import jobs
 from slate.domain import targets as domain
 
 router = APIRouter(tags=["targets"])
@@ -27,6 +28,14 @@ class TargetListItem(ApiModel):
     source_url: str | None
     label: Literal["user_pasted_not_verified"]
     created_at: datetime
+
+
+class TargetListEntry(TargetListItem):
+    # Fit against the given resume, for the newest version of each lineage only; null otherwise.
+    match_score: float | None = None
+    matched_skills: list[str] | None = None
+    missing_skills: list[str] | None = None
+    reason: str | None = None
 
 
 class Target(TargetListItem):
@@ -55,13 +64,35 @@ def create_target(
     return _target_out(stored)
 
 
-@router.get("/targets", response_model=list[TargetListItem])
+@router.get("/targets", response_model=list[TargetListEntry])
 def list_targets(
-    principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
-) -> list[TargetListItem]:
+    resume_id: Annotated[uuid.UUID | None, Query(alias="resumeId")] = None,
+    principal: Principal = Depends(current_user),
+    engine: Engine = Depends(get_engine),
+) -> list[TargetListEntry]:
     with session_scope(engine) as session:
         items = targets.list_for_user(session, principal.id)
-    return [TargetListItem.model_validate(item, from_attributes=True) for item in items]
+        out = [TargetListEntry.model_validate(item, from_attributes=True) for item in items]
+        if resume_id is None:
+            return out
+        resume = resumes.get(session, principal.id, resume_id)
+        if resume is None:
+            raise ApiError(404, "not_found", "Resume not found.")
+        skills = [e.skill for e in resume.parsed.skills]
+        newest: set[uuid.UUID] = set()
+        for entry in out:  # newest first, so the first of each lineage is its latest version
+            if entry.root_id in newest:
+                continue
+            newest.add(entry.root_id)
+            stored = targets.get(session, principal.id, entry.id)
+            if stored is None:
+                continue
+            m = jobs.match(skills, domain.as_listing(stored.target))
+            entry.match_score = m.match_score
+            entry.matched_skills = list(m.matched_skills)
+            entry.missing_skills = list(m.missing_skills)
+            entry.reason = m.reason
+    return out
 
 
 @router.get("/targets/{target_id}", response_model=Target)

@@ -360,15 +360,15 @@ def test_same_input_same_output_regardless_of_listing_order() -> None:
     assert first == search_jobs("", "", SKILLS, tuple(reversed(FAKE)), now=NOW)
 
 
-def test_closed_listings_are_not_dropped() -> None:
-    closed = (listing(deadline=(NOW - timedelta(days=2)).isoformat()),)
-    cards = search_jobs("", "", [], closed, now=NOW)
-    assert [c.freshness for c in cards] == ["closed"]
+def test_closed_and_no_longer_listed_are_hidden() -> None:
+    closed = listing(deadline=(NOW - timedelta(days=2)).isoformat())
+    gone = listing(source_id="gone", observed="missing_after_complete_refresh")
+    assert search_jobs("", "", [], (closed, gone), now=NOW) == ()
 
 
 def test_now_defaults_to_current_time() -> None:
     assert search_jobs("", "", [], (listing(deadline="9999-12-31"),))[0].freshness == "active"
-    assert search_jobs("", "", [], (PAST_DEADLINE,))[0].freshness == "closed"
+    assert search_jobs("", "", [], (PAST_DEADLINE,)) == ()
 
 
 # Sample data

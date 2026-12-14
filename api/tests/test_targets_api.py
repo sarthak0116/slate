@@ -9,7 +9,7 @@ from sqlalchemy import Engine, text
 
 from slate.api.app import create_app
 from tests.test_auth import make_settings
-from tests.test_jobs_api import ASHA, BEN, GUEST
+from tests.test_jobs_api import ASHA, BEN, GUEST, create_resume
 
 RAW = "We want Python and SQL.\r\n  Exactly as pasted.  "
 BODY = {
@@ -87,7 +87,8 @@ def test_list_is_newest_first_without_raw_text(client: TestClient) -> None:
     items = r.json()
     assert [i["id"] for i in items] == [second["id"], first["id"]]
     assert "rawText" not in items[0]
-    assert items[0] == {k: v for k, v in second.items() if k != "rawText"}
+    no_match = {"matchScore": None, "matchedSkills": None, "missingSkills": None, "reason": None}
+    assert items[0] == {k: v for k, v in second.items() if k != "rawText"} | no_match
 
 
 def test_revise_creates_the_next_version(client: TestClient) -> None:
@@ -115,3 +116,47 @@ def test_other_users_get_404(client: TestClient) -> None:
 def test_requires_sign_in(client: TestClient) -> None:
     assert client.get("/v1/targets").status_code == 401
     assert client.post("/v1/targets", json=BODY).status_code == 401
+
+
+def listed(client: TestClient, headers: dict[str, str], **params: str) -> list[dict[str, Any]]:
+    r = client.get("/v1/targets", params=params, headers=headers)
+    assert r.status_code == 200, r.text
+    items: list[dict[str, Any]] = r.json()
+    return items
+
+
+def test_targets_with_resume_carry_match(client: TestClient) -> None:
+    resume_id = create_resume(client, ASHA)
+    create_target(client, ASHA, BODY | {"rawText": "Need Python and SQL and Docker."})
+    (item,) = listed(client, ASHA, resumeId=resume_id)
+    assert item["matchedSkills"] == ["python", "sql"] and item["missingSkills"] == ["docker"]
+    assert item["matchScore"] == 0.67 and item["reason"].startswith("Matches 2 of 3")
+
+
+def test_target_naming_no_skills_scores_zero_with_reason(client: TestClient) -> None:
+    resume_id = create_resume(client, ASHA)
+    create_target(client, ASHA, BODY | {"rawText": "A friendly team. Apply soon."})
+    (item,) = listed(client, ASHA, resumeId=resume_id)
+    assert item["matchScore"] == 0.0 and "names no required skills" in item["reason"]
+
+
+def test_only_latest_version_carries_match(client: TestClient) -> None:
+    resume_id = create_resume(client, ASHA)
+    first = create_target(client, ASHA)
+    r = client.post(f"/v1/targets/{first['id']}/revise", json=BODY | {"rawText": "Need SQL."}, headers=ASHA)
+    assert r.status_code == 201, r.text
+    latest, older = listed(client, ASHA, resumeId=resume_id)
+    assert latest["version"] == 2 and latest["matchScore"] == 1.0
+    assert older["version"] == 1 and older["matchScore"] is None
+
+
+def test_targets_without_resume_match_null(client: TestClient) -> None:
+    create_target(client, ASHA)
+    (item,) = listed(client, ASHA)
+    assert item["matchScore"] is None and item["matchedSkills"] is None and item["reason"] is None
+
+
+def test_targets_other_users_resume_404(client: TestClient) -> None:
+    resume_id = create_resume(client, BEN)
+    r = client.get("/v1/targets", params={"resumeId": resume_id}, headers=ASHA)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
