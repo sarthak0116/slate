@@ -55,15 +55,15 @@ for (const viewport of SIZES) {
 
       // Parsed: skills tied to lines, the uncertain one apart.
       await expect(found(page)).toBeVisible(SLOW);
-      // The API names skills in lower case.
-      for (const skill of ["python", "sql", "excel", "tableau"]) {
+      // Skills show as the resume writes them.
+      for (const skill of ["Python", "SQL", "Excel", "Tableau"]) {
         await expect(found(page).getByRole("button", { name: skill, exact: true })).toBeVisible();
       }
-      await expect(uncertain(page).getByRole("button", { name: "docker", exact: true })).toBeVisible();
+      await expect(uncertain(page).getByRole("button", { name: "Docker", exact: true })).toBeVisible();
       await expect(context(page)).toContainText("v1");
 
       // Picking a chip marks its line on the paper.
-      const sql = found(page).getByRole("button", { name: "sql", exact: true });
+      const sql = found(page).getByRole("button", { name: "SQL", exact: true });
       await sql.click();
       await expect(sql).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator(".paper__line.is-selected")).toHaveCount(1);
@@ -71,13 +71,13 @@ for (const viewport of SIZES) {
       await expect(page.getByText(/From your resume:/)).toContainText("Skills: Python, SQL, Excel, Tableau");
 
       // The uncertain line is the Docker one.
-      await uncertain(page).getByRole("button", { name: "docker", exact: true }).click();
+      await uncertain(page).getByRole("button", { name: "Docker", exact: true }).click();
       await expect(page.locator(".paper__line.is-selected")).toContainText("learning Docker");
 
       // Review: remove Tableau, add Git, save as v2.
       await page.getByRole("button", { name: "Review skills" }).click();
       await expect(page.getByRole("button", { name: "Save as v2" })).toBeDisabled();
-      await page.getByRole("button", { name: "Remove tableau" }).click();
+      await page.getByRole("button", { name: "Remove Tableau" }).click();
       await page.getByLabel("Skill to add").fill("Git");
       await page.getByRole("button", { name: "Add", exact: true }).click();
       // The save lands but the version list then fails to load: "Try again" must still land on v2.
@@ -98,7 +98,7 @@ for (const viewport of SIZES) {
 
       await expect(context(page)).toContainText("v2", SLOW);
       await expect(found(page).getByRole("button", { name: /^git/i })).toContainText("you said so");
-      await expect(found(page).getByRole("button", { name: "tableau", exact: true })).toHaveCount(0);
+      await expect(found(page).getByRole("button", { name: "Tableau", exact: true })).toHaveCount(0);
 
       // A self-reported skill has no line: picking it highlights nothing and explains why.
       await found(page).getByRole("button", { name: /^git/i }).click();
@@ -109,7 +109,7 @@ for (const viewport of SIZES) {
       await context(page).getByRole("button", { name: /v2/ }).click();
       await page.getByRole("menuitemradio", { name: /^v1/ }).click();
       await expect(context(page)).toContainText("v1");
-      await expect(found(page).getByRole("button", { name: "tableau", exact: true })).toBeVisible(SLOW);
+      await expect(found(page).getByRole("button", { name: "Tableau", exact: true })).toBeVisible(SLOW);
       await expect(found(page).getByRole("button", { name: /^git/i })).toHaveCount(0);
 
       // The pin survives a reload.

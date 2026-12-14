@@ -1,6 +1,10 @@
 "use client";
 
-import { isSelfReported, type Resume } from "@/lib/resume";
+import { displayName, isSelfReported, type Resume } from "@/lib/resume";
+
+/** A skill named as the resume writes it, read from its own line (or the person's own words). */
+export const shownName = (s: { skill: string; line: number | null; evidence: string }, lines: string[]) =>
+  displayName(s.skill, s.line !== null ? lines[s.line] : s.evidence);
 
 /** The version's skills: what the resume proves, then the mentions Slate did not count. */
 export function SkillChips({
@@ -34,7 +38,7 @@ export function SkillChips({
                   onClick={() => onSelect(s.skill)}
                 >
                   <i className="chip__dot" aria-hidden="true" />
-                  {s.skill}
+                  {shownName(s, lines)}
                   {isSelfReported(s) && <span className="chip__note">you said so</span>}
                 </button>
               </li>
@@ -57,7 +61,7 @@ export function SkillChips({
                   onClick={() => onSelect(u.skill)}
                 >
                   <i className="chip__dot" aria-hidden="true" />
-                  {u.skill}
+                  {shownName(u, lines)}
                 </button>
               </li>
             ))}
@@ -79,7 +83,7 @@ function Detail({ resume, lines, selected }: { resume: Resume; lines: string[]; 
     (s.line !== null && lines[s.line]?.trim()) || s.evidence;
   return (
     <div className="chips__detail" aria-live="polite">
-      {found && isSelfReported(found) && <p>You added {found.skill} in a review. Slate treats it as your statement, not as something your resume shows.</p>}
+      {found && isSelfReported(found) && <p>You added {shownName(found, lines)} in a review. Slate treats it as your statement, not as something your resume shows.</p>}
       {found && !isSelfReported(found) && (
         <p>
           From your resume: <q>{quote(found)}</q>

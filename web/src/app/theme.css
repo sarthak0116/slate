@@ -895,6 +895,10 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
 .chip--static:hover { border-color: transparent; }
 .chips__detail { display: grid; gap: var(--s-1); width: 100%; padding: var(--s-3) var(--s-4); border-left: 2px solid var(--sl-proved); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); font-size: var(--t-small); overflow-wrap: anywhere; }
 
+.history { display: grid; gap: var(--s-2); width: 100%; }
+.history__list { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; font-size: var(--t-small); overflow-wrap: anywhere; }
+.history__main { font-weight: 500; }
+
 .review__uncertain { display: grid; gap: var(--s-2); padding: 0; margin: 0; list-style: none; }
 .review__uncertain li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .review__pair { display: inline-flex; gap: var(--s-1); }

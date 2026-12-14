@@ -182,3 +182,12 @@ export function untypeSkill(d: ReviewDraft, typed: string): ReviewDraft {
   next.added = next.added.filter((a) => a !== typed);
   return next;
 }
+
+/** The skill as the resume writes it ("Power BI", not "power bi"): found as a whole phrase in `text`,
+ *  ignoring case and spacing. The API's name when there is no text or no match. */
+export function displayName(skill: string, text: string | undefined): string {
+  if (!text) return skill;
+  const words = skill.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const match = new RegExp(`(?<![\\w+#])${words.join("\\s+")}(?![\\w+#])`, "i").exec(text);
+  return match ? match[0] : skill;
+}

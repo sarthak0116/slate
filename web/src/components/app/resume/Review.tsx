@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
+import { shownName } from "./SkillChips";
 import {
   emptyReview,
   isSelfReported,
   reviewBody,
   reviewChanged,
+  sourceLines,
   toggleCounted,
   toggleDismissed,
   toggleRemoved,
@@ -36,6 +38,7 @@ export function Review({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const found = resume.skills.map((s) => s.skill);
+  const lines = sourceLines(resume.sourceText);
   const next = nextVersion;
 
   const add = () => {
@@ -88,11 +91,11 @@ export function Review({
                   className="chip"
                   data-removed={removed || undefined}
                   aria-pressed={removed}
-                  aria-label={removed ? `${s.skill}, removed` : `Remove ${s.skill}`}
+                  aria-label={removed ? `${shownName(s, lines)}, removed` : `Remove ${shownName(s, lines)}`}
                   onClick={() => setDraft((d) => toggleRemoved(d, s.skill))}
                 >
                   <i className="chip__dot" aria-hidden="true" />
-                  {s.skill}
+                  {shownName(s, lines)}
                   {isSelfReported(s) && <span className="chip__note">you said so</span>}
                 </button>
               </li>
@@ -111,9 +114,9 @@ export function Review({
               <li key={u.skill}>
                 <span className="chip chip--uncertain chip--static">
                   <i className="chip__dot" aria-hidden="true" />
-                  {u.skill}
+                  {shownName(u, lines)}
                 </span>
-                <span className="review__pair" role="group" aria-label={u.skill}>
+                <span className="review__pair" role="group" aria-label={shownName(u, lines)}>
                   <button
                     type="button"
                     className="review__choice"

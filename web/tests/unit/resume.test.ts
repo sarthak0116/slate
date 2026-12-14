@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  displayName,
   emptyReview,
   isSelfReported,
   nextVersion,
@@ -179,5 +180,26 @@ describe("review edits", () => {
     toggleRemoved(d, "sql");
     typeSkill(d, "Git");
     expect(reviewChanged(d)).toBe(false);
+  });
+});
+
+describe("displayName", () => {
+  it("shows the skill as the resume writes it", () => {
+    expect(displayName("power bi", "Tools: Power BI, Tableau")).toBe("Power BI");
+    expect(displayName("sql", "Skills: Python, SQL")).toBe("SQL");
+  });
+
+  it("matches across spacing and symbols", () => {
+    expect(displayName("power bi", "Built a Power  BI dashboard")).toBe("Power  BI");
+    expect(displayName("c++", "Wrote C++ and Java")).toBe("C++");
+  });
+
+  it("matches whole words only", () => {
+    expect(displayName("r", "Languages: Python, R")).toBe("R");
+    expect(displayName("java", "Wrote JavaScript")).toBe("java");
+  });
+
+  it("falls back to the API name without a line to read", () => {
+    expect(displayName("git", undefined)).toBe("git");
   });
 });
