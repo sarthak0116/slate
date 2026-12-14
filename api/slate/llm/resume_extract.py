@@ -8,7 +8,7 @@ parser missed but cannot add anything the resume does not say. The rule parser's
 import re
 from dataclasses import dataclass, replace
 
-from slate.domain.resume import Education, Experience, ParsedResume, strip_template_tips
+from slate.domain.resume import Education, Experience, ParsedResume, _name_candidate, strip_template_tips
 from slate.domain.skills import (
     UNCERTAIN_REASON,
     SkillEvidence,
@@ -46,6 +46,38 @@ Rules:
 </resume>"""
 
 
+# Personal details are replaced before the text leaves the server; the model only needs the work history.
+# Every repeat is bounded, so hostile text (one 30,000-letter word) cannot make these scan for seconds.
+_EMAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,6}")
+_LINK = re.compile(
+    r"(?:https?://|www\.)\S{1,300}|\b(?:linkedin|github|gitlab|behance|dribbble|medium)\.com/\S{0,300}", re.I
+)
+_PHONE = re.compile(r"(?<![\w/])\+?\d[\d ().-]{6,22}\d(?![\w/])")
+_PERSONAL_LINE = re.compile(
+    r"^[ \t•*-]*(?:address|addr|dob|d\.o\.b|date of birth|father'?s name|mother'?s name|aadhaa?r|pan|"
+    r"passport|marital status|nationality|gender|religion)\b.*$",
+    re.I | re.M,
+)
+PLACEHOLDERS = ("[NAME]", "[EMAIL]", "[PHONE]", "[LINK]", "[PERSONAL LINE]")
+
+
+def redact(text: str) -> str:
+    """The resume without its owner's name, contact details, links and personal lines."""
+    out = _PERSONAL_LINE.sub("[PERSONAL LINE]", text)
+    out = _EMAIL.sub("[EMAIL]", out)
+    out = _LINK.sub("[LINK]", out)
+    # A phone number has 10 to 15 digits; year ranges like "2019 - 2023" have fewer and stay.
+    out = _PHONE.sub(
+        lambda m: "[PHONE]" if 10 <= sum(c.isdigit() for c in m.group()) <= 15 else m.group(), out
+    )
+    name = _name_candidate([line.strip() for line in text.splitlines() if line.strip()])
+    if name:
+        parts = [name, *(p for p in re.split(r"[\s.]+", name) if len(p) >= 3)]
+        for part in parts:
+            out = re.sub(rf"(?<!\w){re.escape(part)}(?!\w)", "[NAME]", out, flags=re.I)
+    return out
+
+
 @dataclass(frozen=True)
 class ModelExtraction:
     skills: tuple[SkillEvidence, ...] = ()
@@ -62,7 +94,9 @@ def build_prompt(text: str) -> str:
 
 def extract_with_model(text: str, llm: LLMClient) -> ModelExtraction:
     """Verified proposals from the model. Raises LLMUnavailable on any model failure."""
-    clean = strip_template_tips(text)
+    # Quotes are checked against the redacted text, the one the model saw. A quote without a placeholder
+    # is an unchanged stretch of it, so it also appears in the resume itself.
+    clean = redact(strip_template_tips(text)[:MAX_MODEL_CHARS])
     prompt = build_prompt(clean)
     try:
         reply = llm.generate_json(prompt)
@@ -74,7 +108,9 @@ def extract_with_model(text: str, llm: LLMClient) -> ModelExtraction:
 
     def quoted(item: dict[str, object]) -> str | None:
         quote = _text(item.get("quote"), MAX_FIELD_CHARS)
-        return quote if quote and normalize(quote) in source else None
+        if not quote or any(normalize(p) in normalize(quote) for p in PLACEHOLDERS):
+            return None
+        return quote if normalize(quote) in source else None
 
     skills: dict[str, SkillEvidence] = {}
     uncertain: dict[str, UncertainSkill] = {}

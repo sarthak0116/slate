@@ -202,3 +202,67 @@ def test_gives_up_after_two_failures() -> None:
         assert len(llm.prompts) == 2
         return
     raise AssertionError("expected LLMUnavailable")
+
+
+PERSONAL = "\n".join(
+    [
+        "Rohan Mehta",
+        "rohan.mehta@example.com | +91 98765 43210 | linkedin.com/in/rohanmehta",
+        "https://github.com/rohanm",
+        "Date of Birth: 04/05/2003",
+        "Address: 12 MG Road, Pune",
+        "Skills: Python, SQL",
+        "Rohan built Python apps at Zomato, 2019 - 2023",
+    ]
+)
+
+
+def prompt_for(text: str) -> str:
+    llm = FakeLLM([{}])
+    extract_with_model(text, llm)
+    return llm.prompts[0]
+
+
+def test_personal_details_never_reach_the_model() -> None:
+    prompt = prompt_for(PERSONAL)
+    for secret in [
+        "Rohan",
+        "Mehta",
+        "rohan.mehta@example.com",
+        "98765",
+        "linkedin.com",
+        "github.com",
+        "04/05/2003",
+        "MG Road",
+    ]:
+        assert secret not in prompt, secret
+    for tag in ["[NAME]", "[EMAIL]", "[PHONE]", "[LINK]", "[PERSONAL LINE]"]:
+        assert tag in prompt, tag
+
+
+def test_work_details_still_reach_the_model() -> None:
+    prompt = prompt_for(PERSONAL)
+    assert "Skills: Python, SQL" in prompt
+    assert "Zomato, 2019 - 2023" in prompt
+
+
+def test_a_quote_holding_a_placeholder_is_dropped() -> None:
+    reply = {"skills": [skill("Python", "[NAME] built Python apps")]}
+    assert extract_with_model(PERSONAL, FakeLLM([reply])).skills == ()
+
+
+def test_a_clean_quote_from_a_redacted_resume_still_counts() -> None:
+    reply = {"skills": [skill("Python", "built Python apps at Zomato")]}
+    found = extract_with_model(PERSONAL, FakeLLM([reply]))
+    assert [(s.skill, s.evidence) for s in found.skills] == [("python", "built Python apps at Zomato")]
+
+
+def test_redaction_stays_fast_on_hostile_text() -> None:
+    import time
+
+    from slate.llm.resume_extract import redact
+
+    for hostile in ["a" * MAX_MODEL_CHARS, "1 " * (MAX_MODEL_CHARS // 2), ("a." * (MAX_MODEL_CHARS // 2))]:
+        start = time.perf_counter()
+        redact(hostile)
+        assert time.perf_counter() - start < 0.5
