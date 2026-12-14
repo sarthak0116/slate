@@ -38,24 +38,29 @@ def classify_level(title: str, text: str) -> Level:
     return "mid"
 
 
-_CITIES = frozenset(
-    {
-        "bengaluru", "bangalore", "mumbai", "bombay", "delhi", "new delhi", "gurugram", "gurgaon", "noida",
-        "pune", "hyderabad", "chennai", "kolkata", "ahmedabad", "indore", "bhopal", "jaipur", "chandigarh",
-        "kochi", "coimbatore", "thiruvananthapuram", "nagpur", "lucknow", "vadodara", "surat",
-        "visakhapatnam", "bhubaneswar", "mysuru", "mysore", "mangaluru", "mangalore",
-    }
-)  # fmt: skip
+_PLACES = frozenset(
+    (
+        "bengaluru|bangalore|mumbai|navi mumbai|thane|bombay|delhi|new delhi|gurugram|gurgaon|"
+        "noida|ghaziabad|faridabad|pune|hyderabad|secunderabad|chennai|kolkata|ahmedabad|"
+        "indore|bhopal|jaipur|chandigarh|mohali|kochi|cochin|coimbatore|thiruvananthapuram|"
+        "trivandrum|nagpur|nashik|lucknow|kanpur|vadodara|surat|visakhapatnam|vijayawada|"
+        "bhubaneswar|mysuru|mysore|mangaluru|mangalore|patna|ranchi|raipur|dehradun|guwahati|"
+        "ludhiana|madurai|trichy|tiruchirappalli|karnataka|maharashtra|telangana|tamil nadu|"
+        "kerala|west bengal|gujarat|rajasthan|uttar pradesh|madhya pradesh|haryana|punjab|"
+        "bihar|odisha|andhra pradesh|assam|jharkhand|chhattisgarh|uttarakhand|goa|"
+        "himachal pradesh"
+    ).split("|")
+)  # Indian cities, then states and union territories
 
 
 def in_india(location: str, remote: bool = False) -> bool:
     """True when the location names India or an Indian city. A remote role still has to name India:
-    a bare "Remote" may mean anywhere but India."""
+    a bare "Remote" may mean anywhere but India. States count too: "Patna, Bihar" never says India."""
     words = re.findall(r"[a-z]+", location.casefold())
     if "india" in words:
         return True
     pairs = {f"{a} {b}" for a, b in zip(words, words[1:], strict=False)}
-    return any(w in _CITIES for w in words) or any(p in _CITIES for p in pairs)
+    return any(w in _PLACES for w in words) or any(p in _PLACES for p in pairs)
 
 
 _BLOCK = {"p", "li", "br", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "tr"}

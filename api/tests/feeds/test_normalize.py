@@ -37,6 +37,8 @@ def test_classify_level(title: str, text: str, level: str) -> None:
         ("Noida, Uttar Pradesh", False, True),
         ("Onsite in Bangalore", False, True),
         ("Indore", False, True),
+        ("Patna, Bihar", False, True),
+        ("Hybrid in Navi Mumbai", False, True),
         ("Remote, India", False, True),
         ("Remote - India", False, True),
         ("India", True, True),
