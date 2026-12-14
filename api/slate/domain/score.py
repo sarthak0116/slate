@@ -152,7 +152,8 @@ def _dates(lines: list[str]) -> Check:
         if _ANY_HEADING.match(line):
             in_experience = bool(_HEADINGS["experience"].match(line))
             continue
-        if in_experience and not _BULLET.match(line):
+        # A role line is short and does not end like a sentence; longer prose describes the role.
+        if in_experience and not _BULLET.match(line) and len(line) <= 90 and not line.endswith("."):
             roles.append(line)
     if not roles:
         return Check("dates", "Dates on every role", 0, 10, "No roles found under an experience heading.")

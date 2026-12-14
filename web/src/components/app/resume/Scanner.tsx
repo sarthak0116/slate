@@ -1,7 +1,7 @@
-/** The paper while Slate's agent reads it: the text (or placeholder rows for a PDF not yet read) under a
- *  scan line that sweeps down and starts again. Decorative: the form says what is happening in words. */
-export function Scanner({ lines }: { lines: string[] | null }) {
-  const rows = lines?.length ? lines.slice(0, 60) : null;
+/** The paper while Slate's agent reads it: the resume's text fades in, then a scan line sweeps down it and
+ *  starts again. Decorative: the form says what is happening in words. */
+export function Scanner({ lines }: { lines: string[] }) {
+  const rows = lines.length ? lines.slice(0, 60) : null;
   return (
     <div className="paper scanner" aria-hidden="true">
       <span className="scanner__line" />

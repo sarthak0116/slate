@@ -939,7 +939,7 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .chip, .review__choice, .seg__opt, .paper__line { transition: none; }
   .ctx__list { animation: none; }
-  .scanner__line, .chip, .typed__caret { animation: none; }
+  .scanner__line, .chip, .typed__caret, .scanner { animation: none; }
 }
 
 /* Reading: a scan line sweeps the paper while Slate's agent works, then one real pass marks what it found. */
@@ -949,8 +949,10 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   position: absolute; left: 0; right: 0; top: -28px; height: 28px; pointer-events: none;
   background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--paper-proved) 20%, transparent));
   border-bottom: 1.5px solid var(--paper-proved);
-  animation: scan-sweep 2.4s cubic-bezier(.45, 0, .2, 1) infinite;
+  animation: scan-sweep 2.4s cubic-bezier(.45, 0, .2, 1) 450ms infinite;
 }
+.scanner { animation: paper-in 300ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes paper-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes scan-sweep { 0% { top: -28px; } 88%, 100% { top: 100%; } }
 .paper__line.is-scan { box-shadow: inset 0 -1.5px 0 var(--paper-proved); background: color-mix(in oklab, var(--paper-proved) 10%, transparent); }
 .chip[data-waiting] { visibility: hidden; }
@@ -961,24 +963,33 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
 .progress__bar { height: 4px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 10%, transparent); overflow: hidden; }
 .progress__bar span { display: block; height: 100%; background: var(--action); transition: width 160ms linear; }
 
-/* Slate's read: the typed summary, the checklist score and the tips. */
-.verdict { display: grid; gap: var(--s-3); width: 100%; padding: var(--s-4); border-radius: var(--r-md); background: var(--bg); }
+/* Slate's read: score and band first, then the summary, the fixes worth most, what passes, the agent's ideas. */
+.verdict { display: grid; gap: var(--s-5); width: 100%; padding: var(--s-5); border-radius: var(--r-md); background: var(--bg); }
+.verdict__head { display: flex; gap: var(--s-4); align-items: center; }
+.verdict__band { font: 400 26px/1.1 var(--font-display); letter-spacing: -.03em; }
+.verdict__band .muted { font: 400 15px/1 var(--font-text); letter-spacing: 0; }
+.verdict__gain { margin-top: var(--s-1); font-size: var(--t-small); }
 .verdict__wait, .verdict__none { font-size: var(--t-small); }
-.typed { font-size: 15px; line-height: 1.6; padding-left: var(--s-3); border-left: 2px solid var(--sl-proved); min-height: 3.2em; }
+.verdict__block { display: grid; gap: var(--s-2); }
+.typed { font-size: 15px; line-height: 1.6; padding-left: var(--s-3); border-left: 2px solid var(--sl-proved); min-height: 3.2em; max-width: 62ch; }
 .typed__caret { display: inline-block; width: 7px; height: 1.05em; margin-left: 1px; vertical-align: -2px; background: var(--ink); animation: caret 900ms steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
-.score { display: flex; gap: var(--s-4); align-items: flex-start; }
 .score__ring {
-  --score: 0; flex: none; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;
+  --score: 0; flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
   background: conic-gradient(var(--sl-proved) calc(var(--score) * 1%), color-mix(in oklab, var(--ink) 10%, transparent) 0);
 }
-.score__ring b { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 400 24px/1 var(--font-display); letter-spacing: -.03em; }
-.score__checks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; flex: 1; min-width: 0; }
-.score__checks li { display: grid; grid-template-columns: 14px 1fr auto; gap: var(--s-2); align-items: baseline; }
-.score__ok { color: var(--sl-proved); }
-.score__short { color: var(--sl-missing); }
-.score__detail { color: var(--muted); }
-.verdict__tips ul { display: grid; gap: var(--s-1); margin: var(--s-1) 0 0; padding-left: 18px; font-size: var(--t-small); }
+.score__ring b { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 400 26px/1 var(--font-display); letter-spacing: -.03em; }
+.fixes { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.fix { display: grid; grid-template-columns: 44px 1fr; gap: var(--s-3); align-items: start; padding: var(--s-3); border-radius: var(--r-sm); background: var(--surface); }
+.fix__gain { justify-self: start; padding: 2px 8px; border-radius: 999px; background: color-mix(in oklab, var(--sl-missing) 14%, transparent); color: var(--ink); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fix__body { display: grid; gap: 2px; min-width: 0; }
+.fix__title { font-size: 15px; font-weight: 500; }
+.fix__detail { font-size: var(--t-small); color: var(--muted); }
+.passed { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.passed li { padding: 2px 10px; border-radius: 999px; background: var(--surface); font-size: 13px; color: var(--muted); }
+.passed li span { color: var(--sl-proved); }
+.ideas { display: grid; gap: var(--s-2); margin: 0; padding-left: 20px; font-size: var(--t-small); max-width: 62ch; }
+.ideas li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Loading placeholders: the shape of what is coming, breathing slowly. */
 .skel { display: block; border-radius: 999px; background: color-mix(in oklab, var(--ink) 9%, transparent); animation: skel-breathe 1.4s ease-in-out infinite; }

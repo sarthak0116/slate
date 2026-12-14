@@ -3,17 +3,40 @@
 import type { Resume } from "@/lib/resume";
 import { TypedText } from "./TypedText";
 
-/** "Slate's read": the agent's checked summary, the checklist score and the agent's tips. While the reading
- *  pass runs it holds its place, so nothing below it jumps when it arrives. */
+const band = (total: number) => (total >= 85 ? "Strong" : total >= 70 ? "Good" : total >= 50 ? "Fair" : "Needs work");
+
+/** "Slate's read", in the order a reader acts on it: the score and what it means, the agent's summary,
+ *  the fixes worth the most points, what already passes, then the agent's ideas. While the reading pass
+ *  runs it holds its place, so nothing below it jumps when the summary arrives. */
 export function Verdict({ resume, reading, type }: { resume: Resume; reading: boolean; type: boolean }) {
   const { total, checks } = resume.score;
+  const fixes = checks.filter((c) => c.points < c.max).sort((a, b) => b.max - b.points - (a.max - a.points));
+  const passed = checks.filter((c) => c.points === c.max);
   const summary = resume.insight?.summary ?? null;
   const tips = resume.insight?.tips ?? [];
+
   return (
     <section className="verdict" aria-labelledby="verdict-h" aria-busy={reading}>
       <h2 id="verdict-h" className="chips__h">
         Slate&apos;s read
       </h2>
+
+      <div className="verdict__head">
+        <div className="score__ring" style={{ "--score": total } as React.CSSProperties} role="img" aria-label={`Score ${total} out of 100`}>
+          <b>{total}</b>
+        </div>
+        <div>
+          <p className="verdict__band">
+            {band(total)} <span className="muted">· {total} out of 100</span>
+          </p>
+          <p className="muted verdict__gain">
+            {fixes.length === 0
+              ? "Every check passes."
+              : `Fixing the ${fixes.length === 1 ? "point" : `${fixes.length} points`} below could add up to ${100 - total}.`}
+          </p>
+        </div>
+      </div>
+
       {reading ? (
         <p className="verdict__wait muted">Slate&apos;s agent is reading your resume…</p>
       ) : summary ? (
@@ -24,36 +47,46 @@ export function Verdict({ resume, reading, type }: { resume: Resume; reading: bo
         </p>
       )}
 
-      <div className="score">
-        <div className="score__ring" style={{ "--score": total } as React.CSSProperties} role="img" aria-label={`Score ${total} out of 100`}>
-          <b>{total}</b>
+      {fixes.length > 0 && (
+        <div className="verdict__block">
+          <h3 className="chips__h">Fix first</h3>
+          <ol className="fixes">
+            {fixes.map((c) => (
+              <li key={c.id} className="fix">
+                <span className="fix__gain" aria-label={`up to ${c.max - c.points} points`}>
+                  +{c.max - c.points}
+                </span>
+                <span className="fix__body">
+                  <span className="fix__title">{c.label}</span>
+                  <span className="fix__detail">{c.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
         </div>
-        <ul className="score__checks">
-          {checks.map((c) => (
-            <li key={c.id} title={c.detail}>
-              <span className={c.points === c.max ? "score__ok" : "score__short"} aria-hidden="true">
-                {c.points === c.max ? "✓" : "–"}
-              </span>
-              <span>
-                {c.label}
-                {c.points < c.max && <span className="score__detail"> {c.detail}</span>}
-              </span>
-              <span className="muted">
-                {c.points}/{c.max}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      )}
+
+      {passed.length > 0 && (
+        <div className="verdict__block">
+          <h3 className="chips__h">Already there</h3>
+          <ul className="passed">
+            {passed.map((c) => (
+              <li key={c.id} title={c.detail}>
+                <span aria-hidden="true">✓</span> {c.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {!reading && tips.length > 0 && (
-        <div className="verdict__tips">
-          <h3 className="chips__h">What would make it stronger</h3>
-          <ul>
+        <div className="verdict__block">
+          <h3 className="chips__h">Ideas from Slate&apos;s agent</h3>
+          <ol className="ideas">
             {tips.map((t, i) => (
               <li key={i}>{t}</li>
             ))}
-          </ul>
+          </ol>
         </div>
       )}
     </section>

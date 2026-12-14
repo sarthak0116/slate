@@ -343,3 +343,23 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
         ("/v1/resumes/{resume_id}/review", "post", "201"),
     ]:
         assert "schema" in paths[path][method]["responses"][status]["content"]["application/json"], path
+
+
+def test_pdf_text_returns_the_extracted_text_and_stores_nothing(client: TestClient) -> None:
+    r = client.post(
+        "/v1/resumes/pdf/text",
+        files={"file": ("resume.pdf", make_pdf(LINES), "application/pdf")},
+        headers=ASHA,
+    )
+    assert r.status_code == 200, r.text
+    assert LINES[0] in r.json()["text"]
+    assert r.headers["cache-control"] == "no-store"
+    assert client.get("/v1/resumes", headers=ASHA).json() == []
+
+
+def test_pdf_text_needs_sign_in_and_a_real_pdf(client: TestClient) -> None:
+    files = {"file": ("resume.pdf", b"not a pdf", "application/pdf")}
+    assert client.post("/v1/resumes/pdf/text", files=files).status_code == 401
+    r = client.post("/v1/resumes/pdf/text", files=files, headers=ASHA)
+    assert r.status_code == 422
+    assert "error" in r.json()

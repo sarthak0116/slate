@@ -142,6 +142,18 @@ async def create_resume_from_pdf(
     return await run_in_threadpool(_create, engine, principal, text, llm)
 
 
+class PdfText(ApiModel):
+    text: str
+
+
+@router.post("/resumes/pdf/text", response_model=PdfText)
+async def pdf_text(file: UploadFile, principal: Principal = Depends(current_user)) -> PdfText:
+    """The selectable text of the signer's own PDF, stored nowhere. The web app shows it on the paper while
+    the resume is read, then creates the resume from the text."""
+    data = await file.read()
+    return PdfText(text=await run_in_threadpool(domain.extract_pdf_text, data))
+
+
 @router.get("/resumes", response_model=list[ResumeListItem])
 def list_resumes(
     principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)

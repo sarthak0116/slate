@@ -88,3 +88,15 @@ def test_length() -> None:
 def test_first_person() -> None:
     assert check(GOOD, "voice")[:2] == (5, 5)
     assert check(GOOD + "\nI love data and my goal is growth", "voice")[0] == 0
+
+
+def test_dates_ignore_description_sentences_under_a_role() -> None:
+    text = GOOD.replace(
+        "• Built 12 dashboards used by 4 teams",
+        "Worked with the analytics team on weekly reports for store managers.\n"
+        "Helped clean the sales data every Friday before the review meeting.\n"
+        "• Built 12 dashboards used by 4 teams",
+    )
+    points, _, detail = check(text, "dates")
+    assert points == 10
+    assert detail.startswith("1 of 1 roles")
