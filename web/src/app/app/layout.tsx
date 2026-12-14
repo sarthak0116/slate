@@ -3,6 +3,7 @@ import { MeGate, MeProvider } from "@/lib/me";
 import { PinnedResumeProvider } from "@/lib/pinnedResume";
 import { AccountMenuProvider } from "@/components/app/AccountMenu";
 import { ContextBar } from "@/components/app/ContextBar";
+import { PlaceTransition } from "@/components/app/PlaceTransition";
 import { TabBar } from "@/components/app/TabBar";
 import { TopBar } from "@/components/app/TopBar";
 
@@ -22,7 +23,9 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <main className="wrap desk">
             <ContextBar />
             <div className="desk__body" id="place" tabIndex={-1}>
-              <MeGate>{children}</MeGate>
+              <MeGate>
+                <PlaceTransition>{children}</PlaceTransition>
+              </MeGate>
             </div>
           </main>
         </div>

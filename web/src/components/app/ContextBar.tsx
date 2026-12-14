@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import type { ResumeListItem } from "@/lib/resume";
 
@@ -21,7 +21,13 @@ export function ContextBar() {
           <VersionMenu list={list} current={current} onPick={pinned.pin} />
         ) : (
           <span className="ctx__value">
-            {pinned.state === "loading" ? "…" : pinned.state === "error" ? "Can't load" : "No resume yet"}
+            {pinned.state === "loading" ? (
+              <span className="skel skel--ctx" aria-label="Loading" />
+            ) : pinned.state === "error" ? (
+              "Can't load"
+            ) : (
+              "No resume yet"
+            )}
           </span>
         )}
       </div>
@@ -102,7 +108,7 @@ function VersionMenu({
               aria-checked={r.id === current.id}
               className="ctx__option"
               onClick={() => {
-                onPick(r.id);
+                startTransition(() => onPick(r.id)); // a transition, so the version change crossfades
                 setOpen(false);
                 button.current?.focus();
               }}

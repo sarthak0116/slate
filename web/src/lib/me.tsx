@@ -86,8 +86,8 @@ export function useMe(): MeState {
   return useContext(MeContext);
 }
 
-/** The place's content, shown once `/v1/me` has answered; the server error and a retry if it can't.
- *  The place is always rendered (hidden until then), so Next can still prerender and check it. */
+/** The place's content, shown while `/v1/me` answers (each place shows its own loading state and nothing private
+ *  until then); the server error and a retry if it can't. The place is always rendered, so Next can prerender it. */
 export function MeGate({ children }: { children: React.ReactNode }) {
   const me = useMe();
   return (
@@ -100,7 +100,7 @@ export function MeGate({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       )}
-      <div hidden={me.state !== "ready"}>{children}</div>
+      <div hidden={me.state === "error"}>{children}</div>
     </>
   );
 }
