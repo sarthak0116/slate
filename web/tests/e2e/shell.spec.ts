@@ -82,15 +82,36 @@ for (const viewport of SIZES) {
       await page.goto("/app/resume");
       await expect(page.getByRole("heading", { level: 1, name: "Start with your resume" })).toBeVisible({ timeout: 15_000 });
 
-      for (const place of PLACES.slice(2, 4)) {
-        await page.goto(place.path);
-        await expect(page.getByRole("heading", { level: 1, name: place.name })).toBeVisible();
-        await expect(page.getByText("Not built yet")).toBeVisible();
-      }
+      // Drafts has no agent yet.
+      await page.goto("/app/drafts");
+      await expect(page.getByRole("heading", { level: 1, name: "Drafts" })).toBeVisible();
+      await expect(page.getByText("Not built yet")).toBeVisible();
+
+      // Roles is built: the shared guest has no resume, so the sample listings show without a score
+      // and the place asks for one.
+      await page.goto("/app/roles");
+      await expect(page.getByRole("heading", { level: 1, name: "Roles" })).toBeVisible();
+      await expect(page.getByText("Not built yet")).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Open Resume" })).toBeVisible();
+      await expect(page.getByText(/^\d+ roles?$/)).toBeVisible({ timeout: 15_000 });
 
       await page.goto("/app/interview");
       await expect(page.getByRole("heading", { level: 1, name: "Interview" })).toBeVisible();
       await expect(page.getByRole("button", { name: /Create an account to use this/ })).toBeVisible();
+    });
+
+    test("Roles narrows to the words searched, and clears again", async ({ page }) => {
+      await page.goto("/app/roles");
+      const count = page.getByText(/^\d+ roles?$/);
+      await expect(count).toBeVisible({ timeout: 15_000 });
+
+      await page.getByLabel("Search").fill("zzzznothing");
+      await expect(page.getByText("No matches")).toBeVisible();
+      await expect(count).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Clear the filters" }).click();
+      await expect(count).toBeVisible();
+      await expect(page.getByLabel("Search")).toHaveValue("");
     });
 
     test("the shell says so when the API can't be reached, and retries", async ({ page }) => {
