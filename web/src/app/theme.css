@@ -827,6 +827,7 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   font-size: 14px;
   line-height: 1.7;
 }
+.paper ::selection { background: color-mix(in oklab, var(--paper-proved) 25%, transparent); color: var(--paper-ink); }
 .paper__line { min-height: 1.7em; padding: 0 var(--s-1); margin: 0 calc(-1 * var(--s-1)); border-radius: 3px; white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin: var(--s-6); }
 .paper__line.is-proved { background: color-mix(in oklab, var(--paper-proved) 12%, transparent); }
 .paper__line.is-uncertain { text-decoration: underline wavy var(--paper-missing) 1px; text-underline-offset: 4px; }

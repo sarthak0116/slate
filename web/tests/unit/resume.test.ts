@@ -8,6 +8,9 @@ import {
   reviewBody,
   reviewChanged,
   sourceLines,
+  toggleDismissed,
+  toggleRemoved,
+  typeSkill,
   type ResumeListItem,
   type ResumeSkill,
 } from "@/lib/resume";
@@ -42,6 +45,21 @@ describe("reviewBody", () => {
     d.removed.add("SQL");
     d.added.push("sql");
     expect(reviewBody(d)).toEqual({ confirm: [], remove: [], add: [], confirmed: true });
+  });
+
+  it("matches a typed name to a removed skill the way the API does: case, spacing, width, dashes", () => {
+    const d = emptyReview();
+    d.removed.add("power bi");
+    d.removed.add("ci-cd");
+    d.added.push("Power  BI", "ＣＩ‐ＣＤ");
+    expect(reviewBody(d)).toEqual({ confirm: [], remove: [], add: [], confirmed: true });
+  });
+
+  it("typing a dismissed skill counts it as the person's own instead", () => {
+    const d = emptyReview();
+    d.dismissed.add("docker");
+    d.added.push("Docker");
+    expect(reviewBody(d)).toEqual({ confirm: [], remove: [], add: ["Docker"], confirmed: true });
   });
 
   it("does not add a skill that is already found and kept", () => {
@@ -125,5 +143,41 @@ describe("nextVersion", () => {
 
   it("ignores other resumes' versions", () => {
     expect(nextVersion(list, "b")).toBe(3);
+  });
+});
+
+describe("review edits", () => {
+  it("typing a removed skill takes the removal back", () => {
+    const d = typeSkill(toggleRemoved(emptyReview(), "sql"), "SQL");
+    expect([...d.removed]).toEqual([]);
+    expect(d.added).toEqual([]); // it is a found skill again, not one the person added
+    expect(reviewBody(d, ["sql"])).toEqual({ confirm: [], remove: [], add: [], confirmed: true });
+  });
+
+  it("removing a skill again after typing its name removes it", () => {
+    let d = typeSkill(toggleRemoved(emptyReview(), "sql"), "SQL");
+    d = toggleRemoved(d, "sql");
+    expect(d.added).toEqual([]);
+    expect(reviewBody(d, ["sql"]).remove).toEqual(["sql"]);
+  });
+
+  it("dismissing a skill drops a typed copy of it", () => {
+    const d = toggleDismissed(typeSkill(emptyReview(), "Docker"), "docker");
+    expect(reviewBody(d)).toEqual({ confirm: [], remove: ["docker"], add: [], confirmed: true });
+  });
+
+  it("dismissing clears counting, and typing twice keeps one", () => {
+    const d = emptyReview();
+    d.counted.add("docker");
+    const next = typeSkill(typeSkill(toggleDismissed(d, "docker"), "git"), " Git ");
+    expect([...next.counted]).toEqual([]);
+    expect(next.added).toEqual(["git"]);
+  });
+
+  it("edits never change the draft they were given", () => {
+    const d = emptyReview();
+    toggleRemoved(d, "sql");
+    typeSkill(d, "Git");
+    expect(reviewChanged(d)).toBe(false);
   });
 });

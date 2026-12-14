@@ -108,6 +108,16 @@ for (const viewport of SIZES) {
       await expect(page.getByRole("heading", { name: "Start with your resume" })).toBeVisible();
     });
 
+    test("the context bar says so when the resume list can't load", async ({ page }) => {
+      await page.route("http://localhost:8000/v1/resumes", (route) =>
+        route.request().method() === "GET" ? answer(500, { error: { code: "internal", message: "boom" } })(route) : route.fallback(),
+      );
+      await page.goto("/app/roles");
+      const context = page.getByRole("group", { name: "Resume and role" });
+      await expect(context).toContainText("Can't load", { timeout: 15_000 });
+      await expect(context).not.toContainText("No resume yet");
+    });
+
     test("a 401 from the API signs the tab out to /signin", async ({ page }) => {
       // The shared guest's session is loaded already. No app page is open before the routes are set,
       // so no earlier page can sign the tab out under this navigation.

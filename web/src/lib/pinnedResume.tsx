@@ -61,10 +61,12 @@ export function PinnedResumeProvider({ children }: { children: React.ReactNode }
     const fresh = () => mine === seq.current && userRef.current === forUser;
     const forToken = tokenRef.current;
     if (!forToken) return;
+    // Pin the new version before asking for the list, so a retry after a failed load still lands on it.
+    if (pinId) writeStored(forUser, pinId);
     try {
       const list = await apiFetch<ResumeListItem[]>("/v1/resumes", forToken);
       if (!fresh()) return; // a newer load, or another person, has taken over
-      const pinnedId = pickPinned(list, pinId ?? readStored(forUser));
+      const pinnedId = pickPinned(list, readStored(forUser));
       writeStored(forUser, pinnedId);
       setLoaded({ userId: forUser, list, pinnedId });
     } catch {

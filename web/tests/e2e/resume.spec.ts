@@ -5,7 +5,8 @@ const SIZES = [
   { width: 390, height: 844 },
 ];
 
-// Windows line endings on purpose: the highlighted line must still be the one the API names.
+// Windows line endings, though a textarea turns them into "\n" before they are sent: the API never sees "\r"
+// from this test. The unit test "keeps \r on lines so indexes match the API" covers that case.
 const RESUME = [
   "Priya Raman",
   "Skills: Python, SQL, Excel, Tableau",
@@ -79,7 +80,21 @@ for (const viewport of SIZES) {
       await page.getByRole("button", { name: "Remove tableau" }).click();
       await page.getByLabel("Skill to add").fill("Git");
       await page.getByRole("button", { name: "Add", exact: true }).click();
+      // The save lands but the version list then fails to load: "Try again" must still land on v2.
+      let failList = true;
+      await page.route("http://localhost:8000/v1/resumes", (route) => {
+        if (!failList || route.request().method() !== "GET") return route.fallback();
+        failList = false;
+        return route.fulfill({
+          status: 500,
+          headers: { "Access-Control-Allow-Origin": "http://localhost:3000" },
+          json: { error: { code: "internal", message: "boom" } },
+        });
+      });
       await page.getByRole("button", { name: "Save as v2" }).click();
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("can't load your resume", SLOW);
+      await expect(context(page)).toContainText("Can't load");
+      await page.getByRole("main").getByRole("button", { name: "Try again" }).click();
 
       await expect(context(page)).toContainText("v2", SLOW);
       await expect(found(page).getByRole("button", { name: /^git/i })).toContainText("you said so");

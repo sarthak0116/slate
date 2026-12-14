@@ -64,25 +64,37 @@ export function emptyReview(): ReviewDraft {
   return { removed: new Set(), counted: new Set(), dismissed: new Set(), added: [] };
 }
 
-/** The `POST /v1/resumes/{id}/review` body. `found` is the version's found skills, so re-adding one is a no-op.
- *  Never sends a skill in both `remove` and `add`, which the API refuses as `conflicting_review`. */
-export function reviewBody(d: ReviewDraft, found: string[] = []): ReviewBody {
-  const key = (s: string) => s.trim().toLowerCase();
-  const typed = d.added.map((s) => s.trim()).filter(Boolean);
-  const typedKeys = new Set(typed.map(key));
+/** A skill name compared the way the API compares them (`normalize` in api/slate/domain/skills.py):
+ *  NFKC, case-folded, Unicode dashes as "-", whitespace runs as one space. The API's alias catalog
+ *  ("postgres" for "postgresql") is not mirrored here. */
+export function skillKey(s: string): string {
+  return s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u2010-\u2015]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
-  // Typing a removed skill's name keeps it; a dismissed skill stays dismissed even if it was also counted.
-  const removed = [...d.removed].filter((s) => !typedKeys.has(key(s)));
-  const remove = [...new Set([...removed, ...d.dismissed])].sort();
-  const removeKeys = new Set(remove.map(key));
-  const keptFound = new Set(found.map(key).filter((k) => !removeKeys.has(k)));
-  const reAdded = new Set([...d.removed].map(key).filter((k) => typedKeys.has(k)));
+/** The `POST /v1/resumes/{id}/review` body. `found` is the version's found skills, so re-adding one is a no-op.
+ *  Typing a removed or dismissed skill's name takes it back, so no skill goes in both `remove` and `add`
+ *  (which the API refuses as `conflicting_review`). */
+export function reviewBody(d: ReviewDraft, found: string[] = []): ReviewBody {
+  const typed = d.added.map((s) => s.trim()).filter(Boolean);
+  const typedKeys = new Set(typed.map(skillKey));
+
+  // A dismissed skill stays dismissed even if it was also counted, unless its name is typed.
+  const remove = [...new Set([...d.removed, ...d.dismissed])].filter((s) => !typedKeys.has(skillKey(s))).sort();
+  const removeKeys = new Set(remove.map(skillKey));
+  const keptFound = new Set(found.map(skillKey).filter((k) => !removeKeys.has(k)));
+  // A removed found skill typed again is simply kept: it is already on the version.
+  const reKept = new Set([...d.removed].map(skillKey).filter((k) => typedKeys.has(k)));
 
   const add: string[] = [];
   const seen = new Set<string>();
   for (const s of [...[...d.counted].filter((c) => !d.dismissed.has(c)), ...typed]) {
-    const k = key(s);
-    if (seen.has(k) || removeKeys.has(k) || keptFound.has(k) || reAdded.has(k)) continue;
+    const k = skillKey(s);
+    if (seen.has(k) || removeKeys.has(k) || keptFound.has(k) || reKept.has(k)) continue;
     seen.add(k);
     add.push(s);
   }
@@ -111,4 +123,62 @@ export function isSelfReported(s: ResumeSkill): boolean {
 /** The number a review will get: the API numbers it after the lineage's newest version. */
 export function nextVersion(list: ResumeListItem[], rootId: string): number {
   return Math.max(0, ...list.filter((r) => r.rootId === rootId).map((r) => r.version)) + 1;
+}
+
+function copyReview(d: ReviewDraft): ReviewDraft {
+  return { removed: new Set(d.removed), counted: new Set(d.counted), dismissed: new Set(d.dismissed), added: [...d.added] };
+}
+
+const dropTyped = (d: ReviewDraft, skill: string) => {
+  d.added = d.added.filter((a) => skillKey(a) !== skillKey(skill));
+};
+
+/** Taps on a found skill: remove it, or take the removal back. Removing also drops a typed copy of it. */
+export function toggleRemoved(d: ReviewDraft, skill: string): ReviewDraft {
+  const next = copyReview(d);
+  if (next.removed.delete(skill)) return next;
+  next.removed.add(skill);
+  dropTyped(next, skill);
+  return next;
+}
+
+/** "Count it, I said so" on an uncertain skill (toggles; clears a dismissal). */
+export function toggleCounted(d: ReviewDraft, skill: string): ReviewDraft {
+  const next = copyReview(d);
+  next.dismissed.delete(skill);
+  if (!next.counted.delete(skill)) next.counted.add(skill);
+  return next;
+}
+
+/** "Dismiss" on an uncertain skill (toggles; clears counting and drops a typed copy of it). */
+export function toggleDismissed(d: ReviewDraft, skill: string): ReviewDraft {
+  const next = copyReview(d);
+  next.counted.delete(skill);
+  if (next.dismissed.delete(skill)) return next;
+  next.dismissed.add(skill);
+  dropTyped(next, skill);
+  return next;
+}
+
+/** A skill typed in. Its name takes back a removal or dismissal of the same skill; a repeat is ignored. */
+export function typeSkill(d: ReviewDraft, typed: string): ReviewDraft {
+  const skill = typed.trim();
+  if (!skill) return d;
+  const next = copyReview(d);
+  const k = skillKey(skill);
+  const unremoved = [...next.removed].filter((s) => skillKey(s) === k);
+  if (unremoved.length > 0) {
+    unremoved.forEach((s) => next.removed.delete(s)); // a found skill again, not one the person added
+    return next;
+  }
+  for (const s of [...next.dismissed]) if (skillKey(s) === k) next.dismissed.delete(s);
+  if (!next.added.some((a) => skillKey(a) === k)) next.added.push(skill);
+  return next;
+}
+
+/** Drops one typed skill. */
+export function untypeSkill(d: ReviewDraft, typed: string): ReviewDraft {
+  const next = copyReview(d);
+  next.added = next.added.filter((a) => a !== typed);
+  return next;
 }

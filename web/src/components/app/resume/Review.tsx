@@ -2,7 +2,19 @@
 
 import { useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
-import { emptyReview, isSelfReported, reviewBody, reviewChanged, type ReviewDraft, type Resume } from "@/lib/resume";
+import {
+  emptyReview,
+  isSelfReported,
+  reviewBody,
+  reviewChanged,
+  toggleCounted,
+  toggleDismissed,
+  toggleRemoved,
+  typeSkill,
+  untypeSkill,
+  type ReviewDraft,
+  type Resume,
+} from "@/lib/resume";
 
 /** Skill review: remove, count or dismiss, add. Saving makes the next version; this one stays as it was. */
 export function Review({
@@ -26,27 +38,8 @@ export function Review({
   const found = resume.skills.map((s) => s.skill);
   const next = nextVersion;
 
-  // Each change copies the draft, so React sees a new value.
-  const change = (edit: (d: ReviewDraft) => void) =>
-    setDraft((d) => {
-      const copy: ReviewDraft = {
-        removed: new Set(d.removed),
-        counted: new Set(d.counted),
-        dismissed: new Set(d.dismissed),
-        added: [...d.added],
-      };
-      edit(copy);
-      return copy;
-    });
-
-  const toggle = (set: Set<string>, skill: string) => (set.has(skill) ? set.delete(skill) : set.add(skill));
-
   const add = () => {
-    const skill = typed.trim();
-    if (!skill) return;
-    change((d) => {
-      if (!d.added.some((a) => a.trim().toLowerCase() === skill.toLowerCase())) d.added.push(skill);
-    });
+    setDraft((d) => typeSkill(d, typed));
     setTyped("");
   };
 
@@ -62,12 +55,16 @@ export function Review({
       });
       await onSaved(saved);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Try again.");
+      if (err instanceof ApiError && err.code === "conflicting_review") {
+        // The API knows aliases ("Postgres" is postgresql) that this page cannot match.
+        setError("A skill you typed is another name for one you removed or dismissed. Keep one of the two.");
+      } else {
+        setError(err instanceof ApiError ? err.message : "Something went wrong. Try again.");
+      }
       setSaving(false);
     }
   };
 
-  const typedKeys = new Set(draft.added.map((a) => a.trim().toLowerCase()));
 
   return (
     <div className="resume__side">
@@ -83,7 +80,7 @@ export function Review({
         <p className="chips__hint">Tap a skill to remove it.</p>
         <ul className="chips__list">
           {resume.skills.map((s) => {
-            const removed = draft.removed.has(s.skill) && !typedKeys.has(s.skill.toLowerCase());
+            const removed = draft.removed.has(s.skill);
             return (
               <li key={s.skill}>
                 <button
@@ -92,7 +89,7 @@ export function Review({
                   data-removed={removed || undefined}
                   aria-pressed={removed}
                   aria-label={removed ? `${s.skill}, removed` : `Remove ${s.skill}`}
-                  onClick={() => change((d) => toggle(d.removed, s.skill))}
+                  onClick={() => setDraft((d) => toggleRemoved(d, s.skill))}
                 >
                   <i className="chip__dot" aria-hidden="true" />
                   {s.skill}
@@ -121,12 +118,7 @@ export function Review({
                     type="button"
                     className="review__choice"
                     aria-pressed={draft.counted.has(u.skill)}
-                    onClick={() =>
-                      change((d) => {
-                        d.dismissed.delete(u.skill);
-                        toggle(d.counted, u.skill);
-                      })
-                    }
+                    onClick={() => setDraft((d) => toggleCounted(d, u.skill))}
                   >
                     Count it, I said so
                   </button>
@@ -134,12 +126,7 @@ export function Review({
                     type="button"
                     className="review__choice"
                     aria-pressed={draft.dismissed.has(u.skill)}
-                    onClick={() =>
-                      change((d) => {
-                        d.counted.delete(u.skill);
-                        toggle(d.dismissed, u.skill);
-                      })
-                    }
+                    onClick={() => setDraft((d) => toggleDismissed(d, u.skill))}
                   >
                     Dismiss
                   </button>
@@ -181,7 +168,7 @@ export function Review({
                   type="button"
                   className="chip chip--added"
                   aria-label={`Don't add ${a}`}
-                  onClick={() => change((d) => void (d.added = d.added.filter((x) => x !== a)))}
+                  onClick={() => setDraft((d) => untypeSkill(d, a))}
                 >
                   + {a}
                   <span className="chip__note">you said so</span>
