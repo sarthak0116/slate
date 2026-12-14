@@ -23,6 +23,11 @@ def list_listings(session: Session) -> tuple[StoredListing, ...]:
     return tuple(StoredListing(row.id, _listing(row)) for row in rows)
 
 
+def get(session: Session, job_id: uuid.UUID) -> StoredListing | None:
+    row = session.get(Job, job_id)
+    return None if row is None else StoredListing(row.id, _listing(row))
+
+
 def _listing(row: Job) -> Listing:
     return Listing(
         source=row.source,
