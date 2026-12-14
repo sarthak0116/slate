@@ -78,7 +78,11 @@ for (const viewport of SIZES) {
         ),
       ).toBeVisible();
 
-      for (const place of PLACES.slice(1, 4)) {
+      // Resume is built (resume.spec.ts); the shared guest has none, so it opens on the form.
+      await page.goto("/app/resume");
+      await expect(page.getByRole("heading", { level: 1, name: "Start with your resume" })).toBeVisible({ timeout: 15_000 });
+
+      for (const place of PLACES.slice(2, 4)) {
         await page.goto(place.path);
         await expect(page.getByRole("heading", { level: 1, name: place.name })).toBeVisible();
         await expect(page.getByText("Not built yet")).toBeVisible();
