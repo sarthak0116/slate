@@ -107,3 +107,8 @@ export function pinKey(userId: string): string {
 export function isSelfReported(s: ResumeSkill): boolean {
   return s.source === "user_statement";
 }
+
+/** The number a review will get: the API numbers it after the lineage's newest version. */
+export function nextVersion(list: ResumeListItem[], rootId: string): number {
+  return Math.max(0, ...list.filter((r) => r.rootId === rootId).map((r) => r.version)) + 1;
+}

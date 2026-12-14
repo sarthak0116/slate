@@ -739,10 +739,11 @@ button.menu__row:hover, button.menu__row:focus-visible { background: var(--surfa
 .ctx__rule { width: 1px; height: 20px; flex: none; background: var(--line-strong); }
 
 /* The pinned resume's version menu. It drops into the desk, so it sits above the place. */
+.ctx__item:has(.ctx__menu) { align-items: center; }
 .ctx__menu { position: relative; min-width: 0; z-index: 5; }
 .ctx__pick {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--s-2);
   max-width: 100%;
   min-height: 44px;
@@ -798,6 +799,119 @@ button.menu__row:hover, button.menu__row:focus-visible { background: var(--surfa
 /* What is not there yet: a dashed outline of where it will be. */
 .sheet-outline { aspect-ratio: 3 / 4; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); }
 
+/* Resume: the paper beside its skills. Paper stays paper in both themes, so its colours are fixed. */
+.resume {
+  --paper: #f8fafc;
+  --paper-ink: #141414;
+  --paper-muted: #4a5068;
+  --paper-proved: #0f5257;
+  --paper-missing: #b23a3a;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+  padding: 40px var(--s-6) var(--s-7);
+}
+html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
+
+.paper {
+  position: sticky;
+  top: var(--s-5);
+  max-height: calc(100dvh - 220px);
+  overflow-y: auto;
+  padding: var(--s-6) 36px;
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--paper-ink) 8%, transparent), 0 18px 40px -28px color-mix(in oklab, var(--paper-ink) 45%, transparent);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.paper__line { min-height: 1.7em; padding: 0 var(--s-1); margin: 0 calc(-1 * var(--s-1)); border-radius: 3px; white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin: var(--s-6); }
+.paper__line.is-proved { background: color-mix(in oklab, var(--paper-proved) 12%, transparent); }
+.paper__line.is-uncertain { text-decoration: underline wavy var(--paper-missing) 1px; text-underline-offset: 4px; }
+.paper__line.is-selected { background: color-mix(in oklab, var(--paper-proved) 26%, transparent); box-shadow: inset 2px 0 0 var(--paper-proved); }
+.paper__line.is-uncertain.is-selected { background: color-mix(in oklab, var(--paper-missing) 16%, transparent); box-shadow: inset 2px 0 0 var(--paper-missing); }
+
+.resume__empty { display: grid; place-items: center; aspect-ratio: auto; min-height: 420px; padding: var(--s-6); text-align: center; color: var(--muted); }
+.resume__side { display: grid; align-content: start; justify-items: start; gap: var(--s-4); min-width: 0; }
+.resume__side > .muted { margin-top: calc(-1 * var(--s-2)); }
+.resume__note { font-size: var(--t-small); color: var(--muted); max-width: 48ch; }
+.resume__error { display: grid; justify-items: start; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); background: color-mix(in oklab, var(--sl-missing) 12%, transparent); font-size: var(--t-small); }
+.resume .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.resume__text {
+  width: 100%;
+  min-height: 220px;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/1.5 var(--font-text);
+  resize: vertical;
+}
+.resume__text:focus-visible, .review__input:focus-visible { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent); }
+.resume__side .field { width: 100%; }
+
+/* Two-way choice: upload or paste. */
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+.seg__opt { min-height: 40px; padding: 0 var(--s-4); border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: var(--t-small); cursor: pointer; }
+.seg__opt[aria-checked="true"] { background: var(--ink); color: var(--bg); }
+
+.drop { position: relative; display: grid; place-items: center; width: 100%; min-height: 120px; padding: var(--s-5); border: 1.5px dashed var(--line-strong); border-radius: var(--r-sm); color: var(--muted); text-align: center; cursor: pointer; }
+.drop[data-dragging], .drop:hover { border-color: var(--action); color: var(--ink); }
+.drop:focus-within { border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent); }
+.drop__input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.drop__file { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+
+/* Skill chips: teal dot when a line proves it, red when Slate did not count it. */
+.chips { display: grid; gap: var(--s-2); width: 100%; }
+.chips__h { font-size: var(--t-label); font-weight: 500; color: var(--muted); }
+.chips__hint, .chips__none { font-size: var(--t-small); color: var(--muted); }
+.chips__list { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: 0; margin: 0; list-style: none; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-small);
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--line-strong); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.chip__dot { width: 7px; height: 7px; flex: none; border-radius: 999px; background: var(--sl-proved); }
+.chip--uncertain .chip__dot { background: var(--sl-missing); }
+.chip__note { font-size: var(--t-label); opacity: .75; }
+.chip[data-removed] { background: var(--bg); color: var(--muted); text-decoration: line-through; opacity: .7; }
+.chip--added { border: 1px dashed var(--line-strong); background: none; }
+.chip--static { cursor: default; }
+.chip--static:hover { border-color: transparent; }
+.chips__detail { display: grid; gap: var(--s-1); width: 100%; padding: var(--s-3) var(--s-4); border-left: 2px solid var(--sl-proved); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--bg); font-size: var(--t-small); overflow-wrap: anywhere; }
+
+.review__uncertain { display: grid; gap: var(--s-2); padding: 0; margin: 0; list-style: none; }
+.review__uncertain li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.review__pair { display: inline-flex; gap: var(--s-1); }
+.review__choice { min-height: 36px; padding: 0 var(--s-3); border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: var(--t-small); cursor: pointer; }
+.review__choice[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.review__add { display: flex; gap: var(--s-2); width: 100%; }
+.review__input { flex: 1; min-width: 0; height: 40px; padding: 0 var(--s-4); border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: var(--t-small); }
+
+@media (max-width: 1023px) {
+  .resume { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
+  .resume > .paper, .resume > .resume__empty { order: 2; position: static; max-height: none; }
+  .resume__empty { aspect-ratio: auto; min-height: 120px; }
+}
+@media (max-width: 639px) {
+  .resume { padding: var(--s-6) var(--s-4) var(--s-5); }
+  .paper { padding: var(--s-5) var(--s-4); font-size: 13px; }
+}
+
 /* Home: three columns, the paper in the middle. */
 .home { padding: 40px var(--s-6) var(--s-7); }
 .home__cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px minmax(0, 1fr); gap: 40px; }
@@ -807,8 +921,6 @@ button.menu__row:hover, button.menu__row:focus-visible { background: var(--surfa
 
 /* A place: the outline of its main object, then its words. */
 .place { display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; padding: 40px var(--s-6) var(--s-7); }
-.place--object { grid-template-columns: 380px minmax(0, 1fr); }
-.place__outline { display: grid; place-items: center; color: var(--muted); }
 .place__words { display: grid; align-content: start; justify-items: start; gap: var(--s-4); }
 .place__text { max-width: 56ch; color: var(--muted); }
 .place__words .btn { margin-top: var(--s-2); }
@@ -830,11 +942,6 @@ button.menu__row:hover, button.menu__row:focus-visible { background: var(--surfa
 
 .lock:hover { color: var(--ink); }
 .lock svg { width: 14px; height: 14px; flex: none; }
-
-@media (max-width: 1023px) {
-  .place--object { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
-  .place__outline { aspect-ratio: auto; min-height: 78px; }
-}
 
 /* Phone: the desk runs edge to edge, the context line is one row, and the places move to a bottom tab bar. */
 @media (max-width: 639px) {
@@ -867,5 +974,5 @@ button.menu__row:hover, button.menu__row:focus-visible { background: var(--surfa
   .home__first { grid-column: auto; aspect-ratio: auto; padding: var(--s-5); }
   .home__note { max-width: none; text-align: left; }
 
-  .place, .place--object { gap: var(--s-6); padding: var(--s-6) var(--s-4) var(--s-5); }
+  .place { gap: var(--s-6); padding: var(--s-6) var(--s-4) var(--s-5); }
 }

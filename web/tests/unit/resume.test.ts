@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   emptyReview,
   isSelfReported,
+  nextVersion,
   pickPinned,
   pinKey,
   reviewBody,
@@ -109,4 +110,20 @@ it("isSelfReported is true only for user statements", () => {
   const skill = (source: ResumeSkill["source"]) => ({ source }) as ResumeSkill;
   expect(isSelfReported(skill("user_statement"))).toBe(true);
   expect(isSelfReported(skill("skills_list"))).toBe(false);
+});
+
+describe("nextVersion", () => {
+  const list = [
+    { id: "b2", rootId: "b", version: 2 },
+    { id: "a3", rootId: "a", version: 3 },
+    { id: "a1", rootId: "a", version: 1 },
+  ] as ResumeListItem[];
+
+  it("numbers after the lineage's newest version, not the one being viewed", () => {
+    expect(nextVersion(list, "a")).toBe(4);
+  });
+
+  it("ignores other resumes' versions", () => {
+    expect(nextVersion(list, "b")).toBe(3);
+  });
 });
