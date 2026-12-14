@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from slate.llm.client import FakeLLM, GeminiClient, LLMUnavailable, make_llm_client
+from slate.llm.client import FakeLLM, GeminiClient, LLMTimeout, LLMUnavailable, make_llm_client
 from slate.settings import Settings
 
 FAKE_KEY = "test-key-not-real"
@@ -119,3 +119,13 @@ def test_key_makes_gemini_client() -> None:
 
 def test_default_model_is_flash() -> None:
     assert "flash" in settings().gemini_model
+
+
+def test_a_timeout_is_marked_as_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(urllib.request, "urlopen", Recorder(TimeoutError("timed out")))
+    with pytest.raises(LLMTimeout):
+        GeminiClient(api_key=FAKE_KEY, model="m").generate_json("hello")
+
+
+def test_resume_model_has_its_own_setting() -> None:
+    assert settings().gemini_resume_model == "gemini-3.5-flash-lite"

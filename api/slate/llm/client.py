@@ -17,6 +17,10 @@ class LLMUnavailable(Exception):
     """No key, timeout, HTTP error or unusable reply. Never carries the API key."""
 
 
+class LLMTimeout(LLMUnavailable):
+    """The model did not answer in time. Retrying would only double the wait."""
+
+
 class LLMClient(Protocol):
     def generate_json(self, prompt: str) -> dict[str, object]: ...
 
@@ -67,6 +71,8 @@ class GeminiClient:
             data = json.loads(raw)
             reply = json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
         except (OSError, http.client.HTTPException) as exc:
+            if isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError):
+                raise LLMTimeout("Gemini did not answer in time") from None
             raise LLMUnavailable(f"Gemini request failed: {exc}") from None
         except (ValueError, LookupError, TypeError, RecursionError):
             raise LLMUnavailable("Gemini reply was not usable JSON") from None
@@ -75,8 +81,8 @@ class GeminiClient:
         return reply
 
 
-def make_llm_client(settings: Settings) -> LLMClient | None:
+def make_llm_client(settings: Settings, model: str | None = None) -> LLMClient | None:
     key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else ""
     if not key:
         return None
-    return GeminiClient(api_key=key, model=settings.gemini_model)
+    return GeminiClient(api_key=key, model=model or settings.gemini_model)

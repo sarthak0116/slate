@@ -130,7 +130,7 @@ def get_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
 
 def get_resume_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
     """The model for resume extraction, kept apart from drafting's so each can be swapped alone."""
-    return make_llm_client(settings)
+    return make_llm_client(settings, settings.gemini_resume_model)
 
 
 def get_jwks(request: Request, settings: Settings = Depends(get_settings)) -> JwksSource | None:

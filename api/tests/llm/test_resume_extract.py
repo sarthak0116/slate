@@ -1,5 +1,5 @@
 from slate.domain.resume import Education, Experience, parse_text
-from slate.llm.client import FakeLLM, LLMUnavailable
+from slate.llm.client import FakeLLM, LLMTimeout, LLMUnavailable
 from slate.llm.resume_extract import MAX_MODEL_CHARS, build_prompt, extract_with_model, merge
 
 RESUME = "\n".join(
@@ -170,3 +170,35 @@ def test_merge_does_not_list_a_counted_skill_as_uncertain() -> None:
     merged = merge(parsed, found)
     assert "python" in [s.skill for s in merged.skills]
     assert "python" not in [u.skill for u in merged.uncertain_skills]
+
+
+def test_a_skill_named_with_a_doubtful_word_is_not_uncertain() -> None:
+    text = RESUME + "\nTrained scikit-learn models for churn prediction"
+    found = run({"skills": [skill("scikit-learn", "Trained scikit-learn models")]}, text)
+    assert [s.skill for s in found.skills] == ["scikit-learn"]
+    assert found.uncertain == ()
+
+
+def test_retries_once_after_a_quick_failure() -> None:
+    llm = FakeLLM([LLMUnavailable("503"), {"skills": [skill("pandas", "cleaned data with pandas")]}])
+    assert [s.skill for s in extract_with_model(RESUME, llm).skills] == ["pandas"]
+
+
+def test_does_not_retry_after_a_timeout() -> None:
+    llm = FakeLLM([LLMTimeout("timed out"), {"skills": []}])
+    try:
+        extract_with_model(RESUME, llm)
+    except LLMUnavailable:
+        assert len(llm.prompts) == 1
+        return
+    raise AssertionError("expected LLMUnavailable")
+
+
+def test_gives_up_after_two_failures() -> None:
+    llm = FakeLLM([LLMUnavailable("503"), LLMUnavailable("503"), {}])
+    try:
+        extract_with_model(RESUME, llm)
+    except LLMUnavailable:
+        assert len(llm.prompts) == 2
+        return
+    raise AssertionError("expected LLMUnavailable")

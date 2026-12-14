@@ -17,7 +17,7 @@ from slate.domain.skills import (
     is_uncertain_phrase,
     normalize,
 )
-from slate.llm.client import LLMClient
+from slate.llm.client import LLMClient, LLMTimeout, LLMUnavailable
 
 MAX_MODEL_CHARS = 30_000
 MAX_SKILLS = 64
@@ -63,7 +63,13 @@ def build_prompt(text: str) -> str:
 def extract_with_model(text: str, llm: LLMClient) -> ModelExtraction:
     """Verified proposals from the model. Raises LLMUnavailable on any model failure."""
     clean = strip_template_tips(text)
-    reply = llm.generate_json(build_prompt(clean))
+    prompt = build_prompt(clean)
+    try:
+        reply = llm.generate_json(prompt)
+    except LLMTimeout:
+        raise
+    except LLMUnavailable:
+        reply = llm.generate_json(prompt)  # one retry: a busy or garbled reply often clears at once
     source = normalize(clean)
 
     def quoted(item: dict[str, object]) -> str | None:
@@ -80,7 +86,9 @@ def extract_with_model(text: str, llm: LLMClient) -> ModelExtraction:
         key = canonical_skill(name)
         if not key or key in skills or key in uncertain:
             continue
-        if item.get("uncertain") is True or is_uncertain_phrase(quote):
+        # The skill's own name cannot make it doubtful ("scikit-learn" holds "learn").
+        rest = re.sub(re.escape(name), " ", quote, flags=re.I)
+        if item.get("uncertain") is True or is_uncertain_phrase(rest):
             uncertain[key] = UncertainSkill(key, "model_quote", quote, UNCERTAIN_REASON)
         elif len(skills) < MAX_SKILLS:
             skills[key] = SkillEvidence(key, "model_quote", quote)
