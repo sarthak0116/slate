@@ -1,3 +1,5 @@
+import threading
+import time
 import uuid
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -18,6 +20,35 @@ class Principal:
     id: uuid.UUID
     email: str | None
     is_anonymous: bool
+
+
+RECENT_USERS_SECONDS = 300.0
+RECENT_USERS_MAX = 10_000
+
+
+class RecentUsers:
+    """Who this process upserted lately, so a burst of requests writes the users row once.
+
+    Keyed by the whole principal: a guest who adds an email or becomes an account is written again.
+    """
+
+    def __init__(self) -> None:
+        self._at: dict[Principal, float] = {}
+        self._lock = threading.Lock()
+
+    def seen(self, principal: Principal, now: float) -> bool:
+        with self._lock:
+            at = self._at.get(principal)
+        return at is not None and now - at < RECENT_USERS_SECONDS
+
+    def record(self, principal: Principal, now: float) -> None:
+        with self._lock:
+            if len(self._at) >= RECENT_USERS_MAX:
+                self._at.clear()
+            self._at[principal] = now
+
+    def __len__(self) -> int:
+        return len(self._at)
 
 
 class JwksSource(Protocol):
@@ -113,6 +144,10 @@ def current_user(
     if scheme.lower() != "bearer" or not token:
         raise _unauthorized()
     principal = verify_token(token, settings, jwks)
+    recent = _recent_users(request)
+    now = time.monotonic()
+    if recent.seen(principal, now):
+        return principal
     statement = insert(User).values(
         id=principal.id, email=principal.email, is_anonymous=principal.is_anonymous
     )
@@ -126,7 +161,16 @@ def current_user(
     )
     with session_scope(engine) as session:
         session.execute(statement)
+    recent.record(principal, now)
     return principal
+
+
+def _recent_users(request: Request) -> RecentUsers:
+    state = request.app.state
+    recent: RecentUsers | None = getattr(state, "recent_users", None)
+    if recent is None:
+        recent = state.recent_users = RecentUsers()
+    return recent
 
 
 def require_account(principal: Principal = Depends(current_user)) -> Principal:
