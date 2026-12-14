@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from slate.api.app import create_app
 from slate.api.errors import ApiError
+from slate.domain.errors import DomainError
 
 
 class Body(BaseModel):
@@ -24,6 +25,10 @@ def make_app() -> FastAPI:
     @app.get("/v1/test/api-error")
     def api_error() -> None:
         raise ApiError(409, "conflict_x", "Msg.")
+
+    @app.get("/v1/test/domain-error")
+    def domain_error() -> None:
+        raise DomainError("resume_too_short", "Resume text is too short.")
 
     return app
 
@@ -70,3 +75,10 @@ def test_api_error() -> None:
     r = client.get("/v1/test/api-error")
     assert r.status_code == 409
     assert r.json() == {"error": {"code": "conflict_x", "message": "Msg."}}
+
+
+def test_domain_error() -> None:
+    r = client.get("/v1/test/domain-error")
+    assert r.status_code == 422
+    assert r.json() == {"error": {"code": "resume_too_short", "message": "Resume text is too short."}}
+    assert r.headers["cache-control"] == "no-store"
