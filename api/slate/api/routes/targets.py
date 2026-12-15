@@ -238,7 +238,7 @@ class FixOut(ApiModel):
 
 
 class FitCheckOut(ApiModel):
-    verdict: Literal["not_yet", "stretch", "worth_applying", "strong_fit"]
+    verdict: Literal["not_yet", "stretch", "worth_applying", "strong_fit", "unclear"]
     minimum_met: int
     minimum_total: int
     preferred_met: int

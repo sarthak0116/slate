@@ -11,7 +11,7 @@ from typing import Any
 
 from slate.feeds.normalize import html_to_text
 from slate.links.safe_fetch import safe_fetch
-from slate.links.types import PASTE_INSTEAD, FetchedPage, LinkError, ReadPosting
+from slate.links.types import REFUSED_SITE, FetchedPage, LinkError, ReadPosting
 
 Fetch = Callable[[str], FetchedPage]
 
@@ -23,7 +23,7 @@ BLOCKED_SITES = (
     "glassdoor.co.in",
     "instahyre.com",
 )
-BLOCKED_MESSAGE = f"This site doesn't allow other apps to read its pages. {PASTE_INSTEAD}"
+BLOCKED_MESSAGE = REFUSED_SITE
 
 
 def _host(url: str) -> str:
@@ -216,12 +216,27 @@ def _generic(url: str, page: FetchedPage, site: str) -> ReadPosting:
     return _posting(job.get("title"), company, _place(job.get("jobLocation")), url, text, site)
 
 
-def read_link(url: str, fetch: Fetch = safe_fetch) -> ReadPosting:
-    """The posting behind a job link, or LinkError. Never follows a refused site."""
+def allowed_host(host: str) -> bool:
+    return not any(_on(host.lower(), blocked) for blocked in BLOCKED_SITES)
+
+
+def _fetch_allowed(url: str) -> FetchedPage:
+    return safe_fetch(url, allow_host=allowed_host)
+
+
+def read_link(url: str, fetch: Fetch = _fetch_allowed) -> ReadPosting:
+    """The posting behind a job link, or LinkError. Never contacts or reads a refused site, also when a
+    link redirects there."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        parts.port  # noqa: B018 - raises ValueError on a malformed port or bracket
+    except ValueError:
+        raise LinkError.not_allowed() from None
     host = _host(url)
-    if any(_on(host, blocked) for blocked in BLOCKED_SITES):
+    if not host or any(c.isspace() for c in url):
+        raise LinkError.not_allowed()
+    if not allowed_host(host):
         raise LinkError.not_allowed(BLOCKED_MESSAGE)
-    parts = urllib.parse.urlsplit(url)
     path = parts.path
     if _on(host, "amazon.jobs"):
         return _amazon(url, parts, fetch)
@@ -239,4 +254,6 @@ def read_link(url: str, fetch: Fetch = safe_fetch) -> ReadPosting:
     if host == "apply.careers.microsoft.com" and ms:
         return _microsoft(url, ms.group(1), fetch)
     page = fetch(url)
+    if not allowed_host(_host(page.url)):
+        raise LinkError.not_allowed(BLOCKED_MESSAGE)
     return _generic(page.url, page, _host(page.url) or host)

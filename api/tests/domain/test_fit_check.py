@@ -142,7 +142,7 @@ def test_note_is_the_honesty_line() -> None:
 def test_model_requirement_without_skills_or_years_is_unknown() -> None:
     req = Requirements((Requirement("minimum", "Team player", "Team player", ()),), None, None, "model")
     fit = check_fit(parse_text(RESUME), RESUME, req, (), LEARNING)
-    assert fit.checked[0].mark == "unknown" and fit.minimum_total == 0 and fit.verdict == "strong_fit"
+    assert fit.checked[0].mark == "unknown" and fit.minimum_total == 0 and fit.verdict == "unclear"
 
 
 def test_or_lists_need_only_one_skill() -> None:
@@ -160,3 +160,13 @@ def test_learn_fix_wording_when_no_other_role_asks() -> None:
     fit = check("Basic Qualifications\n- Python\n- Docker\n")
     (learn,) = [f for f in fit.fixes if f.kind == "learn"]
     assert learn.detail == "Required here. No other role in Slate asks for it yet."
+
+
+def test_nothing_checkable_is_unclear_not_a_fit() -> None:
+    fit = check("A friendly team. Apply soon.")
+    assert (fit.verdict, fit.minimum_total, fit.preferred_total) == ("unclear", 0, 0)
+
+
+def test_no_minimum_items_is_never_strong_fit() -> None:
+    fit = check("Preferred Qualifications\n- Python\n- SQL\n")
+    assert fit.minimum_total == 0 and fit.verdict == "worth_applying"

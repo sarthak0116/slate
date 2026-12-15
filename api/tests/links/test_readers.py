@@ -126,3 +126,22 @@ def test_broken_api_json_is_unreadable() -> None:
     with pytest.raises(LinkError) as err:
         read_link("https://www.amazon.jobs/en/jobs/1/x", fetch=fetch)
     assert err.value.code == "link_unreadable"
+
+
+def test_a_page_that_ends_on_a_refused_site_is_not_read() -> None:
+    def fetch(url: str) -> FetchedPage:
+        return FetchedPage(
+            "https://www.linkedin.com/jobs/view/9",
+            "text/html",
+            (FIX / "links" / "jsonld_job.html").read_bytes(),
+        )
+
+    with pytest.raises(LinkError) as err:
+        read_link("https://short.example/abc", fetch=fetch)
+    assert err.value.code == "link_not_allowed"
+
+
+@pytest.mark.parametrize("url", ["https://[abc/x", "https://exa mple.com/x", ""])
+def test_malformed_links_are_refused_not_crashing(url: str) -> None:
+    with pytest.raises(LinkError):
+        read_link(url, fetch=never)

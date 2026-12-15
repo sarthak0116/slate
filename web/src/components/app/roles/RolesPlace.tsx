@@ -7,6 +7,7 @@ import {
   FILTERS,
   applyFilter,
   filterCounts,
+  planTicket,
   sortCards,
   type Filter,
   type MilestoneDto,
@@ -55,6 +56,7 @@ export function RolesPlace() {
   const [closedId, setClosedId] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [plans] = useState(planTicket); // a closed or replaced sheet ignores its late answer
   const [now] = useState(() => new Date());
 
   const loadedCards = roles.state === "ready" ? roles.cards : null;
@@ -66,7 +68,13 @@ export function RolesPlace() {
     [cards, filter, now, effectiveSort],
   );
   const counts = useMemo(() => filterCounts(cards, now), [cards, now]);
-  const visible = useDeferredValue(inView.slice(0, shown));
+  // The open card always shows: a job just added may rank beyond the first page.
+  const page = useMemo(() => {
+    const first = inView.slice(0, shown);
+    const open = openId ? inView.find((c) => c.id === openId) : undefined;
+    return open && !first.includes(open) ? [open, ...first] : first;
+  }, [inView, shown, openId]);
+  const visible = useDeferredValue(page);
   const view = useMemo(
     () => ({
       jobIds: inView.filter((c) => c.kind === "listing").map((c) => c.id),
@@ -100,6 +108,7 @@ export function RolesPlace() {
   const openPlan = async () => {
     if (!roles.resumeId) return;
     const title = PLAN_TITLE[filter];
+    const ticket = plans.next();
     setSheet({ state: "loading", milestones: [], title });
     try {
       const r = await roadmap(roles.token, {
@@ -107,9 +116,9 @@ export function RolesPlace() {
         jobIds: view.jobIds.slice(0, 500),
         targetIds: view.targetIds.slice(0, 50),
       });
-      setSheet({ state: "ready", milestones: r.milestones, title });
+      if (plans.isCurrent(ticket)) setSheet({ state: "ready", milestones: r.milestones, title });
     } catch {
-      setSheet({ state: "error", milestones: [], title });
+      if (plans.isCurrent(ticket)) setSheet({ state: "error", milestones: [], title });
     }
   };
   const listingCount = cards.filter((c) => c.kind === "listing").length;
@@ -221,7 +230,15 @@ export function RolesPlace() {
       </footer>
 
       {sheet && pinned.state === "ready" && (
-        <PlanSheet title={sheet.title} milestones={sheet.milestones} state={sheet.state} onClose={() => setSheet(null)} />
+        <PlanSheet
+          title={sheet.title}
+          milestones={sheet.milestones}
+          state={sheet.state}
+          onClose={() => {
+            plans.cancel();
+            setSheet(null);
+          }}
+        />
       )}
     </div>
   );

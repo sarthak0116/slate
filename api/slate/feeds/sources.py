@@ -1,6 +1,7 @@
 """Readers for the job sources: public company career boards (Greenhouse, Lever, Ashby) and the Adzuna
 India search API. Every reader takes a `Fetch`, so tests never touch the network."""
 
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -80,7 +81,7 @@ def urllib_fetch(url: str) -> bytes:
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             body: bytes = response.read(MAX_BYTES + 1)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as exc:
         raise FetchError.for_url(url, type(exc).__name__) from None
     if len(body) > MAX_BYTES:
         raise FetchError.for_url(url, "response too large")

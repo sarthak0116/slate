@@ -8,9 +8,12 @@ Marks:
     missing   a skill is not on the resume, or the years or degree asked for are not there
     unknown   nothing Slate can check (no catalog skill, years or degree): shown, not counted
 
-Verdict, in order: not_yet (a years or degree minimum is missing, or more than half the counted
-minimum items are), stretch (some minimum items missing), strong_fit (no minimum missing and at least
-half the counted preferred items met), worth_applying (no minimum missing)."""
+Verdict, in order:
+    unclear         nothing countable at all, so no verdict rather than a false one
+    not_yet         a years or degree minimum is missing, or more than half the counted minimum items are
+    stretch         some minimum items are missing
+    strong_fit      no minimum missing, at least one minimum item, and half the counted preferred met
+    worth_applying  no minimum missing"""
 
 import re
 import uuid
@@ -26,7 +29,7 @@ from slate.domain.roadmap import LearningStep, build_roadmap
 from slate.domain.skills import find_known_skills, skills_section_lines
 
 Mark = Literal["met", "unproven", "missing", "unknown"]
-Verdict = Literal["not_yet", "stretch", "worth_applying", "strong_fit"]
+Verdict = Literal["not_yet", "stretch", "worth_applying", "strong_fit", "unclear"]
 
 NOTE = (
     "This is a fit check against the posting's own requirements, not a hiring prediction. "
@@ -162,11 +165,13 @@ def check_fit(
     minimum, preferred = counted("minimum"), counted("preferred")
     min_missing = [c for c in minimum if c.mark == "missing"]
     pref_met = sum(1 for c in preferred if c.mark != "missing")
-    if any(_is_bar(c.requirement) for c in min_missing) or len(min_missing) * 2 > len(minimum):
-        verdict: Verdict = "not_yet"
+    if not minimum and not preferred:
+        verdict: Verdict = "unclear"  # nothing Slate can check: no verdict rather than a false one
+    elif any(_is_bar(c.requirement) for c in min_missing) or len(min_missing) * 2 > len(minimum):
+        verdict = "not_yet"
     elif min_missing:
         verdict = "stretch"
-    elif pref_met * 2 >= len(preferred):
+    elif minimum and pref_met * 2 >= len(preferred):
         verdict = "strong_fit"
     else:
         verdict = "worth_applying"

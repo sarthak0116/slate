@@ -1245,3 +1245,4 @@ html:root[data-theme="dark"] .req[data-mark="unproven"] .req__mark { background:
 .gaps .gaps__btn.btn { background: var(--bg); color: var(--ink); border-color: transparent; }
 .gaps .gaps__btn.btn::after { content: none; }
 .role .chip--static { background: var(--surface); }
+.holdback--neutral { background: color-mix(in oklab, var(--ink) 7%, transparent); }

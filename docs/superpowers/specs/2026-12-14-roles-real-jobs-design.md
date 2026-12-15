@@ -172,7 +172,7 @@ Requirements with no catalog skill:
 - Degree compares against parsed education.
 - Anything else is `unknown`: shown with no mark and left out of the counts.
 
-**Verdict** (fixed rules, in order):
+**Verdict** (fixed rules, in order; added after review: when nothing at all can be counted the verdict is `unclear` and the card says Slate couldn't find requirements it can check, and `strong_fit` needs at least one counted minimum item):
 1. **Not yet:** a `years_min` or `degree` requirement is missing, or more than half of the counted minimum items are missing.
 2. **Stretch:** 1–2 minimum items are missing.
 3. **Strong fit:** no minimum item is missing, and at least half of the counted preferred items are met.

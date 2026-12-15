@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import pytest
 
-from slate.links.safe_fetch import MAX_BYTES, RawResponse, safe_fetch
+from slate.links.safe_fetch import MAX_BYTES, RawResponse, read_capped, safe_fetch
 from slate.links.types import LinkError
 
 PUBLIC = "93.184.216.34"
@@ -141,3 +141,86 @@ def test_error_status_is_unreadable() -> None:
     with pytest.raises(LinkError) as err:
         safe_fetch("https://a.example/", resolve=public, open_ip=serve(pages))
     assert err.value.code == "link_unreadable"
+
+
+# Final review fixes
+
+
+@pytest.mark.parametrize(
+    "ip",
+    [
+        "64:ff9b::7f00:1",
+        "64:ff9b::a9fe:a9fe",
+        "64:ff9b:1::a00:1",
+        "2002:7f00:1::",
+        "::7f00:1",
+        "fec0::1",
+        "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+    ],
+)
+def test_ipv6_forms_of_internal_ipv4_are_refused(ip: str) -> None:
+    with pytest.raises(LinkError) as err:
+        safe_fetch("https://evil.example/job", resolve=lambda h: [ip], open_ip=never)
+    assert err.value.code == "link_not_allowed"
+
+
+def test_public_ipv6_is_allowed() -> None:
+    page = safe_fetch(
+        "https://v6.example/", resolve=lambda h: ["2606:4700:4700::1111"], open_ip=lambda *a: ok()
+    )
+    assert page.body == b"hello"
+
+
+def test_body_read_stops_at_the_deadline() -> None:
+    clock = iter(range(0, 1000))
+    chunks = iter([b"a"] * 50)
+
+    def read(n: int) -> bytes:
+        return next(chunks, b"")
+
+    with pytest.raises(TimeoutError):
+        read_capped(read, deadline=5, now=lambda: next(clock), set_timeout=lambda t: None)
+
+
+def test_body_read_returns_everything_before_the_deadline() -> None:
+    parts = iter([b"ab", b"cd", b""])
+    assert (
+        read_capped(lambda n: next(parts), deadline=100, now=lambda: 0, set_timeout=lambda t: None) == b"abcd"
+    )
+
+
+def test_a_redirect_to_a_refused_host_is_never_contacted() -> None:
+    pages = {"lnkd.example/1": redirect("https://www.linkedin.com/jobs/view/9")}
+    contacted: list[str] = []
+
+    def open_ip(ip: str, host: str, target: str, timeout: float) -> RawResponse:
+        contacted.append(host)
+        return pages[f"{host}{target}"]
+
+    with pytest.raises(LinkError) as err:
+        safe_fetch(
+            "https://lnkd.example/1",
+            resolve=public,
+            open_ip=open_ip,
+            allow_host=lambda h: not h.endswith("linkedin.com"),
+        )
+    assert err.value.code == "link_not_allowed" and contacted == ["lnkd.example"]
+
+
+def test_non_ascii_paths_are_percent_encoded() -> None:
+    seen: list[str] = []
+
+    def open_ip(ip: str, host: str, target: str, timeout: float) -> RawResponse:
+        seen.append(target)
+        return ok()
+
+    safe_fetch("https://example.com/jobs/é?q=नौकरी", resolve=public, open_ip=open_ip)
+    assert seen == ["/jobs/%C3%A9?q=%E0%A4%A8%E0%A5%8C%E0%A4%95%E0%A4%B0%E0%A5%80"]
+
+
+def test_unicode_host_is_idna_encoded() -> None:
+    hosts: list[str] = []
+    safe_fetch(
+        "https://bücher.example/x", resolve=lambda h: hosts.append(h) or [PUBLIC], open_ip=lambda *a: ok()
+    )
+    assert hosts == ["xn--bcher-kva.example"]

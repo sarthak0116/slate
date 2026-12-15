@@ -49,7 +49,14 @@ export function FitCheckView({ token, targetId, resumeId }: { token: string; tar
 
   return (
     <div className="fitcheck">
-      <div {...rise()}>
+      {fit.verdict === "unclear" && (
+        <p {...rise("holdback holdback--neutral")}>
+          <b>Slate couldn&apos;t find requirements it can check in this posting.</b> It names no skills from
+          Slate&apos;s list, years of experience or degree. Read the posting yourself, or paste a fuller
+          description.
+        </p>
+      )}
+      <div {...rise()} hidden={fit.verdict === "unclear"}>
         <p className="fitcheck__verdict">
           <b>{VERDICT_LABEL[fit.verdict]}</b>
           <span className="muted">

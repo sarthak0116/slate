@@ -88,8 +88,13 @@ def refresh(
         source = f"{board.system}:{board.slug}"
         try:
             postings = fetch_board(board, fetch)
-        except FetchError as exc:
-            log.warning("refresh failed for %s: %s", source, exc)
+        except Exception as exc:  # one board's failure never stops the others
+            # A FetchError's text has no query string; for anything else log only its type.
+            log.warning(
+                "refresh failed for %s: %s",
+                source,
+                exc if isinstance(exc, FetchError) else type(exc).__name__,
+            )
             tally.failed.append(source)
             with session_scope(engine) as session:
                 repo.mark_failed(session, source)
@@ -111,8 +116,9 @@ def refresh(
             for page in range(1, config.adzuna_pages + 1):
                 try:
                     postings = fetch_adzuna(query, page, app_id, app_key, fetch)
-                except FetchError as exc:
-                    log.warning("refresh failed for adzuna (%r page %d): %s", query, page, exc)
+                except Exception as exc:  # never log the URL: it carries the key
+                    reason = exc if isinstance(exc, FetchError) else type(exc).__name__
+                    log.warning("refresh failed for adzuna (%r page %d): %s", query, page, reason)
                     if "adzuna" not in tally.failed:
                         tally.failed.append("adzuna")
                     break

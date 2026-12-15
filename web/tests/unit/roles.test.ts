@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   VERDICT_LABEL,
+  VERDICT_ORDER,
   applyFilter,
   closingThisWeek,
   filterCounts,
   isCurrent,
   looksLikeLink,
   mostMissing,
+  planTicket,
   seenLabel,
+  shownScore,
   sortCards,
   toCards,
   type JobCardDto,
@@ -170,8 +173,30 @@ describe("looksLikeLink", () => {
 });
 
 describe("VERDICT_LABEL", () => {
-  it("has the four words", () => {
-    expect(Object.values(VERDICT_LABEL)).toEqual(["Not yet", "Stretch", "Worth applying", "Strong fit"]);
+  it("names the four steps of the scale, and the no-verdict case apart", () => {
+    expect(VERDICT_ORDER.map((v) => VERDICT_LABEL[v])).toEqual(["Not yet", "Stretch", "Worth applying", "Strong fit"]);
+    expect(VERDICT_LABEL.unclear).toBe("Can't tell yet");
+  });
+});
+
+describe("shownScore", () => {
+  it("hides the score of a role that names no skills Slate can check", () => {
+    expect(shownScore(card({ matchScore: 0, matched: [], missing: [] }))).toBeNull();
+    expect(shownScore(card({ matchScore: 0, matched: [], missing: ["go"] }))).toBe(0);
+    expect(shownScore(card({ matchScore: 0.5 }))).toBe(50);
+    expect(shownScore(card({ matchScore: null }))).toBeNull();
+  });
+});
+
+describe("planTicket", () => {
+  it("lets only the newest open request paint, and none after closing", () => {
+    const t = planTicket();
+    const first = t.next();
+    const second = t.next();
+    expect(t.isCurrent(first)).toBe(false);
+    expect(t.isCurrent(second)).toBe(true);
+    t.cancel();
+    expect(t.isCurrent(second)).toBe(false);
   });
 });
 

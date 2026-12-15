@@ -175,3 +175,19 @@ def test_refresh_is_repeatable(engine: Engine, settings: Any) -> None:
     first = [(r.source, r.source_id, r.id) for r in rows(engine)]
     refresh(engine, settings, fake_fetch(), NOW + timedelta(hours=6), CONFIG)
     assert [(r.source, r.source_id, r.id) for r in rows(engine)] == first
+
+
+def test_an_unexpected_error_on_one_board_does_not_stop_the_refresh(engine: Engine, settings: Any) -> None:
+    import http.client
+
+    refresh(engine, settings, fake_fetch(), NOW, CONFIG)
+    report = refresh(
+        engine,
+        settings,
+        fake_fetch({"greenhouse.io": http.client.IncompleteRead(b"")}),
+        NOW + timedelta(hours=6),
+        CONFIG,
+    )
+    assert "greenhouse:stripe" in report.failed
+    assert {r.observed for r in rows(engine, "source = 'greenhouse:stripe'")} == {"fetch_failed"}
+    assert rows(engine, "source = 'lever:paytm'") and rows(engine, "source = 'adzuna'")

@@ -62,7 +62,7 @@ export type MilestoneDto = {
 
 export type RoadmapDto = { milestones: MilestoneDto[] };
 
-export type Verdict = "not_yet" | "stretch" | "worth_applying" | "strong_fit";
+export type Verdict = "not_yet" | "stretch" | "worth_applying" | "strong_fit" | "unclear";
 export type Mark = "met" | "unproven" | "missing" | "unknown";
 
 export type FitCheckDto = {
@@ -113,9 +113,29 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   stretch: "Stretch",
   worth_applying: "Worth applying",
   strong_fit: "Strong fit",
+  unclear: "Can't tell yet",
 };
 
+/** The scale the verdict sits on. "unclear" is not on it: it is no verdict at all. */
 export const VERDICT_ORDER: Verdict[] = ["not_yet", "stretch", "worth_applying", "strong_fit"];
+
+/** The match as a whole percentage, or null when the role names no skill Slate could compare. */
+export function shownScore(card: RoleCard): number | null {
+  if (card.matchScore === null || card.matched.length + card.missing.length === 0) return null;
+  return Math.round(card.matchScore * 100);
+}
+
+/** Numbers requests so only the newest still-open one may paint; cancel() drops them all. */
+export function planTicket() {
+  let current = 0;
+  return {
+    next: () => ++current,
+    isCurrent: (ticket: number) => ticket === current,
+    cancel: () => {
+      current += 1;
+    },
+  };
+}
 
 /** Listings first as the API ranked them, then the newest version of each of the person's own jobs. */
 export function toCards(jobs: JobCardDto[], targets: TargetDto[]): RoleCard[] {

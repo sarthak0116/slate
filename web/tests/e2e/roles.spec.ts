@@ -116,3 +116,34 @@ test("roles: at 320px the grid is one column with no sideways scroll", async ({ 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("roles: a plan closed while it loads stays closed", async ({ page }) => {
+  test.setTimeout(90_000);
+  await guestWithResume(page);
+  await page.route("http://localhost:8000/v1/roadmap", async (route) => {
+    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500));
+    await route.fallback();
+  });
+  await page.goto("/app/roles");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Plan these skills" }).click(SLOW);
+  const dialog = page.getByRole("dialog", { name: /Plan/ });
+  await expect(dialog).toContainText("Working out the plan");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.waitForTimeout(2500);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("roles: a pasted job with nothing Slate can check says so instead of a verdict", async ({ page }) => {
+  test.setTimeout(90_000);
+  await guestWithResume(page);
+  await page.goto("/app/roles");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: /Check a job you found/ }).click(SLOW);
+  await main.getByLabel("Check a job you found").fill("A friendly team in a fast-moving space. Apply soon.");
+  await main.getByLabel("Job title").fill("Associate");
+  await main.getByLabel("Company or drive").fill("Startup");
+  await main.getByRole("button", { name: "Check my chances" }).click();
+  await expect(main.getByText("Slate couldn't find requirements it can check in this posting.")).toBeVisible(SLOW);
+  await expect(main.getByText("Strong fit", { exact: true })).toBeHidden();
+});

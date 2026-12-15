@@ -2,17 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
-import { seenLabel, type MilestoneDto, type RoleCard } from "@/lib/roles";
+import { seenLabel, shownScore, type MilestoneDto, type RoleCard } from "@/lib/roles";
 import { getTarget, reviseTarget, roadmap, targetFromLink } from "@/lib/useRoles";
 import { FitCheckView } from "./FitCheckView";
 import { JobForm } from "./PasteTile";
 import { Milestones } from "./PlanSheet";
 
 const LEVEL = { intern: "Intern", entry: "Entry" } as const;
-
-function pct(score: number | null): string | null {
-  return score === null ? null : `${Math.round(score * 100)}`;
-}
 
 /** One role in the grid, closed: what it is, how well it fits, where it came from. */
 export function ClosedCard({
@@ -33,7 +29,7 @@ export function ClosedCard({
   useEffect(() => {
     if (focus) button.current?.focus();
   }, [focus]);
-  const score = pct(card.matchScore);
+  const score = shownScore(card);
   const chips = [
     ...card.matched.slice(0, 3).map((s) => ({ s, have: true })),
     ...card.missing.slice(0, 2).map((s) => ({ s, have: false })),
@@ -119,7 +115,7 @@ export function OpenCard({
     }
   };
 
-  const score = pct(card.matchScore);
+  const score = shownScore(card);
   return (
     <article
       ref={root}

@@ -80,3 +80,15 @@ def test_config_has_the_29_boards() -> None:
     cfg = load_config()
     assert len(cfg.boards) == 29 and Board("lever", "paytm", "Paytm") in cfg.boards
     assert 1 <= cfg.adzuna_pages <= 2 and len(cfg.adzuna_queries) == 10
+
+
+def test_urllib_fetch_wraps_http_protocol_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    import http.client
+    import urllib.request
+
+    def broken(*args: object, **kwargs: object) -> object:
+        raise http.client.IncompleteRead(b"partial")
+
+    monkeypatch.setattr(urllib.request, "urlopen", broken)
+    with pytest.raises(FetchError):
+        urllib_fetch("https://api.lever.co/v0/postings/x?mode=json")

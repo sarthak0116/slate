@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from slate.domain.errors import DomainError
 
 PASTE_INSTEAD = "Paste the description instead."
+REFUSED_SITE = f"This site doesn't allow other apps to read its pages. {PASTE_INSTEAD}"
 
 
 class LinkError(DomainError):
