@@ -1,297 +1,276 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ApiError, apiFetch } from "@/lib/api";
-import { useMe } from "@/lib/me";
+import { startTransition, useDeferredValue, useEffect, useMemo, useState, ViewTransition } from "react";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import {
-  deadlineLabel,
-  fitFill,
-  fitLabel,
-  freshnessLabel,
-  jobsPath,
-  noMatchesNote,
-  roleCount,
-  type Role,
+  FILTERS,
+  applyFilter,
+  filterCounts,
+  planTicket,
+  sortCards,
+  type Filter,
+  type MilestoneDto,
+  type RoleCard,
+  type Sort,
 } from "@/lib/roles";
-import { shortDate } from "../ContextBar";
+import { roadmap, useRoles } from "@/lib/useRoles";
+import { GapStrip } from "./GapStrip";
+import { PasteTile } from "./PasteTile";
+import { PlanSheet } from "./PlanSheet";
+import { ClosedCard, OpenCard } from "./RoleCardView";
 
-/** An answer to one set of words: what the list below is, and which question it answers. */
-type Answer =
-  | { state: "error"; key: string; message: string }
-  | { state: "ready"; key: string; roles: Role[] };
+const SEARCH_DELAY_MS = 350;
+const PLAN_TITLE: Record<Filter, string> = {
+  all: "these roles",
+  yours: "your jobs",
+  intern: "these internships",
+  entry: "these entry roles",
+  remote: "these remote roles",
+  closing: "roles closing this week",
+};
+const PAGE = 30;
 
-/** Typing settles before the list is asked for again, so a word is one request, not one per letter. */
-const SETTLE_MS = 250;
+function useDebounced(value: string, ms: number): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
 
-/** The Roles place: the sample listings, each scored against the resume version pinned for the app. */
+type Sheet = { state: "loading" | "ready" | "error"; milestones: MilestoneDto[]; title: string } | null;
+
+/** The Roles place: real entry-level and intern listings and the person's own jobs, as one grid. */
 export function RolesPlace() {
-  const me = useMe();
   const pinned = usePinnedResume();
-  const [query, setQuery] = useState("");
-  const [location, setLocation] = useState("");
-  const [asked, setAsked] = useState({ query: "", location: "" }); // the words the list below answers
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [attempt, setAttempt] = useState(0); // "Try again" asks again for the same words
+  const [queryInput, setQueryInput] = useState("");
+  const [locationInput, setLocationInput] = useState("");
+  const query = useDebounced(queryInput.trim(), SEARCH_DELAY_MS);
+  const location = useDebounced(locationInput.trim(), SEARCH_DELAY_MS);
+  const roles = useRoles(query, location);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<Sort>("fit");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [closedId, setClosedId] = useState<string | null>(null);
+  const [shown, setShown] = useState(PAGE);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [plans] = useState(planTicket); // a closed or replaced sheet ignores its late answer
+  const [now] = useState(() => new Date());
 
-  const token = me.state === "ready" ? me.token : null;
-  const versions = pinned.state === "ready" ? pinned.list : [];
-  const pinnedId = pinned.state === "ready" ? pinned.pinnedId : null;
-  const pinnedVersion = versions.find((v) => v.id === pinnedId);
+  const loadedCards = roles.state === "ready" ? roles.cards : null;
+  const cards = useMemo(() => loadedCards ?? [], [loadedCards]);
+  const hasResume = roles.state === "ready" && roles.resumeId !== null;
+  const effectiveSort: Sort = hasResume ? sort : sort === "fit" ? "newest" : sort;
+  const inView = useMemo(
+    () => sortCards(applyFilter(cards, filter, now), effectiveSort),
+    [cards, filter, now, effectiveSort],
+  );
+  const counts = useMemo(() => filterCounts(cards, now), [cards, now]);
+  // The open card always shows: a job just added may rank beyond the first page.
+  const page = useMemo(() => {
+    const first = inView.slice(0, shown);
+    const open = openId ? inView.find((c) => c.id === openId) : undefined;
+    return open && !first.includes(open) ? [open, ...first] : first;
+  }, [inView, shown, openId]);
+  const visible = useDeferredValue(page);
+  const view = useMemo(
+    () => ({
+      jobIds: inView.filter((c) => c.kind === "listing").map((c) => c.id),
+      targetIds: inView.filter((c) => c.kind === "pasted").map((c) => c.id),
+    }),
+    [inView],
+  );
 
-  useEffect(() => {
-    if (query === asked.query && location === asked.location) return;
-    const settle = setTimeout(() => setAsked({ query, location }), SETTLE_MS);
-    return () => clearTimeout(settle);
-  }, [query, location, asked]);
+  if (roles.state === "loading") return <RolesSkeleton />;
+  if (roles.state === "error") {
+    return (
+      <div className="desk__state" role="alert">
+        <p>Can&apos;t load roles right now.</p>
+        <button type="button" className="btn btn--secondary" onClick={roles.retry}>
+          Try again
+        </button>
+      </div>
+    );
+  }
 
-  // The question this page is asking: a new answer is only shown for exactly these words, this resume and try.
-  const key = `${asked.query}\u0000${asked.location}\u0000${pinnedId ?? ""}\u0000${attempt}`;
-  const shown = answer?.key === key ? answer : null;
-
-  useEffect(() => {
-    if (!token) return;
-    let live = true;
-    apiFetch<Role[]>(jobsPath(asked.query, asked.location, pinnedId), token)
-      .then((roles) => {
-        if (live) setAnswer({ state: "ready", key, roles });
-      })
-      .catch((error: unknown) => {
-        if (!live) return;
-        setAnswer({
-          state: "error",
-          key,
-          message: error instanceof ApiError ? error.message : "Slate can't load roles right now.",
-        });
-      });
-    return () => {
-      live = false; // the words changed while this request was out: its answer is for a question nobody asks now
-    };
-  }, [token, pinnedId, asked, attempt, key]);
-
-  if (me.state === "loading" || pinned.state === "loading") return <RolesSkeleton />;
-  if (pinned.state === "error") return <Retry onRetry={pinned.retry} />;
-
-  const filtered = Boolean(asked.query.trim() || asked.location.trim());
-  const nothingYet = !asked.query.trim() && !asked.location.trim();
-  const clear = () => {
-    setQuery("");
-    setLocation("");
+  const toggle = (id: string | null) =>
+    startTransition(() => {
+      setClosedId(id === null ? openId : null);
+      setOpenId(id);
+    });
+  const added = async (targetId: string) => {
+    await roles.reload();
+    setFilter("all");
+    toggle(targetId);
   };
+  const openPlan = async () => {
+    if (!roles.resumeId) return;
+    const title = PLAN_TITLE[filter];
+    const ticket = plans.next();
+    setSheet({ state: "loading", milestones: [], title });
+    try {
+      const r = await roadmap(roles.token, {
+        resumeId: roles.resumeId,
+        jobIds: view.jobIds.slice(0, 500),
+        targetIds: view.targetIds.slice(0, 50),
+      });
+      if (plans.isCurrent(ticket)) setSheet({ state: "ready", milestones: r.milestones, title });
+    } catch {
+      if (plans.isCurrent(ticket)) setSheet({ state: "error", milestones: [], title });
+    }
+  };
+  const listingCount = cards.filter((c) => c.kind === "listing").length;
 
   return (
-    <div className="jobs">
-      <header className="jobs__head">
+    <div className="roleboard">
+      <header className="roles__head">
         <h1 className="t-h2">Roles</h1>
         <p className="muted">
-          {pinnedVersion
-            ? `Slate's sample listings, each scored against v${pinnedVersion.version} (${shortDate(pinnedVersion.createdAt)}).`
-            : "Slate's sample listings. A score and the gaps need a resume to compare with."}
+          {listingCount} entry-level and intern {listingCount === 1 ? "role" : "roles"} in India
+          {hasResume ? " · matched against your pinned resume" : ""}
         </p>
+        {!hasResume && (
+          <p className="roles__hint">
+            <Link href="/app/resume">Add your resume</Link> to see how well you fit each role.
+          </p>
+        )}
       </header>
 
-      {!pinnedId && (
-        <section className="jobs__need" aria-label="Matching needs a resume">
-          <p className="status">
-            <i className="dot dot--wait" aria-hidden="true" />
-            Waiting for you
-          </p>
-          <p className="muted">
-            Slate compares each role with the skills your resume shows. Until it has read one, the roles below are
-            listed without a score.
-          </p>
-          <Link className="btn btn--primary" href="/app/resume">
-            Open Resume
-          </Link>
-        </section>
-      )}
+      <div className="roles__search" role="search">
+        <label className="sr-only" htmlFor="roles-q">
+          Role, skill or company
+        </label>
+        <input
+          id="roles-q"
+          className="roles__input"
+          placeholder="Role, skill or company"
+          value={queryInput}
+          onChange={(e) => setQueryInput(e.target.value)}
+        />
+        <label className="sr-only" htmlFor="roles-city">
+          City
+        </label>
+        <input
+          id="roles-city"
+          className="roles__input roles__input--city"
+          placeholder="Anywhere in India"
+          value={locationInput}
+          onChange={(e) => setLocationInput(e.target.value)}
+        />
+      </div>
 
-      <form className="jobs__filters" role="search" onSubmit={(event) => event.preventDefault()}>
-        <div className="field jobs__field">
-          <label htmlFor="jobs-search">Search</label>
-          <input
-            id="jobs-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Role or skill, e.g. sql"
-            autoComplete="off"
-          />
-        </div>
-        <div className="field jobs__field">
-          <label htmlFor="jobs-location">Location</label>
-          <input
-            id="jobs-location"
-            value={location}
-            onChange={(event) => setLocation(event.target.value)}
-            placeholder="City, or Remote"
-            autoComplete="off"
-          />
-        </div>
-        {versions.length > 1 && pinned.state === "ready" && (
-          <div className="field jobs__field">
-            <label htmlFor="jobs-resume">Match against</label>
-            <select
-              id="jobs-resume"
-              className="jobs__pick"
-              value={pinnedId ?? ""}
-              onChange={(event) => pinned.pin(event.target.value)}
+      <div className="roles__filters">
+        <div className="roles__chips" role="group" aria-label="Show">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className="chip"
+              aria-pressed={filter === f.id}
+              onClick={() => {
+                setFilter(f.id);
+                setShown(PAGE);
+              }}
             >
-              {versions.map((version) => (
-                <option key={version.id} value={version.id}>
-                  v{version.version} ({shortDate(version.createdAt)})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {filtered && (
-          <button type="button" className="btn btn--secondary jobs__clear" onClick={clear}>
-            Clear
-          </button>
-        )}
-      </form>
-
-      {shown === null && <RolesListSkeleton />}
-
-      {shown?.state === "error" && (
-        <div className="jobs__error" role="alert">
-          <p>{shown.message}</p>
-          <button type="button" className="btn btn--secondary" onClick={() => setAttempt((n) => n + 1)}>
-            Try again
-          </button>
+              {f.label} {counts[f.id]}
+            </button>
+          ))}
         </div>
+        <label className="roles__sort">
+          <span className="sr-only">Sort</span>
+          <select value={effectiveSort} onChange={(e) => setSort(e.target.value as Sort)}>
+            {hasResume && <option value="fit">Best fit</option>}
+            <option value="newest">Newest</option>
+            <option value="deadline">Deadline</option>
+          </select>
+        </label>
+      </div>
+
+      {hasResume && <GapStrip cards={inView} onPlan={openPlan} />}
+
+      <div className="roles__grid">
+        <PasteTile token={roles.token} onAdded={added} />
+        {visible.map((card, i) => (
+          <ViewTransition key={card.id} name={`role-${card.id}`} update="role-grow" default="none">
+            {openId === card.id ? (
+              <OpenCard
+                card={card}
+                token={roles.token}
+                resumeId={roles.resumeId}
+                view={view}
+                now={now}
+                onClose={() => toggle(null)}
+                onAdded={added}
+              />
+            ) : (
+              <ClosedCard card={card} now={now} index={i} focus={closedId === card.id} onOpen={() => toggle(card.id)} />
+            )}
+          </ViewTransition>
+        ))}
+      </div>
+
+      {inView.length === 0 && <Empty cards={cards} query={query} location={location} />}
+      {inView.length > shown && (
+        <button type="button" className="btn btn--secondary roles__more" onClick={() => setShown((n) => n + PAGE)}>
+          Show more ({inView.length - shown} left)
+        </button>
       )}
 
-      {shown?.state === "ready" && shown.roles.length === 0 && (
-        <div className="jobs__none">
-          <p className="status">
-            <i className="dot dot--wait" aria-hidden="true" />
-            {nothingYet ? "Nothing listed yet" : "No matches"}
-          </p>
-          <p className="muted">{noMatchesNote(asked.query, asked.location)}</p>
-          <button type="button" className="btn btn--primary" onClick={clear}>
-            Clear the filters
-          </button>
-        </div>
-      )}
-
-      {shown?.state === "ready" && shown.roles.length > 0 && (
-        <>
-          <p className="jobs__count" role="status">
-            {roleCount(shown.roles.length)}
-          </p>
-          <ul className="jobs__list">
-            {shown.roles.map((role) => (
-              <RoleCard key={role.id} role={role} />
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** One listing: what it is, how the resume fits it, and how current it is. */
-function RoleCard({ role }: { role: Role }) {
-  const score = fitLabel(role);
-  const deadline = deadlineLabel(role.deadline);
-  return (
-    <li className="job" data-freshness={role.freshness}>
-      <div className="job__head">
-        <h2 className="job__title">{role.title}</h2>
-        <p className="job__where">
-          {role.company} · {role.location}
+      <footer className="roles__foot">
+        <p>
+          Jobs by{" "}
+          <a href="https://www.adzuna.in" target="_blank" rel="noopener noreferrer">
+            Adzuna
+          </a>
+          .
         </p>
-      </div>
+        <p>Listings from company career pages are fetched from their public job boards.</p>
+      </footer>
 
-      {score !== null && (
-        <div className="job__fit">
-          <p className="job__stat">{score}</p>
-          <div
-            className="fit-bar job__bar"
-            aria-hidden="true"
-            style={{ "--fill": fitFill(role) } as React.CSSProperties}
-          >
-            <i />
-          </div>
-          {role.reason && <p className="job__reason">{role.reason}</p>}
-          {role.matchedSkills && role.matchedSkills.length > 0 && (
-            <div className="job__skills">
-              <p className="job__skills-h">On your resume</p>
-              <ul className="skills">
-                {role.matchedSkills.map((skill) => (
-                  <li key={skill} className="skill skill--have">
-                    <i aria-hidden="true" />
-                    {skill}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {role.missingSkills && role.missingSkills.length > 0 && (
-            <div className="job__skills">
-              <p className="job__skills-h">Not on it</p>
-              <ul className="skills">
-                {role.missingSkills.map((skill) => (
-                  <li key={skill} className="skill skill--miss">
-                    <i aria-hidden="true" />
-                    {skill}, missing
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+      {sheet && pinned.state === "ready" && (
+        <PlanSheet
+          title={sheet.title}
+          milestones={sheet.milestones}
+          state={sheet.state}
+          onClose={() => {
+            plans.cancel();
+            setSheet(null);
+          }}
+        />
       )}
-
-      <div className="job__foot">
-        <span className="job__fresh">{freshnessLabel(role.freshness)}</span>
-        {deadline && <span className="job__deadline">Closes {deadline}</span>}
-        <a className="btn btn--secondary job__open" href={role.url} target="_blank" rel="noopener noreferrer">
-          Open listing
-        </a>
-      </div>
-    </li>
-  );
-}
-
-function Retry({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="desk__state" role="alert">
-      <p>Slate can&apos;t load your resume right now.</p>
-      <button type="button" className="btn btn--secondary" onClick={onRetry}>
-        Try again
-      </button>
     </div>
   );
 }
 
-/** The place's shape while it loads: the words, then the search row and two cards as quiet placeholders. */
+function Empty({ cards, query, location }: { cards: RoleCard[]; query: string; location: string }) {
+  if (cards.length === 0 && !query && !location) {
+    return <p className="roles__empty muted">Listings are refreshing. Check back soon.</p>;
+  }
+  return (
+    <p className="roles__empty muted">
+      No roles match. {location ? "Try clearing the city, or " : "Try "}a broader word like &ldquo;analyst&rdquo; or &ldquo;developer&rdquo;.
+    </p>
+  );
+}
+
 function RolesSkeleton() {
   return (
-    <div className="jobs" aria-busy="true" aria-label="Loading roles">
-      <div className="jobs__head" aria-hidden="true">
+    <div className="roleboard" aria-busy="true" aria-label="Loading roles">
+      <div className="roles__head" aria-hidden="true">
         <span className="skel skel--title" />
         <span className="skel skel--meta" />
       </div>
-      <RolesListSkeleton />
-    </div>
-  );
-}
-
-function RolesListSkeleton() {
-  return (
-    <div className="jobs__list" aria-busy="true" aria-label="Loading roles">
-      {[0, 1].map((i) => (
-        <div className="job job--skel" key={i} aria-hidden="true">
-          <span className="skel skel--line" style={{ width: "38%" }} />
-          <span className="skel skel--meta" />
-          <span className="skel skel--line" style={{ width: "84%" }} />
-          <span className="skel skel--chip" style={{ width: "180px" }} />
-        </div>
-      ))}
+      <div className="roles__grid" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="role role--skel">
+            <span className="skel skel--line" style={{ width: "70%" }} />
+            <span className="skel skel--line" style={{ width: "45%" }} />
+            <span className="skel skel--chip" style={{ width: 120 }} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

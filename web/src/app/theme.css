@@ -917,66 +917,6 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   .paper { padding: var(--s-5) var(--s-4); font-size: 13px; }
 }
 
-/* Roles: the sample listings, each scored against the resume version pinned for the app. The chips and the
-   fit bar are the landing's own (.skills, .skill, .fit-bar), so a role reads the same here as on the page. */
-.jobs { display: grid; gap: var(--s-5); padding: 40px var(--s-6) var(--s-7); }
-.jobs__head { display: grid; gap: var(--s-2); }
-.jobs__head .muted { max-width: 60ch; }
-
-.jobs__need { display: grid; justify-items: start; gap: var(--s-3); padding: var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
-.jobs__need .muted { max-width: 56ch; }
-.jobs__need .btn { margin-top: var(--s-1); }
-
-.jobs__filters { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto; gap: var(--s-3); align-items: end; }
-.jobs__field { min-width: 0; }
-.jobs__pick {
-  height: 48px;
-  padding: 0 var(--s-4);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-strong);
-  background: var(--bg);
-  color: var(--ink);
-  font: 400 15px/1 var(--font-text);
-}
-.jobs__pick:focus-visible { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent); }
-.jobs__clear { justify-self: start; }
-
-.jobs__count { font-size: var(--t-small); color: var(--muted); }
-.jobs__list { display: grid; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
-
-.job { display: grid; gap: var(--s-4); padding: var(--s-5); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); }
-.job__head { display: grid; gap: 2px; }
-.job__title { font: 500 20px/1.3 var(--font-text); letter-spacing: -.01em; }
-.job__where { font-size: var(--t-small); color: var(--muted); }
-
-.job__fit { display: grid; gap: var(--s-2); }
-.job__stat { font: 400 22px/1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.job__bar { max-width: 320px; }
-.job__reason { font-size: var(--t-small); max-width: 62ch; }
-.job__skills { display: grid; gap: var(--s-2); }
-.job__skills-h { font-size: var(--t-label); font-weight: 500; color: var(--muted); }
-
-.job__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--line); font-size: var(--t-small); color: var(--muted); }
-.job__fresh { font-weight: 500; }
-.job[data-freshness="closed"] .job__fresh, .job[data-freshness="no_longer_listed"] .job__fresh { color: var(--ink); }
-.job__open { margin-left: auto; }
-
-.job--skel { gap: var(--s-3); }
-.jobs__error { display: grid; justify-items: start; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r-sm); background: color-mix(in oklab, var(--sl-missing) 12%, transparent); font-size: var(--t-small); }
-.jobs__none { display: grid; justify-items: start; gap: var(--s-3); padding: var(--s-6) var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
-.jobs__none .btn { margin-top: var(--s-1); }
-
-@media (max-width: 1023px) {
-  .jobs__filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .jobs__clear { grid-column: 1 / -1; }
-}
-@media (max-width: 639px) {
-  .jobs { padding: var(--s-6) var(--s-4) var(--s-5); }
-  .jobs__filters { grid-template-columns: minmax(0, 1fr); }
-  .job { padding: var(--s-4); }
-  .job__open { margin-left: 0; width: 100%; }
-}
-
 /* Motion. Only named parts animate (the page itself does not crossfade). Leaving is quicker than arriving:
    the old place fades out (80ms), then the new one rises 8px into view (180ms), so the two never overlap. Off when the system asks for less motion. */
 :root { view-transition-name: none; }
@@ -1150,3 +1090,159 @@ html:root[data-theme="dark"] .fix[data-priority="medium"] { --pri: #d9a96a; }
 
   .place { gap: var(--s-6); padding: var(--s-6) var(--s-4) var(--s-5); }
 }
+
+/* Roles: real listings and the person's own jobs as one grid. Search and city go to the server; chips and
+   sort work on what came back. A card opens in place across the grid; the strip plans across what is in view. */
+.roleboard { display: grid; gap: var(--s-4); padding: 40px var(--s-6) var(--s-7); }
+.roles__head { display: grid; gap: var(--s-1); }
+.roles__head .skel--title { width: 180px; }
+.roles__hint { font-size: var(--t-small); }
+.roles__hint a, .roles__foot a, .step a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.roles__search { display: flex; gap: var(--s-2); }
+.roles__input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit;
+}
+.roles__input--city { flex: 0 1 240px; }
+.roles__input:focus-visible, .roles__sort select:focus-visible, .addjob__input:focus-visible {
+  outline: none; border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent);
+}
+.roles__filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.roles__chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.roles__chips .chip { min-height: 34px; font-variant-numeric: tabular-nums; }
+.roles__sort { margin-left: auto; }
+.roles__sort select {
+  height: 34px; padding: 0 var(--s-3); border: 1px solid var(--line-strong); border-radius: 999px;
+  background: var(--bg); color: var(--ink); font: inherit; font-size: var(--t-small);
+}
+
+.gaps {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5);
+  padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--ink); color: var(--bg);
+}
+.gaps__label { font-size: var(--t-small); opacity: .7; }
+.gaps__list { display: flex; flex-wrap: wrap; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.gaps__list b { font: 400 17px/1 var(--font-display); letter-spacing: -.02em; }
+.gaps__n { font-size: var(--t-small); opacity: .7; font-variant-numeric: tabular-nums; }
+.gaps__btn { margin-left: auto; }
+
+.roles__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s-3); align-items: start; }
+.role {
+  display: grid; gap: var(--s-3); align-content: start; min-width: 0;
+  padding: var(--s-4); border-radius: var(--r-md); background: var(--bg);
+}
+.role--yours { background: color-mix(in oklab, var(--surface), #fff 45%); }
+html:root[data-theme="dark"] .role--yours { background: color-mix(in oklab, var(--surface), #fff 7%); }
+.role--open { grid-column: 1 / -1; gap: var(--s-4); padding: var(--s-5); }
+.role--skel { min-height: 132px; }
+.role__top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-3); }
+.role__name { display: grid; gap: 2px; min-width: 0; }
+.role__title { margin: 0; font: 500 15px/1.3 var(--font-text); letter-spacing: 0; overflow-wrap: anywhere; }
+.role__title.t-h3 { font: 400 var(--t-h3)/1.2 var(--font-display); letter-spacing: -.02em; }
+.role__open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.role__open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.role { position: relative; }
+.role__open:focus-visible { outline: none; }
+.role:has(.role__open:focus-visible) { box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 35%, transparent); }
+@media (hover: hover) { .role:has(.role__open):hover { box-shadow: 0 0 0 1px var(--line-strong); } }
+.role__meta, .role__seen { font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
+.role__pct { flex: none; font: 400 26px/1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.role__pct small { font-size: 13px; color: var(--muted); margin-left: 1px; }
+.role__chips .chip { min-height: 28px; padding: 0 10px; font-size: 13px; }
+.role__foot { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); }
+.tag { flex: none; padding: 1px 9px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12px; color: var(--muted); }
+.role__cols, .fitcheck__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-6); }
+.role__cols > div, .fitcheck__cols > div { display: grid; align-content: start; gap: var(--s-2); }
+.role__cols .chips__h:not(:first-child) { margin-top: var(--s-2); }
+.role__reason { font-size: var(--t-small); color: var(--muted); max-width: 56ch; }
+.role__error { padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: color-mix(in oklab, var(--sl-missing) 12%, transparent); font-size: var(--t-small); }
+
+.addjob {
+  display: grid; gap: var(--s-2); align-content: center; min-height: 132px; padding: var(--s-4);
+  border: 1.5px dashed var(--line-strong); border-radius: var(--r-md); background: none; color: var(--muted);
+  font: inherit; text-align: left; cursor: pointer;
+}
+button.addjob:hover, button.addjob:focus-visible { border-color: var(--action); color: var(--ink); outline: none; }
+.addjob--open { grid-column: 1 / -1; align-content: start; cursor: default; color: var(--ink); border-color: var(--line-strong); }
+.addjob__title { font: 400 17px/1.2 var(--font-display); letter-spacing: -.02em; color: var(--ink); }
+.addjob__hint { font-size: var(--t-small); color: var(--muted); max-width: 60ch; }
+.addjob__input {
+  width: 100%; padding: var(--s-3) var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--font-text); resize: vertical;
+}
+.addjob__fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-3); }
+.addjob--reading .scanner { position: relative; max-height: 280px; }
+.jobform { display: grid; gap: var(--s-3); }
+.jobform .field input, .addjob__fields .field input { width: 100%; }
+
+.steps { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.step { display: grid; grid-template-columns: 22px 1fr; gap: var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--line); }
+.step:first-child { border-top: 0; }
+.step__n { font: 400 16px/1.3 var(--font-display); color: var(--muted); font-variant-numeric: tabular-nums; }
+.step__body { display: grid; gap: 2px; min-width: 0; }
+.step__title { font-size: 15px; font-weight: 500; }
+.step__detail { font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
+.kind { margin-left: var(--s-1); padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 11px; font-weight: 400; color: var(--muted); vertical-align: 2px; }
+
+.fitcheck { display: grid; gap: var(--s-4); }
+.fitcheck .skel--title { width: 50%; }
+.fitcheck__verdict { margin: 0; }
+.fitcheck__verdict b { font: 400 28px/1.1 var(--font-display); letter-spacing: -.03em; }
+.scale { display: flex; gap: var(--s-1); max-width: 520px; margin: var(--s-2) 0 0; padding: 0; list-style: none; }
+.scale li { flex: 1; padding: 3px 0; border-radius: 999px; background: color-mix(in oklab, var(--ink) 8%, transparent); color: var(--muted); font-size: 12px; text-align: center; }
+.scale li[aria-current="true"] { background: var(--ink); color: var(--bg); }
+.holdback { margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); background: color-mix(in oklab, var(--sl-missing) 10%, transparent); font-size: var(--t-small); max-width: 72ch; }
+.checklist { display: grid; gap: var(--s-2); }
+.checklist + .checklist { margin-top: var(--s-3); }
+.checklist ul { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.req { display: grid; grid-template-columns: 18px 1fr; gap: var(--s-2); font-size: var(--t-small); }
+.req__mark { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--bg); background: var(--muted); }
+.req[data-mark="met"] .req__mark { background: var(--sl-proved); }
+.req[data-mark="missing"] .req__mark { background: var(--sl-missing); }
+.req[data-mark="unproven"] .req__mark { background: #a8794a; }
+html:root[data-theme="dark"] .req[data-mark="unproven"] .req__mark { background: #d9a96a; }
+.req[data-mark="unknown"] .req__mark { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.req__quote { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.fitcheck__note { font-size: 12px; color: var(--muted); max-width: 72ch; }
+
+.roles__empty { padding: var(--s-5) 0; }
+.roles__more { justify-self: center; }
+.roles__foot { display: grid; gap: 2px; padding-top: var(--s-4); border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+
+.sheet {
+  position: fixed; inset: 0 0 0 auto; width: min(480px, 100%); max-width: none; height: 100dvh; max-height: none;
+  margin: 0; padding: 0; border: 0; border-radius: var(--r-lg) 0 0 var(--r-lg); background: var(--surface); color: var(--ink);
+  box-shadow: -24px 0 48px -28px color-mix(in oklab, var(--ink) 50%, transparent);
+}
+.sheet[open] { animation: sheet-in 260ms cubic-bezier(.2, .8, .2, 1) both; }
+.sheet::backdrop { background: color-mix(in oklab, var(--ink) 25%, transparent); }
+@keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } }
+.sheet__in { display: grid; gap: var(--s-3); align-content: start; height: 100%; overflow-y: auto; padding: var(--s-5); }
+.sheet__head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); }
+.sheet__head h2 { margin: 0; }
+.sheet__sub { font-size: var(--t-small); }
+
+::view-transition-group(.role-grow) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+
+@media (max-width: 767px) {
+  .role__cols, .fitcheck__cols, .addjob__fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+  .roleboard { padding: var(--s-6) var(--s-4) var(--s-5); }
+  .roles__search { flex-direction: column; }
+  .roles__input--city { flex: none; }
+  .roles__sort { margin-left: 0; }
+  .roles__grid { grid-template-columns: minmax(0, 1fr); }
+  .gaps__btn { margin-left: 0; }
+  .sheet { inset: auto 0 0 0; width: 100%; height: auto; max-height: 85dvh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open] { animation: none; }
+}
+.role--open:focus { outline: none; }
+.role--open:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 35%, transparent); }
+.gaps .gaps__btn.btn { background: var(--bg); color: var(--ink); border-color: transparent; }
+.gaps .gaps__btn.btn::after { content: none; }
+.role .chip--static { background: var(--surface); }
+.holdback--neutral { background: color-mix(in oklab, var(--ink) 7%, transparent); }

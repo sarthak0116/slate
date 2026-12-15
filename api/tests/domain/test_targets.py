@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from slate.domain.errors import DomainError
-from slate.domain.jobs import load_sample_listings, match
+from slate.domain.jobs import match
 from slate.domain.targets import (
     LABEL,
     TargetError,
@@ -16,6 +16,7 @@ from slate.domain.targets import (
     revise_target,
     target_skills,
 )
+from tests.listings import sample_listings
 
 RAW = "We need someone with customer service experience."
 
@@ -200,7 +201,7 @@ def test_instruction_looking_target_text_is_only_mentions() -> None:
 
 
 def test_target_is_scored_like_a_sample_listing() -> None:
-    sample = next(item for item in load_sample_listings() if item.source_id == "job_001")
+    sample = next(item for item in sample_listings() if item.source_id == "job_001")
     t = create_target(
         "Data Analyst", "ExampleCo", "Must know Python, SQL, Microsoft Excel and statistics.", sample.url
     )

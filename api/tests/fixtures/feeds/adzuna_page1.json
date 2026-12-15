@@ -1,0 +1,17 @@
+{
+ "count": 3,
+ "results": [
+  {"id": "4701001", "title": "Data Analyst - Fresher", "company": {"display_name": "Ledgerline Analytics"},
+   "location": {"display_name": "Pune, Maharashtra"}, "created": "2026-12-10T08:00:00Z",
+   "redirect_url": "https://www.adzuna.in/details/4701001",
+   "description": "We are hiring freshers. Skills: SQL, Excel and Tableau. &lt;b&gt;0-1 years&lt;/b&gt; experience…"},
+  {"id": "4701002", "title": "Senior Data Engineer", "company": {"display_name": "Ledgerline Analytics"},
+   "location": {"display_name": "Pune, Maharashtra"}, "created": "2026-12-11T08:00:00Z",
+   "redirect_url": "https://www.adzuna.in/details/4701002",
+   "description": "6+ years building pipelines with Python and Spark…"},
+  {"id": "4701003", "title": "Software Developer Intern", "company": {"display_name": "Northbeam Labs"},
+   "location": {"display_name": "Indore, Madhya Pradesh"}, "created": "2026-12-12T08:00:00Z",
+   "redirect_url": "https://www.adzuna.in/details/4701003",
+   "description": "Internship for students who know Python, Git and REST APIs…"}
+ ]
+}

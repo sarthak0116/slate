@@ -1,94 +1,303 @@
-/** The jobs API's shapes (`GET /v1/jobs`, SPEC 4.2) and the Roles place's pure helpers. */
+/** Role cards for the Roles screen: job listings and the person's own jobs as one list, with the
+ * filters, counts, sort and "most missing" strip worked out here, from what the API returned. */
 
-/** How current a listing is: the API's five states, in its own words. */
 export type Freshness = "active" | "stale" | "no_longer_listed" | "unknown" | "closed";
+export type Level = "intern" | "entry";
+export type TargetLabel = "user_pasted_not_verified" | "fetched_from_link";
 
-export type Role = {
+export type JobCardDto = {
   id: string;
   title: string;
   company: string;
   location: string;
   deadline: string | null;
   url: string;
-  /** Null when no resume was sent: nothing was compared, so there is no score to show. */
   matchScore: number | null;
   matchedSkills: string[] | null;
   missingSkills: string[] | null;
   reason: string | null;
   freshness: Freshness;
+  level: Level;
+  sourceName: string;
+  postedAt: string | null;
 };
 
-/** `GET /v1/jobs` with only the parameters that are set, so an untouched search is the plain list. */
-export function jobsPath(query: string, location: string, resumeId: string | null): string {
-  const params = new URLSearchParams();
-  const q = query.trim();
-  const place = location.trim();
-  if (q) params.set("query", q);
-  if (place) params.set("location", place);
-  if (resumeId) params.set("resumeId", resumeId);
-  const search = params.toString();
-  return search ? `/v1/jobs?${search}` : "/v1/jobs";
+export type TargetDto = {
+  id: string;
+  parentId: string | null;
+  rootId: string;
+  version: number;
+  title: string;
+  organization: string;
+  rawSha256: string;
+  sourceUrl: string | null;
+  label: TargetLabel;
+  createdAt: string;
+  matchScore: number | null;
+  matchedSkills: string[] | null;
+  missingSkills: string[] | null;
+  reason: string | null;
+};
+
+export type RequirementsDto = {
+  items: { kind: "minimum" | "preferred"; text: string; quote: string; skills: string[] }[];
+  yearsMin: number | null;
+  degree: "bachelor" | "master" | "phd" | null;
+  by: "model" | "rules";
+};
+
+export type TargetFullDto = Omit<TargetDto, "matchScore" | "matchedSkills" | "missingSkills" | "reason"> & {
+  rawText: string;
+  requirements: RequirementsDto | null;
+};
+
+export type MilestoneDto = {
+  title: string;
+  why: string;
+  resources: { label: string; url: string | null }[];
+  etaWeeks: number;
+  skill: string;
+  demand: string;
+};
+
+export type RoadmapDto = { milestones: MilestoneDto[] };
+
+export type Verdict = "not_yet" | "stretch" | "worth_applying" | "strong_fit" | "unclear";
+export type Mark = "met" | "unproven" | "missing" | "unknown";
+
+export type FitCheckDto = {
+  verdict: Verdict;
+  minimumMet: number;
+  minimumTotal: number;
+  preferredMet: number;
+  preferredTotal: number;
+  holdingBack: string | null;
+  requirements: { kind: "minimum" | "preferred"; text: string; quote: string; mark: Mark; resumeEvidence: string | null }[];
+  fixes: { kind: "resume_fix" | "learn" | "apply"; title: string; detail: string; etaWeeks: number | null; jobId: string | null }[];
+  note: string;
+};
+
+export type RoleCard = {
+  kind: "listing" | "pasted";
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  level: Level | null;
+  matchScore: number | null;
+  matched: string[];
+  missing: string[];
+  reason: string | null;
+  sourceName: string;
+  freshness: Freshness | null;
+  postedAt: string | null;
+  deadline: string | null;
+  url: string | null;
+  label: TargetLabel | null;
+};
+
+export type Filter = "all" | "yours" | "intern" | "entry" | "remote" | "closing";
+export type Sort = "fit" | "newest" | "deadline";
+
+export const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "yours", label: "Yours" },
+  { id: "intern", label: "Internships" },
+  { id: "entry", label: "Entry" },
+  { id: "remote", label: "Remote" },
+  { id: "closing", label: "Closing this week" },
+];
+
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  not_yet: "Not yet",
+  stretch: "Stretch",
+  worth_applying: "Worth applying",
+  strong_fit: "Strong fit",
+  unclear: "Can't tell yet",
+};
+
+/** The scale the verdict sits on. "unclear" is not on it: it is no verdict at all. */
+export const VERDICT_ORDER: Verdict[] = ["not_yet", "stretch", "worth_applying", "strong_fit"];
+
+/** The match as a whole percentage, or null when the role names no skill Slate could compare. */
+export function shownScore(card: RoleCard): number | null {
+  if (card.matchScore === null || card.matched.length + card.missing.length === 0) return null;
+  return Math.round(card.matchScore * 100);
 }
 
-/** What the listing's freshness state means, in plain words. The API's vocabulary never reaches the page. */
-export function freshnessLabel(freshness: Freshness): string {
-  switch (freshness) {
-    case "active":
-      return "Still listed";
-    case "stale":
-      return "Not updated in over 30 days";
-    case "no_longer_listed":
-      return "No longer listed";
-    case "unknown":
-      return "Can't confirm it is still listed";
-    case "closed":
-      return "Closed";
+/** Numbers requests so only the newest still-open one may paint; cancel() drops them all. */
+export function planTicket() {
+  let current = 0;
+  return {
+    next: () => ++current,
+    isCurrent: (ticket: number) => ticket === current,
+    cancel: () => {
+      current += 1;
+    },
+  };
+}
+
+/** Listings first as the API ranked them, then the newest version of each of the person's own jobs. */
+export function toCards(jobs: JobCardDto[], targets: TargetDto[]): RoleCard[] {
+  const listings: RoleCard[] = jobs.map((j) => ({
+    kind: "listing",
+    id: j.id,
+    title: j.title,
+    company: j.company,
+    location: j.location,
+    level: j.level,
+    matchScore: j.matchScore,
+    matched: j.matchedSkills ?? [],
+    missing: j.missingSkills ?? [],
+    reason: j.reason,
+    sourceName: j.sourceName,
+    freshness: j.freshness,
+    postedAt: j.postedAt,
+    deadline: j.deadline,
+    url: j.url,
+    label: null,
+  }));
+  const newest = new Map<string, TargetDto>();
+  for (const t of targets) {
+    const seen = newest.get(t.rootId);
+    if (!seen || t.version > seen.version) newest.set(t.rootId, t);
+  }
+  const pasted: RoleCard[] = [...newest.values()].map((t) => ({
+    kind: "pasted",
+    id: t.id,
+    title: t.title,
+    company: t.organization,
+    location: "",
+    level: null,
+    matchScore: t.matchScore,
+    matched: t.matchedSkills ?? [],
+    missing: t.missingSkills ?? [],
+    reason: t.reason,
+    sourceName: "",
+    freshness: null,
+    postedAt: t.createdAt,
+    deadline: null,
+    url: t.sourceUrl,
+    label: t.label,
+  }));
+  return [...listings, ...pasted];
+}
+
+const DAY = 86_400_000;
+
+function utcDay(d: Date): number {
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/** A stated deadline from today to 7 days ahead. An unreadable or passed deadline is not "closing". */
+export function closingThisWeek(card: RoleCard, now: Date): boolean {
+  if (!card.deadline || !/^\d{4}-\d{2}-\d{2}/.test(card.deadline)) return false;
+  const day = Date.parse(card.deadline.slice(0, 10) + "T00:00:00Z");
+  if (Number.isNaN(day)) return false;
+  const diff = (day - utcDay(now)) / DAY;
+  return diff >= 0 && diff <= 7;
+}
+
+function matches(card: RoleCard, filter: Filter, now: Date): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "yours":
+      return card.kind === "pasted";
+    case "intern":
+      return card.level === "intern";
+    case "entry":
+      return card.level === "entry";
+    case "remote":
+      return /\bremote\b/i.test(card.location);
+    case "closing":
+      return closingThisWeek(card, now);
   }
 }
 
-/** The match as the card states it: how many of the listing's own skills the resume shows.
- *  Null when the API sent no match, and for a listing that names no required skills. */
-export function fit(role: Role): { matched: number; total: number } | null {
-  if (role.matchedSkills === null || role.missingSkills === null) return null;
-  const total = role.matchedSkills.length + role.missingSkills.length;
-  return total === 0 ? null : { matched: role.matchedSkills.length, total };
+export function applyFilter(cards: RoleCard[], filter: Filter, now: Date): RoleCard[] {
+  return cards.filter((c) => matches(c, filter, now));
 }
 
-/** The fit bar's fill, 0 to 1: the API's own score, so the bar and the reason never disagree. */
-export function fitFill(role: Role): number {
-  return Math.min(1, Math.max(0, role.matchScore ?? 0));
+export function filterCounts(cards: RoleCard[], now: Date): Record<Filter, number> {
+  const out = {} as Record<Filter, number>;
+  for (const f of FILTERS) out[f.id] = applyFilter(cards, f.id, now).length;
+  return out;
 }
 
-/** "3 of 4 skills", as the card's figure reads. */
-export function fitLabel(role: Role): string | null {
-  const match = fit(role);
-  if (!match) return null;
-  return `${match.matched} of ${match.total} ${match.total === 1 ? "skill" : "skills"}`;
+function tie(a: RoleCard, b: RoleCard): number {
+  return a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id);
 }
 
-/** A deadline as the card shows it ("28 Feb 2027"); an unparseable one as the source wrote it. */
-export function deadlineLabel(deadline: string | null): string | null {
-  if (!deadline) return null;
-  const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(deadline);
-  if (!day) return deadline; // a source may state something other than a date
-  const [year, month, date] = [Number(day[1]), Number(day[2]), Number(day[3])];
-  const when = new Date(year, month - 1, date);
-  // A day that does not exist (31 February) rolls over: the source's own words are the honest answer.
-  if (when.getFullYear() !== year || when.getMonth() !== month - 1 || when.getDate() !== date) return deadline;
-  return when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+function desc(a: number | null, b: number | null): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  return b - a;
 }
 
-/** What an empty list says: the words that found nothing, or that there is nothing to list yet. */
-export function noMatchesNote(query: string, location: string): string {
-  const q = query.trim();
-  const place = location.trim();
-  if (q && place) return `No role matches "${q}" in ${place}.`;
-  if (q) return `No role matches "${q}".`;
-  if (place) return `No role is listed in ${place}.`;
-  return "Slate has no listings yet.";
+function asc(a: number | null, b: number | null): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  return a - b;
 }
 
-/** "5 roles" / "1 role": the count line above the list. */
-export function roleCount(n: number): string {
-  return `${n} ${n === 1 ? "role" : "roles"}`;
+function time(value: string | null): number | null {
+  if (!value) return null;
+  const t = Date.parse(value);
+  return Number.isNaN(t) ? null : t;
+}
+
+export function sortCards(cards: RoleCard[], sort: Sort): RoleCard[] {
+  const by: Record<Sort, (a: RoleCard, b: RoleCard) => number> = {
+    fit: (a, b) => desc(a.matchScore, b.matchScore),
+    newest: (a, b) => desc(time(a.postedAt), time(b.postedAt)),
+    deadline: (a, b) => asc(time(a.deadline), time(b.deadline)),
+  };
+  return [...cards].sort((a, b) => by[sort](a, b) || tie(a, b));
+}
+
+/** The skills missing from the most cards in view: each counted once per card, ignoring case. */
+export function mostMissing(cards: RoleCard[], n = 3): { skill: string; count: number }[] {
+  const counts = new Map<string, { skill: string; count: number }>();
+  for (const card of cards) {
+    const seen = new Set<string>();
+    for (const skill of card.missing) {
+      const key = skill.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const entry = counts.get(key) ?? { skill: skill.trim(), count: 0 };
+      entry.count += 1;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()]
+    .sort((a, b) => b.count - a.count || a.skill.toLowerCase().localeCompare(b.skill.toLowerCase()))
+    .slice(0, n);
+}
+
+/** "careers page · posted today", "via Adzuna · posted 2 days ago", "you pasted this". */
+export function seenLabel(card: RoleCard, now: Date): string {
+  if (card.kind === "pasted") return card.label === "fetched_from_link" ? "you added this link" : "you pasted this";
+  const where = card.sourceName === "Adzuna" ? "via Adzuna" : "careers page";
+  if (card.freshness === "unknown") return `${where} · may be closed`;
+  const posted = time(card.postedAt);
+  if (posted === null) return where;
+  const days = Math.max(0, Math.round((utcDay(now) - utcDay(new Date(posted))) / DAY));
+  const when = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+  return `${where} · posted ${when}`;
+}
+
+/** One http(s) token and nothing else: read it as a job link rather than a pasted description. */
+export function looksLikeLink(input: string): boolean {
+  return /^https?:\/\/\S+$/i.test(input.trim());
+}
+
+export type RequestTag = { userId: string; resumeId: string | null; query: string; location: string };
+
+/** A late answer paints only if it was asked for the same person, resume version and search. */
+export function isCurrent(tag: RequestTag, current: RequestTag): boolean {
+  return (
+    tag.userId === current.userId &&
+    tag.resumeId === current.resumeId &&
+    tag.query === current.query &&
+    tag.location === current.location
+  );
 }

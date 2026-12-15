@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     gemini_model: str = DEFAULT_GEMINI_MODEL
     # Resume extraction is a small task: the lite model answers in seconds where the full one queues.
     gemini_resume_model: str = "gemini-3.5-flash-lite"
+    # Adzuna India job search, read only by the refresh job. Without them Adzuna is skipped.
+    adzuna_app_id: str | None = None
+    adzuna_app_key: SecretStr | None = None
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -1,7 +1,7 @@
 import pytest
 
 from slate.domain.interview import InterviewError, resolve_role, role_questions, score_answer
-from slate.domain.jobs import load_sample_listings
+from tests.listings import sample_listings
 
 ROLE_KEYS = (
     "human_resources",
@@ -57,7 +57,7 @@ def test_each_role_has_a_fixed_bank_of_distinct_topic_tagged_questions() -> None
 
 
 def test_every_sample_listing_title_has_a_question_bank() -> None:
-    for item in load_sample_listings():
+    for item in sample_listings():
         assert resolve_role(item.title) in ROLE_KEYS
 
 

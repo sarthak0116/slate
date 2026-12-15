@@ -1,0 +1,286 @@
+{
+  "sql": {
+    "title": "SQL fundamentals",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "ThoughtSpot SQL tutorial (formerly Mode)",
+        "url": "https://mode.com/sql-tutorial/"
+      },
+      {
+        "label": "SQLBolt",
+        "url": "https://sqlbolt.com/"
+      }
+    ]
+  },
+  "python": {
+    "title": "Python basics to projects",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "Official Python tutorial",
+        "url": "https://docs.python.org/3/tutorial/"
+      }
+    ]
+  },
+  "excel": {
+    "title": "Excel for analysis",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Microsoft Excel help & learning",
+        "url": "https://support.microsoft.com/en-us/excel"
+      }
+    ]
+  },
+  "statistics": {
+    "title": "Statistics essentials",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "Khan Academy statistics",
+        "url": "https://www.khanacademy.org/math/statistics-probability"
+      }
+    ]
+  },
+  "fastapi": {
+    "title": "Build an API with FastAPI",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "FastAPI tutorial",
+        "url": "https://fastapi.tiangolo.com/tutorial/"
+      }
+    ]
+  },
+  "postgresql": {
+    "title": "PostgreSQL basics",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Official PostgreSQL tutorial",
+        "url": "https://www.postgresql.org/docs/current/tutorial.html"
+      }
+    ]
+  },
+  "git": {
+    "title": "Git and pull requests",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Pro Git book, ch. 1-3",
+        "url": "https://git-scm.com/book/en/v2"
+      }
+    ]
+  },
+  "javascript": {
+    "title": "JavaScript fundamentals",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "javascript.info",
+        "url": "https://javascript.info/"
+      }
+    ]
+  },
+  "react": {
+    "title": "React core concepts",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "react.dev learn",
+        "url": "https://react.dev/learn"
+      }
+    ]
+  },
+  "typescript": {
+    "title": "TypeScript for JS developers",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "TypeScript handbook",
+        "url": "https://www.typescriptlang.org/docs/handbook/intro.html"
+      }
+    ]
+  },
+  "css": {
+    "title": "CSS layout",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "web.dev Learn CSS",
+        "url": "https://web.dev/learn/css"
+      }
+    ]
+  },
+  "pytorch": {
+    "title": "PyTorch basics",
+    "etaWeeks": 4,
+    "resources": [
+      {
+        "label": "PyTorch tutorials",
+        "url": "https://pytorch.org/tutorials/"
+      }
+    ]
+  },
+  "communication": {
+    "title": "Clear written communication",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Practice: write a one-page project summary and ask a senior to critique it",
+        "url": null
+      }
+    ]
+  },
+  "tableau": {
+    "title": "Tableau dashboards",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Tableau getting-started guide",
+        "url": "https://help.tableau.com/current/pro/desktop/en-us/gettingstarted_overview.htm"
+      }
+    ]
+  },
+  "java": {
+    "title": "Java fundamentals",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "Oracle Java tutorials",
+        "url": "https://docs.oracle.com/javase/tutorial/"
+      }
+    ]
+  },
+  "c++": {
+    "title": "C++ fundamentals",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "learncpp.com",
+        "url": "https://www.learncpp.com/"
+      }
+    ]
+  },
+  "docker": {
+    "title": "Docker basics",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Docker Get Started",
+        "url": "https://docs.docker.com/get-started/"
+      }
+    ]
+  },
+  "aws": {
+    "title": "AWS cloud basics",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "AWS Get Started",
+        "url": "https://aws.amazon.com/getting-started/"
+      }
+    ]
+  },
+  "figma": {
+    "title": "Figma basics",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Figma Learn Design",
+        "url": "https://www.figma.com/resources/learn-design/"
+      }
+    ]
+  },
+  "customer service": {
+    "title": "Show customer service",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line about helping customers or users: the problem and how you solved it",
+        "url": null
+      }
+    ]
+  },
+  "leadership": {
+    "title": "Show leadership",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line where you led something: a club, event or project, and its result",
+        "url": null
+      }
+    ]
+  },
+  "organisation": {
+    "title": "Show organisation",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line where you planned or ran something with dates, people or a budget",
+        "url": null
+      }
+    ]
+  },
+  "problem solving": {
+    "title": "Show problem solving",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line with a problem you solved, how, and the measurable result",
+        "url": null
+      }
+    ]
+  },
+  "teamwork": {
+    "title": "Show teamwork",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line about a group project: your part and what the team shipped",
+        "url": null
+      }
+    ]
+  },
+  "numeracy": {
+    "title": "Show numeracy",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line where you worked with numbers: analysis, budgets or metrics",
+        "url": null
+      }
+    ]
+  },
+  "coaching": {
+    "title": "Show coaching",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line where you taught or mentored others, and how many",
+        "url": null
+      }
+    ]
+  },
+  "responsibility": {
+    "title": "Show responsibility",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line about something you owned end to end",
+        "url": null
+      }
+    ]
+  },
+  "cash handling": {
+    "title": "Show cash handling",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Add a line about handling payments or cash, with the volume",
+        "url": null
+      }
+    ]
+  }
+}

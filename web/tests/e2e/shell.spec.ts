@@ -82,18 +82,15 @@ for (const viewport of SIZES) {
       await page.goto("/app/resume");
       await expect(page.getByRole("heading", { level: 1, name: "Start with your resume" })).toBeVisible({ timeout: 15_000 });
 
-      // Drafts has no agent yet.
+      // Roles is built (roles.spec.ts): without a resume it lists roles and asks for one to match against.
+      await page.goto("/app/roles");
+      await expect(page.getByRole("heading", { level: 1, name: "Roles" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("main").getByText("to see how well you fit each role")).toBeVisible();
+      await expect(page.getByRole("button", { name: /Check a job you found/ })).toBeVisible();
+
       await page.goto("/app/drafts");
       await expect(page.getByRole("heading", { level: 1, name: "Drafts" })).toBeVisible();
       await expect(page.getByText("Not built yet")).toBeVisible();
-
-      // Roles is built: the shared guest has no resume, so the sample listings show without a score
-      // and the place asks for one.
-      await page.goto("/app/roles");
-      await expect(page.getByRole("heading", { level: 1, name: "Roles" })).toBeVisible();
-      await expect(page.getByText("Not built yet")).toHaveCount(0);
-      await expect(page.getByRole("link", { name: "Open Resume" })).toBeVisible();
-      await expect(page.getByText(/^\d+ roles?$/)).toBeVisible({ timeout: 15_000 });
 
       await page.goto("/app/interview");
       await expect(page.getByRole("heading", { level: 1, name: "Interview" })).toBeVisible();
@@ -102,16 +99,18 @@ for (const viewport of SIZES) {
 
     test("Roles narrows to the words searched, and clears again", async ({ page }) => {
       await page.goto("/app/roles");
-      const count = page.getByText(/^\d+ roles?$/);
-      await expect(count).toBeVisible({ timeout: 15_000 });
+      const main = page.getByRole("main");
+      const cards = main.locator("article.role");
+      await expect(cards.first()).toBeVisible({ timeout: 15_000 });
 
-      await page.getByLabel("Search").fill("zzzznothing");
-      await expect(page.getByText("No matches")).toBeVisible();
-      await expect(count).toHaveCount(0);
+      const search = main.getByLabel("Role, skill or company");
+      await search.fill("zzzznothing");
+      await expect(main.getByText(/^No roles match\./)).toBeVisible({ timeout: 15_000 });
+      await expect(cards).toHaveCount(0);
 
-      await page.getByRole("button", { name: "Clear the filters" }).click();
-      await expect(count).toBeVisible();
-      await expect(page.getByLabel("Search")).toHaveValue("");
+      await search.fill("");
+      await expect(cards.first()).toBeVisible({ timeout: 15_000 });
+      await expect(main.getByText(/^No roles match\./)).toHaveCount(0);
     });
 
     test("the shell says so when the API can't be reached, and retries", async ({ page }) => {

@@ -502,4 +502,4 @@ def test_openapi_uses_camel_case(client: TestClient) -> None:
     assert set(schemas["ApprovalRequest"]["properties"]) == {"draftId", "decision"}
     assert schemas["ApprovalRequest"]["properties"]["decision"]["enum"] == ["approve", "reject"]
     assert {"rawText", "rawSha256", "sourceUrl", "rootId"} <= set(schemas["Target"]["properties"])
-    assert "rawText" not in schemas["TargetListItem"]["properties"]
+    assert "rawText" not in schemas["TargetListEntry"]["properties"]

@@ -1,130 +1,211 @@
 import { describe, expect, it } from "vitest";
 import {
-  deadlineLabel,
-  fit,
-  fitFill,
-  fitLabel,
-  freshnessLabel,
-  jobsPath,
-  noMatchesNote,
-  roleCount,
-  type Role,
+  VERDICT_LABEL,
+  VERDICT_ORDER,
+  applyFilter,
+  closingThisWeek,
+  filterCounts,
+  isCurrent,
+  looksLikeLink,
+  mostMissing,
+  planTicket,
+  seenLabel,
+  shownScore,
+  sortCards,
+  toCards,
+  type JobCardDto,
+  type RoleCard,
+  type TargetDto,
 } from "@/lib/roles";
 
-const role = (over: Partial<Role> = {}): Role => ({
-  id: "j1",
-  title: "Data Analyst",
-  company: "ExampleCo",
-  location: "Indore",
-  deadline: "2027-02-28",
-  url: "https://example.com/jobs/001",
-  matchScore: 0.75,
-  matchedSkills: ["python", "sql", "excel"],
-  missingSkills: ["statistics"],
-  reason: "Matches 3 of 4 required skills: python, sql, excel. Missing: statistics.",
-  freshness: "active",
-  ...over,
+const NOW = new Date("2026-12-14T10:00:00Z");
+
+function job(over: Partial<JobCardDto> = {}): JobCardDto {
+  return {
+    id: "j1",
+    title: "Data Intern",
+    company: "Groww",
+    location: "Bengaluru",
+    deadline: null,
+    url: "https://e.com/j1",
+    matchScore: 0.5,
+    matchedSkills: ["sql"],
+    missingSkills: ["tableau"],
+    reason: "Matches 1 of 2.",
+    freshness: "active",
+    level: "intern",
+    sourceName: "Groww careers page",
+    postedAt: "2026-12-12T00:00:00Z",
+    ...over,
+  };
+}
+
+function target(over: Partial<TargetDto> = {}): TargetDto {
+  return {
+    id: "t1",
+    parentId: null,
+    rootId: "t1",
+    version: 1,
+    title: "Analyst Trainee",
+    organization: "Deloitte",
+    rawSha256: "x",
+    sourceUrl: null,
+    label: "user_pasted_not_verified",
+    createdAt: "2026-12-13T00:00:00Z",
+    matchScore: 0.7,
+    matchedSkills: ["excel"],
+    missingSkills: ["power bi"],
+    reason: "Matches 1 of 2.",
+    ...over,
+  };
+}
+
+function card(over: Partial<RoleCard> = {}): RoleCard {
+  return { ...toCards([job()], [])[0], ...over };
+}
+
+describe("toCards", () => {
+  it("merges listings and the newest version of each pasted job", () => {
+    const old = target({ id: "t1", version: 1 });
+    const newer = target({ id: "t2", parentId: "t1", version: 2, title: "Analyst Trainee v2" });
+    const cards = toCards([job()], [newer, old]);
+    expect(cards.map((c) => [c.kind, c.id, c.title])).toEqual([
+      ["listing", "j1", "Data Intern"],
+      ["pasted", "t2", "Analyst Trainee v2"],
+    ]);
+    expect(cards[1]).toMatchObject({ company: "Deloitte", level: null, matched: ["excel"], missing: ["power bi"] });
+  });
+
+  it("keeps null matches as empty lists", () => {
+    const [c] = toCards([job({ matchScore: null, matchedSkills: null, missingSkills: null, reason: null })], []);
+    expect(c).toMatchObject({ matchScore: null, matched: [], missing: [], reason: null });
+  });
 });
 
-describe("jobsPath", () => {
-  it("asks for the plain list when nothing is set", () => {
-    expect(jobsPath("", "", null)).toBe("/v1/jobs");
-    expect(jobsPath("   ", "  ", null)).toBe("/v1/jobs");
+describe("filters", () => {
+  const cards = [
+    card({ id: "a", level: "intern" }),
+    card({ id: "b", level: "entry", location: "Remote, India" }),
+    card({ id: "c", level: "entry", deadline: "2026-12-18" }),
+    { ...toCards([], [target()])[0] },
+  ];
+
+  it("filters by kind, level, remote and closing", () => {
+    expect(applyFilter(cards, "all", NOW).map((c) => c.id)).toEqual(["a", "b", "c", "t1"]);
+    expect(applyFilter(cards, "yours", NOW).map((c) => c.id)).toEqual(["t1"]);
+    expect(applyFilter(cards, "intern", NOW).map((c) => c.id)).toEqual(["a"]);
+    expect(applyFilter(cards, "entry", NOW).map((c) => c.id)).toEqual(["b", "c"]);
+    expect(applyFilter(cards, "remote", NOW).map((c) => c.id)).toEqual(["b"]);
+    expect(applyFilter(cards, "closing", NOW).map((c) => c.id)).toEqual(["c"]);
   });
 
-  it("sends only the parameters that are set", () => {
-    expect(jobsPath("sql", "", null)).toBe("/v1/jobs?query=sql");
-    expect(jobsPath("", "Bengaluru", null)).toBe("/v1/jobs?location=Bengaluru");
-    expect(jobsPath("sql", "Pune", "r1")).toBe("/v1/jobs?query=sql&location=Pune&resumeId=r1");
+  it("counts every filter", () => {
+    expect(filterCounts(cards, NOW)).toEqual({ all: 4, yours: 1, intern: 1, entry: 2, remote: 1, closing: 1 });
+  });
+});
+
+describe("closingThisWeek", () => {
+  it("is true within 7 days and false once passed or later", () => {
+    expect(closingThisWeek(card({ deadline: "2026-12-13" }), NOW)).toBe(false);
+    expect(closingThisWeek(card({ deadline: "2026-12-14" }), NOW)).toBe(true);
+    expect(closingThisWeek(card({ deadline: "2026-12-21" }), NOW)).toBe(true);
+    expect(closingThisWeek(card({ deadline: "2026-12-22" }), NOW)).toBe(false);
+    expect(closingThisWeek(card({ deadline: null }), NOW)).toBe(false);
+    expect(closingThisWeek(card({ deadline: "soon" }), NOW)).toBe(false);
+  });
+});
+
+describe("sortCards", () => {
+  const a = card({ id: "a", matchScore: 0.5, postedAt: "2026-12-01T00:00:00Z", deadline: "2027-01-10" });
+  const b = card({ id: "b", matchScore: 0.9, postedAt: null, deadline: null });
+  const c = card({ id: "c", matchScore: null, postedAt: "2026-12-10T00:00:00Z", deadline: "2026-12-20" });
+
+  it("sorts by fit, newest and deadline with nulls last", () => {
+    expect(sortCards([a, b, c], "fit").map((x) => x.id)).toEqual(["b", "a", "c"]);
+    expect(sortCards([a, b, c], "newest").map((x) => x.id)).toEqual(["c", "a", "b"]);
+    expect(sortCards([a, b, c], "deadline").map((x) => x.id)).toEqual(["c", "a", "b"]);
   });
 
-  it("trims the words and encodes them, so a space or an ampersand survives", () => {
-    expect(jobsPath(" data analyst ", " Remote, India ", null)).toBe(
-      "/v1/jobs?query=data+analyst&location=Remote%2C+India",
+  it("is stable on ties by kind then id", () => {
+    const x = card({ id: "x", matchScore: 0.5 });
+    const y = card({ id: "w", matchScore: 0.5 });
+    expect(sortCards([x, y], "fit").map((z) => z.id)).toEqual(["w", "x"]);
+  });
+});
+
+describe("mostMissing", () => {
+  it("counts each skill once per card, ignoring case", () => {
+    const cards = [
+      card({ id: "1", missing: ["Tableau", "tableau", "Go"] }),
+      card({ id: "2", missing: ["tableau", "Power BI"] }),
+      card({ id: "3", missing: ["Go", "Docker"] }),
+    ];
+    expect(mostMissing(cards)).toEqual([
+      { skill: "Go", count: 2 },
+      { skill: "Tableau", count: 2 },
+      { skill: "Docker", count: 1 },
+    ]);
+  });
+});
+
+describe("seenLabel", () => {
+  it("names where it came from and when it was posted", () => {
+    expect(seenLabel(card({ sourceName: "Groww careers page", postedAt: "2026-12-14T01:00:00Z" }), NOW)).toBe(
+      "careers page · posted today",
     );
-  });
-
-  it("never sends an empty resumeId", () => {
-    expect(jobsPath("sql", "", "")).toBe("/v1/jobs?query=sql");
-  });
-});
-
-describe("freshnessLabel", () => {
-  it("says each of the API's five states in plain words", () => {
-    expect(freshnessLabel("active")).toBe("Still listed");
-    expect(freshnessLabel("stale")).toBe("Not updated in over 30 days");
-    expect(freshnessLabel("no_longer_listed")).toBe("No longer listed");
-    expect(freshnessLabel("unknown")).toBe("Can't confirm it is still listed");
-    expect(freshnessLabel("closed")).toBe("Closed");
+    expect(seenLabel(card({ sourceName: "Adzuna", postedAt: "2026-12-12T00:00:00Z" }), NOW)).toBe(
+      "via Adzuna · posted 2 days ago",
+    );
+    expect(seenLabel(card({ sourceName: "Adzuna", postedAt: null }), NOW)).toBe("via Adzuna");
+    expect(seenLabel(card({ freshness: "unknown", postedAt: null }), NOW)).toBe("careers page · may be closed");
+    expect(seenLabel(toCards([], [target()])[0], NOW)).toBe("you pasted this");
+    expect(seenLabel(toCards([], [target({ label: "fetched_from_link" })])[0], NOW)).toBe("you added this link");
   });
 });
 
-describe("fit", () => {
-  it("counts the listing's own skills", () => {
-    expect(fit(role())).toEqual({ matched: 3, total: 4 });
-  });
-
-  it("is null without a match: nothing was compared", () => {
-    expect(fit(role({ matchScore: null, matchedSkills: null, missingSkills: null }))).toBeNull();
-  });
-
-  it("is null for a listing that names no required skills", () => {
-    expect(fit(role({ matchScore: 0, matchedSkills: [], missingSkills: [] }))).toBeNull();
-  });
-
-  it("reads as one figure", () => {
-    expect(fitLabel(role())).toBe("3 of 4 skills");
-    expect(fitLabel(role({ matchedSkills: ["sql"], missingSkills: [] }))).toBe("1 of 1 skill");
-    expect(fitLabel(role({ matchScore: null, matchedSkills: null, missingSkills: null }))).toBeNull();
+describe("looksLikeLink", () => {
+  it("is true only for one http(s) token", () => {
+    expect(looksLikeLink("  https://www.amazon.jobs/en/jobs/1  ")).toBe(true);
+    expect(looksLikeLink("http://example.com/job")).toBe(true);
+    expect(looksLikeLink("Need Python. See https://x.com")).toBe(false);
+    expect(looksLikeLink("www.example.com")).toBe(false);
   });
 });
 
-describe("fitFill", () => {
-  it("is the API's own score", () => {
-    expect(fitFill(role())).toBe(0.75);
-  });
-
-  it("stays inside the bar", () => {
-    expect(fitFill(role({ matchScore: null }))).toBe(0);
-    expect(fitFill(role({ matchScore: 1.4 }))).toBe(1);
-    expect(fitFill(role({ matchScore: -0.2 }))).toBe(0);
+describe("VERDICT_LABEL", () => {
+  it("names the four steps of the scale, and the no-verdict case apart", () => {
+    expect(VERDICT_ORDER.map((v) => VERDICT_LABEL[v])).toEqual(["Not yet", "Stretch", "Worth applying", "Strong fit"]);
+    expect(VERDICT_LABEL.unclear).toBe("Can't tell yet");
   });
 });
 
-describe("deadlineLabel", () => {
-  it("shows a date as a person reads it", () => {
-    expect(deadlineLabel("2027-02-28")).toBe("28 Feb 2027");
-    expect(deadlineLabel("2027-03-05")).toBe("5 Mar 2027");
-  });
-
-  it("has nothing to show without a deadline", () => {
-    expect(deadlineLabel(null)).toBeNull();
-    expect(deadlineLabel("")).toBeNull();
-  });
-
-  it("keeps whatever the source stated when it is not a date", () => {
-    expect(deadlineLabel("rolling")).toBe("rolling");
-    expect(deadlineLabel("2027-02-31")).toBe("2027-02-31"); // no such day: never invented
+describe("shownScore", () => {
+  it("hides the score of a role that names no skills Slate can check", () => {
+    expect(shownScore(card({ matchScore: 0, matched: [], missing: [] }))).toBeNull();
+    expect(shownScore(card({ matchScore: 0, matched: [], missing: ["go"] }))).toBe(0);
+    expect(shownScore(card({ matchScore: 0.5 }))).toBe(50);
+    expect(shownScore(card({ matchScore: null }))).toBeNull();
   });
 });
 
-describe("roleCount", () => {
-  it("counts one and many", () => {
-    expect(roleCount(1)).toBe("1 role");
-    expect(roleCount(0)).toBe("0 roles");
-    expect(roleCount(5)).toBe("5 roles");
+describe("planTicket", () => {
+  it("lets only the newest open request paint, and none after closing", () => {
+    const t = planTicket();
+    const first = t.next();
+    const second = t.next();
+    expect(t.isCurrent(first)).toBe(false);
+    expect(t.isCurrent(second)).toBe(true);
+    t.cancel();
+    expect(t.isCurrent(second)).toBe(false);
   });
 });
 
-describe("noMatchesNote", () => {
-  it("names the words that found nothing", () => {
-    expect(noMatchesNote("zzz", "")).toBe('No role matches "zzz".');
-    expect(noMatchesNote("", "Atlantis")).toBe("No role is listed in Atlantis.");
-    expect(noMatchesNote("sql", "Pune")).toBe('No role matches "sql" in Pune.');
-  });
-
-  it("says there is nothing to list at all, never an empty sentence", () => {
-    expect(noMatchesNote("", "")).toBe("Slate has no listings yet.");
-    expect(noMatchesNote("   ", "  ")).toBe("Slate has no listings yet.");
+describe("isCurrent", () => {
+  it("drops a response once the person, resume or query changed", () => {
+    const tag = { userId: "u", resumeId: "r", query: "data", location: "" };
+    expect(isCurrent(tag, { ...tag })).toBe(true);
+    expect(isCurrent(tag, { ...tag, resumeId: "r2" })).toBe(false);
+    expect(isCurrent(tag, { ...tag, userId: "u2" })).toBe(false);
+    expect(isCurrent(tag, { ...tag, query: "dat" })).toBe(false);
   });
 });

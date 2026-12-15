@@ -143,6 +143,35 @@ _PROSE_WORD = re.compile(
 )
 
 
+def skills_section_lines(text: str) -> set[int]:
+    """0-based indexes (into text.splitlines()) of the lines that belong to a skills list: the heading
+    line and the items under it. A skill seen only on these lines is listed, not shown in use."""
+    out: set[int] = set()
+    active = inline = wraps = False
+    for index, raw in enumerate(text.splitlines()):
+        line = raw.strip()
+        if not line:
+            active = False
+            continue
+        heading = _SKILL_HEADING.fullmatch(line)
+        if heading:
+            active = True
+            content = heading.group(1)
+            inline = bool(content.strip())
+            wraps = content.rstrip().endswith((",", ";", "|"))
+            out.add(index)
+            continue
+        if _SECTION_HEADING.fullmatch(line) or not active or line.endswith((":", "：")):
+            active = False
+            continue
+        if inline and not wraps and not _BULLET.match(line):
+            active = False
+            continue
+        wraps = line.rstrip().endswith((",", ";", "|"))
+        out.add(index)
+    return out
+
+
 def _listed_skills(text: str) -> list[SkillEvidence]:
     """Short items under a recognized skills heading, inline or bulleted. No inference from prose."""
     out: list[SkillEvidence] = []

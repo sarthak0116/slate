@@ -3,12 +3,13 @@
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from slate.db.models import Target as TargetRow
-from slate.domain.targets import Target
+from slate.domain.targets import Label, Target
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class StoredTarget:
     target: Target
     version: int
     created_at: datetime
+    requirements: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -32,7 +34,9 @@ class TargetListItem:
     created_at: datetime
 
 
-def create(session: Session, user_id: uuid.UUID, target: Target) -> StoredTarget:
+def create(
+    session: Session, user_id: uuid.UUID, target: Target, requirements: dict[str, Any] | None = None
+) -> StoredTarget:
     """Store a new target, or a revision as the next version of its lineage.
     For a revision, call lock_user first in the same transaction."""
     version = 1
@@ -53,6 +57,7 @@ def create(session: Session, user_id: uuid.UUID, target: Target) -> StoredTarget
         raw_sha256=target.raw_sha256,
         source_url=target.source_url,
         label=target.label,
+        requirements=requirements,
     )
     session.add(row)
     session.flush()
@@ -112,5 +117,8 @@ def _stored(row: TargetRow) -> StoredTarget:
         raw_text=row.raw_text,
         raw_sha256=row.raw_sha256,
         source_url=row.source_url,
+        label=cast(Label, row.label),
     )
-    return StoredTarget(target=target, version=row.version, created_at=row.created_at)
+    return StoredTarget(
+        target=target, version=row.version, created_at=row.created_at, requirements=row.requirements
+    )

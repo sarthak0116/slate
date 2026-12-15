@@ -202,11 +202,15 @@ def merge(parsed: ParsedResume, found: ModelExtraction) -> ParsedResume:
         if history_key(edu.degree, edu.institute) not in seen_edu:
             seen_edu.add(history_key(edu.degree, edu.institute))
             education.append(edu)
-    seen_job = {history_key(j.title, j.org) for j in parsed.experience}
     experience = list(parsed.experience)
+
+    def same_job(a: Experience, b: Experience) -> bool:
+        # The rules keep the role word ("Intern"), the model the full title ("Data Intern"): one job.
+        ta, tb = normalize(a.title), normalize(b.title)
+        return normalize(a.org) == normalize(b.org) and (ta in tb or tb in ta)
+
     for job in found.experience:
-        if history_key(job.title, job.org) not in seen_job:
-            seen_job.add(history_key(job.title, job.org))
+        if not any(same_job(job, known) for known in experience):
             experience.append(job)
 
     return replace(
