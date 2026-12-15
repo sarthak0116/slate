@@ -97,6 +97,22 @@ for (const viewport of SIZES) {
       await expect(page.getByRole("button", { name: /Create an account to use this/ })).toBeVisible();
     });
 
+    test("Roles narrows to the words searched, and clears again", async ({ page }) => {
+      await page.goto("/app/roles");
+      const main = page.getByRole("main");
+      const cards = main.locator("article.role");
+      await expect(cards.first()).toBeVisible({ timeout: 15_000 });
+
+      const search = main.getByLabel("Role, skill or company");
+      await search.fill("zzzznothing");
+      await expect(main.getByText(/^No roles match\./)).toBeVisible({ timeout: 15_000 });
+      await expect(cards).toHaveCount(0);
+
+      await search.fill("");
+      await expect(cards.first()).toBeVisible({ timeout: 15_000 });
+      await expect(main.getByText(/^No roles match\./)).toHaveCount(0);
+    });
+
     test("the shell says so when the API can't be reached, and retries", async ({ page }) => {
       await page.goto("/start");
       await expect(page).toHaveURL(/\/app\/resume$/);

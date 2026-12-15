@@ -30,12 +30,29 @@ for (const viewport of SIZES) {
       await page.goto("/signin");
       await page.getByLabel("Email").fill("student@example.com");
       await page.getByRole("button", { name: "Email me a code" }).click();
-      await expect(page.getByText("We email the code to student@example.com.")).toBeVisible();
+      await expect(page.getByText("We sent a code to student@example.com.")).toBeVisible();
 
-      await page.getByLabel("6-digit code").fill("12a");
+      const code = page.getByLabel("6-digit code");
+      await expect(code).toHaveValue("");
+      await expect(code).toBeFocused();
+      await expect(code).toHaveAttribute("inputmode", "numeric");
+      await expect(code).toHaveAttribute("autocomplete", "one-time-code");
+      await expect(code).toHaveAttribute("maxlength", "6");
+      await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
+      await code.fill("12a");
       await page.getByRole("button", { name: "Sign in" }).click();
       await expect(page.getByText("Write the 6-digit code from the email.")).toBeVisible();
       expect(verifies).toBe(0);
+
+      await page.getByRole("button", { name: "Use a different email" }).click();
+      const email = page.getByLabel("Email", { exact: true });
+      await expect(email).toBeFocused();
+      await expect(email).toHaveValue("student@example.com");
+      await expect(code).toHaveCount(0);
+      await email.fill("other@example.com");
+      await page.getByRole("button", { name: "Email me a code" }).click();
+      await expect(page.getByText("We sent a code to other@example.com.")).toBeVisible();
+      await expect(code).toHaveValue("");
     });
   });
 }
