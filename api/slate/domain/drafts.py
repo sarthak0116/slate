@@ -8,6 +8,7 @@ never presented as a fact about the candidate; it appears only in the labelled e
 
 import hashlib
 import json
+import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -15,11 +16,17 @@ from typing import Literal
 
 from slate.domain.claims import check_claims
 from slate.domain.errors import DomainError
-from slate.domain.grounding import Violation, build_grounded_prompt, check_grounding, source_blocks
+from slate.domain.grounding import (
+    Violation,
+    build_grounded_prompt,
+    check_grounding,
+    source_blocks,
+)
+from slate.domain.rearrange import focus_skills, rearrange
 from slate.domain.resume import ParsedResume, find_skills
 from slate.llm.client import LLMClient, LLMUnavailable
 
-Mode = Literal["template", "source_preserving", "ai"]
+Mode = Literal["template", "source_preserving", "ai", "rearranged"]
 
 ADDENDUM_BEGIN = (
     "-----BEGIN USER-PROVIDED SKILL STATEMENTS "
@@ -213,6 +220,37 @@ def template_draft(resume: ResumeVersion, target: TargetContext) -> Draft:
     draft = _create("template", "\n".join(lines), note, resume, target)
     raise_if_failed(draft.violations)
     return draft
+
+
+def job_focus(resume: ResumeVersion, target: TargetContext) -> list[str]:
+    """The resume's skills that the job names, in the job's order: what a draft puts first."""
+    return focus_skills(resume.parsed, _job_text(target))
+
+
+def rearranged_draft(resume: ResumeVersion, target: TargetContext) -> Draft:
+    """The resume's own lines reordered so the job's skills come first. Raises if any check fails."""
+    focus = job_focus(resume, target)
+    note = "Hello, I am applying for this role."
+    if focus:
+        names = _display_names(resume, focus)
+        listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+        note += f" My resume lists {listed}, which the role description mentions."
+    note += " I would be glad to share more about my background."
+    draft = _create("rearranged", rearrange(resume.source_text, focus), note, resume, target)
+    raise_if_failed(draft.violations)
+    return draft
+
+
+def _display_names(resume: ResumeVersion, skills: Sequence[str]) -> list[str]:
+    """Each skill as the resume writes it ("SQL", not the catalog's "sql")."""
+    evidence = {e.skill: e.evidence for e in resume.parsed.skills}
+    names = []
+    for skill in skills:
+        phrase = evidence.get(skill, skill)
+        pattern = r"(?<!\w)" + re.escape(phrase).replace(r"\ ", r"\s+") + r"(?!\w)"
+        match = re.search(pattern, resume.source_text, re.I)
+        names.append(match.group(0) if match else phrase)
+    return names
 
 
 def source_preserving_draft(resume: ResumeVersion, target: TargetContext) -> Draft:

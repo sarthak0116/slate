@@ -99,6 +99,17 @@ def find_known_skills(text: str) -> list[SkillEvidence]:
     return found
 
 
+def skills_in_order(text: str) -> list[str]:
+    """Canonical names of every catalog skill in the text, in the order the text first mentions them."""
+    low = normalize(text)
+    first: dict[str, int] = {}
+    for skill, patterns in _CATALOG:
+        starts = [m.start() for p in patterns if (m := p.search(low))]
+        if starts:
+            first[skill] = min(starts)
+    return sorted(first, key=lambda skill: first[skill])
+
+
 def canonical_skill(phrase: str) -> str | None:
     """Canonical name of one short skill phrase, or None when it buries a known skill in other words."""
     value = normalize(phrase)

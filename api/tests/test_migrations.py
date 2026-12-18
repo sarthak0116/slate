@@ -243,6 +243,20 @@ def test_upgrade_adds_link_checks_and_target_labels(engine: Engine) -> None:
     assert "requirements_extract" in checks["llm_calls_purpose_valid"]
 
 
+def test_upgrade_allows_rearranged_drafts_and_rewording_calls(engine: Engine) -> None:
+    with engine.connect() as connection:
+        checks = dict(
+            connection.execute(
+                text(
+                    "select conname, pg_get_constraintdef(oid) from pg_constraint "
+                    "where conname in ('drafts_mode_valid', 'llm_calls_purpose_valid')"
+                )
+            ).all()
+        )
+    assert "rearranged" in checks["drafts_mode_valid"]
+    assert "draft_reword" in checks["llm_calls_purpose_valid"]
+
+
 def test_targets_hidden_from_other_roles(engine: Engine) -> None:
     with engine.connect() as connection:
         transaction = connection.begin()
