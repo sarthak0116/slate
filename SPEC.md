@@ -74,13 +74,17 @@ Slate never puts words in the user's mouth. Every claim in a draft must trace ba
 
 ### 4.4 Tailoring (drafts)
 
-Three draft modes, all producing an unapproved draft:
+Four draft modes, all producing an unapproved draft. The Drafts screen uses rearranged:
 
 1. **Template**: deterministic draft from parsed fields plus matched skills, with a neutral cover note.
 2. **Source-preserving**: the original resume text, byte-exact, followed by a labelled addendum of self-reported skills. Bound by hash to the resume version and the target. The preserved block cannot be edited in place.
 3. **AI** (opt-in, needs an LLM key): the model sees numbered source blocks (`[S1]..[Sn]` for resume lines, `[J]` for the job) and must cite a block on every line. The resume section may not cite `[J]`.
 
-Draft responses include `claimsChecked`, `skillGaps`, any `violations`, and `requiresApproval: true`.
+4. **Rearranged** (the default on the Drafts screen): the resume's own lines, reordered for one job. The skills section moves under the name with the job's skills first, bullets and projects that use them lead, work history and education keep their order. No line is added or reworded. A line copied word for word from the resume makes no new claim; every other line is checked.
+
+**Rewording** (`POST /v1/drafts/{id}/reword`, needs the model, counted against the model-call limits): new wording for one line of a draft, so it leads with the job's skills. A suggestion that adds a number, name, skill or inflating word ("advanced", "led") is refused; the words it does add are listed for the person to judge. It only suggests: accepting it is an edit.
+
+Draft responses include `claimsChecked`, `skillGaps`, `focusSkills` (the resume's skills the job names, in the job's order), the role's `forTitle` and `forOrganization`, any `violations`, and `requiresApproval: true`. An approved draft is saved as PDF from the browser's print page: the plain resume, the job's skills in bold, after the export checks pass.
 
 ### 4.5 Claim checks and grounding
 

@@ -47,7 +47,10 @@ def _prompt(line: str, lead: Sequence[str]) -> str:
         "results, durations or how often something happened.\n"
         "2. Never add praise or level words such as advanced, expert, strong, extensive, "
         "led or spearheaded.\n"
-        "3. You may reorder the line, choose a stronger plain verb, and drop filler.\n"
+        "3. You may reorder the line, choose a stronger plain past-tense verb, and drop filler. Start "
+        "with that verb, in the active voice, and name the skill early. Never start with a label and a "
+        'colon. For example "Helped the team with reports in Tableau" becomes '
+        '"Built Tableau reports for the team".\n'
         "4. One line, no bullet, no Markdown, at most 30 words.\n"
         '5. Reply with a JSON object: {"line": "<the rewritten line>"}.\n\n'
         f"LINE: {line}"

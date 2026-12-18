@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { growIn, lessMotion } from "@/lib/grow";
@@ -183,6 +184,14 @@ export function OpenCard({
           <button type="button" className="btn btn--primary btn--sm" onClick={checkChances} disabled={checking === "busy"}>
             {checking === "busy" ? "Reading the posting…" : "Check my chances"}
           </button>
+        )}
+        {resumeId && !editing && (
+          <Link
+            className="btn btn--secondary btn--sm"
+            href={`/app/drafts?${card.kind === "listing" ? "job" : "target"}=${encodeURIComponent(card.id)}`}
+          >
+            Draft my resume
+          </Link>
         )}
         {card.kind === "pasted" && !editing && (
           <button type="button" className="btn btn--secondary btn--sm" onClick={() => setEditing(true)}>

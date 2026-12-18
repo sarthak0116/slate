@@ -1,4 +1,4 @@
-"""Draft generation in three modes. Every draft starts unapproved; see approvals.py for the gate.
+"""Draft generation in four modes. Every draft starts unapproved; see approvals.py for the gate.
 
 Every draft is bound to the exact resume version and target it came from: their ids and
 SHA-256 hashes are stored on the draft and re-checked by check_draft at generate, edit,
@@ -136,6 +136,11 @@ def check_draft(draft: Draft, resume: ResumeVersion, target: TargetContext) -> t
         # Only the byte-exact original is exempt. The addendum, anything after it and the
         # cover note go through the normal checks.
         body = body[len(resume.source_text) :]
+    if draft.mode == "rearranged":
+        # A line copied word for word from the resume makes no new claim. Every other line (a
+        # reordered skills list, a reworded or typed line) is checked.
+        own = {line.strip() for line in resume.source_text.splitlines()}
+        body = "\n".join(line for line in body.splitlines() if line.strip() not in own)
     found = check_claims(f"{body}\n{draft.cover_note}", resume.source_text, resume.parsed)
     if draft.mode == "ai":
         blocks = _blocks(resume, target)

@@ -70,6 +70,9 @@ class Draft(ApiModel):
     skill_gaps: list[str]
     # The resume's skills that the job names, in the job's order: what the draft puts first.
     focus_skills: list[str]
+    # The role the draft is for, as its job listing or newest target version names it.
+    for_title: str
+    for_organization: str
     violations: list[DraftViolation]
     requires_approval: bool
     honest_limits: str
@@ -134,7 +137,7 @@ def create_draft(
         # Again under the lock: a review or revision may have landed while the draft was generated.
         _require_newest(session, principal.id, body)
         stored = drafts.create(session, principal.id, draft, target_id=body.target_id, job_id=body.job_id)
-    return _draft_out(stored, job_focus(version, target))
+    return _draft_out(stored, version, target)
 
 
 @router.get("/drafts", response_model=list[Draft])
@@ -143,7 +146,7 @@ def list_drafts(
 ) -> list[Draft]:
     with session_scope(engine) as session:
         stored = drafts.list_for_user(session, principal.id)
-        return [_draft_out(s, _focus(session, principal.id, s)) for s in stored]
+        return [_draft_out(s, *_current_context(session, principal.id, s)) for s in stored]
 
 
 @router.get("/drafts/{draft_id}", response_model=Draft)
@@ -154,7 +157,7 @@ def get_draft(
         stored = drafts.get(session, principal.id, draft_id)
         if stored is None:
             raise _not_found("Draft")
-        return _draft_out(stored, _focus(session, principal.id, stored))
+        return _draft_out(stored, *_current_context(session, principal.id, stored))
 
 
 @router.post("/drafts/{draft_id}/edit", response_model=Draft, status_code=201)
@@ -183,7 +186,7 @@ def edit(
         stored = drafts.create(session, principal.id, child, target_id=parent.target_id, job_id=parent.job_id)
         if cleared is not None:
             drafts.append_event(session, principal.id, cleared)
-    return _draft_out(stored, job_focus(resume, target))
+    return _draft_out(stored, resume, target)
 
 
 @router.post("/approvals", response_model=Draft, tags=["approvals"])
@@ -208,7 +211,7 @@ def approve_or_reject(
             target=target,
         )
         drafts.append_event(session, principal.id, event)
-    return _draft_out(replace(stored, events=(*stored.events, event)), job_focus(resume, target))
+    return _draft_out(replace(stored, events=(*stored.events, event)), resume, target)
 
 
 @router.post("/drafts/{draft_id}/reword", response_model=Rewording)
@@ -277,10 +280,6 @@ def _require_newest(session: Session, user_id: uuid.UUID, body: CreateDraft) -> 
         stale = stale or newest_target is None or newest_target.target.id != body.target_id
     if stale:
         raise ApiError(422, "stale_source", "Use the latest version of this resume or job description.")
-
-
-def _focus(session: Session, user_id: uuid.UUID, stored: drafts.StoredDraft) -> list[str]:
-    return job_focus(*_current_context(session, user_id, stored))
 
 
 def _generate(mode: Mode, resume: ResumeVersion, target: TargetContext, llm: LLMClient | None) -> DomainDraft:
@@ -353,7 +352,7 @@ def _job_context(stored: jobs.StoredListing) -> TargetContext:
     )
 
 
-def _draft_out(stored: drafts.StoredDraft, focus: list[str]) -> Draft:
+def _draft_out(stored: drafts.StoredDraft, resume: ResumeVersion, target: TargetContext) -> Draft:
     d = stored.draft
     return Draft(
         id=d.id,
@@ -369,7 +368,9 @@ def _draft_out(stored: drafts.StoredDraft, focus: list[str]) -> Draft:
         status=stored.status,
         claims_checked=list(d.claims_checked),
         skill_gaps=list(d.skill_gaps),
-        focus_skills=focus,
+        focus_skills=job_focus(resume, target),
+        for_title=target.title,
+        for_organization=target.organization,
         violations=[DraftViolation(code=v.code, line=v.line, detail=v.detail) for v in d.violations],
         requires_approval=d.requires_approval,
         honest_limits=HONEST_LIMITS,

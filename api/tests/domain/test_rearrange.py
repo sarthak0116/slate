@@ -95,3 +95,21 @@ def test_no_focus_skills_leaves_the_order_alone() -> None:
 
 def test_same_input_same_output() -> None:
     assert rearrange(SOURCE, ["sql"]) == rearrange(SOURCE, ["sql"])
+
+
+def test_rearranged_draft_does_not_flag_the_resumes_own_lines() -> None:
+    import hashlib
+    import uuid
+
+    from slate.domain.drafts import ResumeVersion, TargetContext, new_version, rearranged_draft
+
+    source = SOURCE.replace("Cleaned rainfall data", "Cleaned ten years of rainfall data")
+    resume = ResumeVersion(uuid.uuid4(), source, parse_text(source))
+    raw = "We want SQL and Python."
+    target = TargetContext(uuid.uuid4(), "Analyst", "Acme", raw, hashlib.sha256(raw.encode()).hexdigest())
+    draft = rearranged_draft(resume, target)
+    assert draft.violations == ()
+    # A line the person changes is checked again: a new claim does not pass because the old one did.
+    changed = draft.tailored_resume.replace("ten years of", "twelve years of")
+    edited = new_version(draft, changed, draft.cover_note, resume, target, draft.id)
+    assert [v.code for v in edited.violations] == ["experience_exceeds_resume"]

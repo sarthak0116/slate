@@ -88,9 +88,10 @@ for (const viewport of SIZES) {
       await expect(page.getByRole("main").getByText("to see how well you fit each role")).toBeVisible();
       await expect(page.getByRole("button", { name: /Check a job you found/ })).toBeVisible();
 
+      // Drafts is built (drafts.spec.ts): the shared guest has none, so it points to Roles.
       await page.goto("/app/drafts");
-      await expect(page.getByRole("heading", { level: 1, name: "Drafts" })).toBeVisible();
-      await expect(page.getByText("Not built yet")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Drafts" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("main").getByRole("link", { name: "Go to Roles" })).toBeVisible();
 
       await page.goto("/app/interview");
       await expect(page.getByRole("heading", { level: 1, name: "Interview" })).toBeVisible();
