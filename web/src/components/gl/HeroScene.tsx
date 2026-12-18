@@ -10,6 +10,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { MeshTransmissionMaterial, PerspectiveCamera, RoundedBox, useFBO } from "@react-three/drei";
 import { easing } from "maath";
 import type { Palette } from "./theme";
+import { LIGHT_GLSL, pageLight, UNIFORMS, type Light } from "./light";
 import { canvasTexture, roundRect, wrap } from "./textures";
 import { PERSON, RESUME_LINES } from "./resume";
 import { Studio } from "./Lights";
@@ -242,6 +243,44 @@ function cardAt(spin: number) {
   return best;
 }
 
+/* ------------------------------------------------------------------ the light behind the glass */
+
+/** The page's light (LightField), drawn behind the scene only while the glass takes its picture: the canvas itself
+ *  is clear, so the page's own light shows round the sheet and, refracted, through the cards. */
+function useBackdrop() {
+  return useMemo(() => {
+    const uniforms = Object.fromEntries([...UNIFORMS, "from", "span"].map((n) => [n, { value: null as unknown }]));
+    for (const n of ["size", "pointer", "from", "span"]) uniforms[n].value = new THREE.Vector2();
+    for (const n of ["base", "rim", "core", "lit", "ink"]) uniforms[n].value = new THREE.Vector3();
+    for (const n of ["t", "fill", "strength"]) uniforms[n].value = 0;
+    const material = new THREE.ShaderMaterial({
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy * 2., 0., 1.); }",
+      // The picture is kept in linear light, as three keeps every render target.
+      fragmentShader: `varying vec2 at; uniform vec2 from, span; ${LIGHT_GLSL}
+        void main() { gl_FragColor = vec4(pow(light(from + at * span), vec3(2.2)), 1.); }`,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -1000;
+    mesh.visible = false;
+    /** Reads the light as it is now, for the part of the field the canvas covers. */
+    const read = (l: Light, canvas: HTMLCanvasElement) => {
+      const box = canvas.getBoundingClientRect();
+      (uniforms.from.value as THREE.Vector2).set(box.left, l.h - box.bottom);
+      (uniforms.span.value as THREE.Vector2).set(box.width, box.height);
+      (uniforms.size.value as THREE.Vector2).set(l.w, l.h);
+      (uniforms.pointer.value as THREE.Vector2).set(l.x, l.y);
+      for (const n of ["base", "rim", "core", "lit", "ink"] as const) (uniforms[n].value as THREE.Vector3).fromArray(l[n]);
+      for (const n of ["t", "fill", "strength"] as const) uniforms[n].value = l[n];
+    };
+    return { mesh, read };
+  }, []);
+}
+
 /* ------------------------------------------------------------------ one glass card */
 
 type CardProps = {
@@ -256,6 +295,8 @@ type CardProps = {
   onPick: (i: number) => void;
   live: React.RefObject<boolean>;
   narrow: boolean;
+  /** A phone stage wider than it is tall: the cards stand beside the sheet, not above and below it. */
+  side: boolean;
   sheetRect: React.RefObject<THREE.Box2>;
   groups: React.RefObject<(THREE.Group | null)[]>;
 };
@@ -264,7 +305,7 @@ const DOT = new THREE.Vector3((26 / 312 - 0.5) * CARD_W, (0.5 - 30 / 168) * CARD
 const DOT_COMPACT = new THREE.Vector3((30 / 312 - 0.5) * CARD_W, (0.5 - 44 / 168) * CARD_H, 0.05);
 const _v = new THREE.Vector3();
 
-function OrbitCard({ index, tex, palette, buffer, dir, appear, hovered, setHovered, onPick, live, narrow, sheetRect, groups }: CardProps) {
+function OrbitCard({ index, tex, palette, buffer, dir, appear, hovered, setHovered, onPick, live, narrow, side, sheetRect, groups }: CardProps) {
   const quality = useQuality();
   const group = useRef<THREE.Group>(null!);
   const lean = useRef<THREE.Group>(null!);
@@ -288,7 +329,14 @@ function OrbitCard({ index, tex, palette, buffer, dir, appear, hovered, setHover
     let z: number;
     let s: number;
 
-    if (narrow) {
+    if (side) {
+      // Short phone stage: the spotlight card beside the sheet, the next one above it, the rest tucked behind.
+      const rel = (index - d.step + N) % N;
+      if (rel === 0) [x, y, z, s] = [1.5, -0.6, 0.3, 1.45];
+      else if (rel === 1) [x, y, z, s] = [1.45, 1.1, -0.4, 1.2];
+      else [x, y, z, s] = [-1.35, 0.1, -1.4, 0.6];
+      x *= k;
+    } else if (narrow) {
       // Phone: the spotlight card under the sheet, the next one above it, the rest tucked behind.
       const rel = (index - d.step + N) % N;
       if (rel === 0) [x, y, z, s] = [0, -1.27, 0.45, 0.82];
@@ -518,6 +566,7 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
   const sheetRect = useRef(new THREE.Box2(new THREE.Vector2(-1, -1), new THREE.Vector2(1, 1)));
 
   const narrow = useThree((st) => st.size.width < 700);
+  const side = useThree((st) => st.size.width < 700 && st.size.width > st.size.height * 1.15);
   const size = useThree((st) => st.size);
 
   const { tex: paperTex, spots } = useMemo(() => paperTexture(palette), [palette]);
@@ -554,7 +603,10 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
 
   // What the glass refracts, at a third of CSS size and upscaled: a natural frost, and cheap.
   const buffer = useFBO(Math.max(1, Math.round(size.width / 3)), Math.max(1, Math.round(size.height / 3)), { samples: 0 });
+  const backdrop = useBackdrop();
   useFrame((state) => {
+    backdrop.read(pageLight, state.gl.domElement);
+    backdrop.mesh.visible = true;
     cardsGroup.current.visible = false;
     const threadsVisible = [...tealThreads, tc, td].map((t) => [t.line.visible, t.pulse.visible] as const);
     [...tealThreads, tc, td].forEach((t) => ((t.line.visible = false), (t.pulse.visible = false)));
@@ -563,6 +615,7 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
     state.gl.setRenderTarget(null);
     [...tealThreads, tc, td].forEach((t, i) => ((t.line.visible = threadsVisible[i][0]), (t.pulse.visible = threadsVisible[i][1])));
     cardsGroup.current.visible = true;
+    backdrop.mesh.visible = false;
   }, -1);
 
   const pick = (i: number) => {
@@ -580,7 +633,7 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
     const now = performance.now();
     const cam = state.camera as THREE.PerspectiveCamera;
     const visW = 2 * cam.position.z * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect;
-    const fit = Math.min(1, visW / (narrow ? 3.7 : 7.7));
+    const fit = Math.min(1, visW / (side ? 6.2 : narrow ? 3.7 : 7.7));
     rig.current.scale.setScalar(fit);
     rig.current.position.y = 0;
     easing.damp(appear, "current", 1, reduced ? 0.01 : 0.35, dt);
@@ -663,8 +716,9 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
 
     // ---- ambient
     const t = state.clock.elapsedTime;
-    paper.current.position.y = narrow ? 0.38 : 0.05 + (live.current ? Math.sin(t * 0.7) * 0.04 : 0);
-    paper.current.scale.setScalar(narrow ? 0.62 : 1);
+    paper.current.position.x = side ? -1.35 : 0;
+    paper.current.position.y = side ? 0.05 : narrow ? 0.38 : 0.05 + (live.current ? Math.sin(t * 0.7) * 0.04 : 0);
+    paper.current.scale.setScalar(narrow && !side ? 0.62 : 1);
     if (glow.current) glow.current.scale.setScalar(1 + (live.current ? Math.sin(t * 0.45) * 0.04 : 0));
     const px = live.current ? state.pointer.x : 0;
     const py = live.current ? state.pointer.y : 0;
@@ -747,9 +801,10 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
 
   return (
     <group ref={rig}>
+      <primitive object={backdrop.mesh} />
       {palette.dark && (
         <mesh ref={glow} position={[0, 0.1, -2.6]}>
-          <planeGeometry args={narrow ? [4.6, 4.2] : [9.4, 4.8]} />
+          <planeGeometry args={narrow && !side ? [4.6, 4.2] : [9.4, 4.8]} />
           <meshBasicMaterial map={glowTex} transparent depthWrite={false} toneMapped={false} />
         </mesh>
       )}
@@ -828,6 +883,7 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
             onPick={pick}
             live={live}
             narrow={narrow}
+            side={side}
             sheetRect={sheetRect}
             groups={groups}
           />
@@ -853,8 +909,6 @@ export function HeroScene({
   return (
     <>
       <PerspectiveCamera makeDefault position={[0, 0.05, 7.1]} fov={32} />
-      {/* The page's own ground, so the glass cards have something to refract. */}
-      <color attach="background" args={[palette.bg]} />
       <Studio dark={palette.dark} />
       <Rig palette={palette} paused={paused} reduced={reduced} input={input} onStep={onStep} />
     </>

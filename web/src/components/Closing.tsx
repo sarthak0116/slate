@@ -1,7 +1,10 @@
+import { LightField } from "./LightField";
+
 /** footer.closing: close-word (dealt) over footer-statement (dealt) on the lit ground. */
 export function Closing() {
   return (
     <footer className="closing footer footer--statement" id="contact" aria-labelledby="close-h">
+      <LightField />
       <div className="wrap">
         <div className="closing__cta close--word">
           <div className="section-head--split">

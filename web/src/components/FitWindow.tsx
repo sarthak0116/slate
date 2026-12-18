@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FitThreads } from "./FitThreads";
 import { RadioPills } from "./RadioPills";
 import { FOUND, PERSON, RESUME_LINES, ROLES, fitFor, type RoleId } from "./gl/resume";
 
@@ -22,7 +23,7 @@ export function FitWindow() {
         <p className="app__label">Example resume: skills proved by {PERSON.name}&apos;s resume</p>
         <ul className="evidence">
           {SOURCES.map((s) => (
-            <li key={s.skill} data-used={String((fit.role.skills as readonly string[]).includes(s.skill))}>
+            <li key={s.skill} data-skill={s.skill} data-used={String((fit.role.skills as readonly string[]).includes(s.skill))}>
               <b>{s.skill}</b>
               <span>From: {s.line}</span>
             </li>
@@ -49,16 +50,17 @@ export function FitWindow() {
           <i />
         </div>
         <p key={role} className="fit-reason">{fit.reason}</p>
-        {/* Keyed by role, so a new role re-deals the chips one after another. */}
+        {/* Keyed by role, so a new role fades the chips in again. */}
         <ul className="skills">
-          {fit.have.map((s, i) => (
-            <li key={`${role}-${s}`} className="skill skill--have" style={{ "--i": i } as React.CSSProperties}><i aria-hidden="true" />{s}</li>
+          {fit.have.map((s) => (
+            <li key={`${role}-${s}`} data-skill={s} className="skill skill--have"><i aria-hidden="true" />{s}</li>
           ))}
-          {fit.miss.map((s, i) => (
-            <li key={`${role}-${s}`} className="skill skill--miss" style={{ "--i": fit.have.length + i } as React.CSSProperties}><i aria-hidden="true" />{s}, missing</li>
+          {fit.miss.map((s) => (
+            <li key={`${role}-${s}`} className="skill skill--miss"><i aria-hidden="true" />{s}, missing</li>
           ))}
         </ul>
       </div>
+      <FitThreads role={role} skills={fit.have} />
     </div>
   );
 }

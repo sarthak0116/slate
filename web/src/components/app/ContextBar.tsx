@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useEffect, useRef, useState } from "react";
+import { useGrow } from "@/lib/grow";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import type { ResumeListItem } from "@/lib/resume";
 
@@ -55,6 +56,7 @@ function VersionMenu({
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const mounted = useGrow(open, menu, button);
 
   useEffect(() => {
     if (!open) return;
@@ -98,8 +100,8 @@ function VersionMenu({
         </span>
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </button>
-      {open && (
-        <div ref={menu} className="ctx__list" role="menu" aria-label="Resume versions">
+      {mounted && (
+        <div ref={menu} className="ctx__list" role="menu" aria-label="Resume versions" inert={!open}>
           {list.map((r) => (
             <button
               key={r.id}
@@ -108,7 +110,7 @@ function VersionMenu({
               aria-checked={r.id === current.id}
               className="ctx__option"
               onClick={() => {
-                startTransition(() => onPick(r.id)); // a transition, so the version change crossfades
+                startTransition(() => onPick(r.id)); // a transition, so the version change fades
                 setOpen(false);
                 button.current?.focus();
               }}

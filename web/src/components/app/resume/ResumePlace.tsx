@@ -91,7 +91,7 @@ function ResumeView({
     if (resume?.id === resumeId) return; // already have it (cached, or a create or review returned it)
     let live = true; // an answer that lands after this view moved on is dropped
     fetchResume(resumeId).then(
-      // A transition, so the placeholder gives way with the version's rise-in rather than a jump.
+      // A transition, so the placeholder gives way with the version's fade-in rather than a jump.
       (r) => live && startTransition(() => setResume(r)),
       () => live && setFailed(true),
     );

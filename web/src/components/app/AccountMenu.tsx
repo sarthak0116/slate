@@ -2,15 +2,18 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { authMessage } from "@/lib/authErrors";
+import { useGrow } from "@/lib/grow";
 import { useMe } from "@/lib/me";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { ThemeSwitch } from "../ThemeSwitch";
 
 type MenuState = {
   open: boolean;
-  setOpen: (open: boolean) => void;
-  /** Opens the menu on its "Create an account" view (what a lock asks for). */
-  openUpgrade: () => void;
+  /** `from` is what was pressed to open it: the menu grows out of it and shrinks back into it. */
+  setOpen: (open: boolean, from?: Element) => void;
+  /** Opens the menu on its "Create an account" view (what a lock asks for), out of the button pressed. */
+  openUpgrade: (e: React.MouseEvent<HTMLElement>) => void;
+  trigger: React.RefObject<Element | null>;
   upgrading: boolean;
   setUpgrading: (upgrading: boolean) => void;
   /** The address a code was sent to, kept here so closing the menu doesn't lose the code step. */
@@ -22,6 +25,7 @@ const MenuContext = createContext<MenuState>({
   open: false,
   setOpen: () => {},
   openUpgrade: () => {},
+  trigger: { current: null },
   upgrading: false,
   setUpgrading: () => {},
   pendingEmail: "",
@@ -33,16 +37,19 @@ export function AccountMenuProvider({ children }: { children: React.ReactNode })
   const [open, setOpenState] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
-  const setOpen = (next: boolean) => {
+  const trigger = useRef<Element | null>(null);
+  const setOpen = (next: boolean, from?: Element) => {
+    if (from) trigger.current = from;
     setOpenState(next);
-    // The menu opens on its first view, unless a code is waiting to be entered.
-    setUpgrading(next && pendingEmail !== "");
+    // The menu opens on its first view, unless a code is waiting to be entered. It keeps its view while it closes.
+    if (next) setUpgrading(pendingEmail !== "");
   };
-  const openUpgrade = () => {
+  const openUpgrade = (e: React.MouseEvent<HTMLElement>) => {
+    trigger.current = e.currentTarget;
     setUpgrading(true);
     setOpenState(true);
   };
-  return <MenuContext value={{ open, setOpen, openUpgrade, upgrading, setUpgrading, pendingEmail, setPendingEmail }}>{children}</MenuContext>;
+  return <MenuContext value={{ open, setOpen, openUpgrade, trigger, upgrading, setUpgrading, pendingEmail, setPendingEmail }}>{children}</MenuContext>;
 }
 
 export function useAccountMenu(): MenuState {
@@ -52,10 +59,11 @@ export function useAccountMenu(): MenuState {
 /** The slim bar's account button and its menu: who you are (from `/v1/me`) and, on a phone, the theme. */
 export function AccountMenu() {
   const me = useMe();
-  const { open, setOpen, upgrading, setUpgrading } = useAccountMenu();
+  const { open, setOpen, trigger, upgrading, setUpgrading } = useAccountMenu();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const mounted = useGrow(open, panel, trigger);
 
   useEffect(() => {
     if (!open) return;
@@ -88,7 +96,7 @@ export function AccountMenu() {
         className="account"
         aria-expanded={open}
         aria-controls="account-menu"
-        onClick={() => setOpen(!open)}
+        onClick={(e) => setOpen(!open, open ? undefined : e.currentTarget)}
       >
         <span className="account__face" data-guest={guest ? "" : undefined} aria-hidden="true">
           {guest ? "G" : name.charAt(0).toUpperCase()}
@@ -101,8 +109,8 @@ export function AccountMenu() {
           <path d="M3 4.5 6 7.5l3-3" />
         </svg>
       </button>
-      <section id="account-menu" className="menu" aria-label="Account menu" ref={panel} tabIndex={-1} hidden={!open}>
-        {upgrading && guest ? (
+      <section id="account-menu" className="menu" aria-label="Account menu" ref={panel} tabIndex={-1} hidden={!mounted} inert={!open}>
+        {!mounted ? null : upgrading && guest ? (
           <Upgrade onBack={() => setUpgrading(false)} />
         ) : (
           <>

@@ -14,7 +14,7 @@ function load(src: string) {
   });
 }
 
-/** The taste-skill kit's behaviour (nav sheet, hero entrance, hover layer, card loops). It edits the
+/** The taste-skill kit's behaviour (nav sheet, hover layer, card loops). It edits the
  *  DOM React rendered (classes, attributes, pause buttons), so it may only start once hydration is
  *  done: an effect runs after the hydrated tree commits. system.js first, then motion.js, as the kit
  *  requires. Once per document, also under Strict Mode's second effect run. */

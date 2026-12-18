@@ -6,6 +6,7 @@ import { ContextBar } from "@/components/app/ContextBar";
 import { PlaceTransition } from "@/components/app/PlaceTransition";
 import { TabBar } from "@/components/app/TabBar";
 import { TopBar } from "@/components/app/TopBar";
+import { LightField } from "@/components/LightField";
 
 export const metadata: Metadata = {
   title: { template: "%s · Slate", default: "Slate" },
@@ -18,6 +19,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
       <PinnedResumeProvider>
       <AccountMenuProvider>
         <div className="shell">
+          <LightField page strength={0.7} />
           <TopBar />
           <TabBar />
           <main className="wrap desk">

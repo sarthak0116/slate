@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { lessMotion } from "@/lib/grow";
 
 /** `still`: the point of the loop (0-1) shown on phones and under reduced motion, where the
  *  promise is complete (the kit's --m-still). */
@@ -124,9 +127,36 @@ function Lean({ item }: { item: Item }) {
   );
 }
 
+/** The three promises arrive as one stack and are dealt out across the row as the section scrolls in. Stacked in a
+ *  column (a phone, an upright tablet), each card slides out from under the one before it. */
 export function LeanCards() {
+  const row = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (lessMotion()) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const el = row.current!;
+    const mm = gsap.matchMedia(el);
+    mm.add("(min-width: 1024px)", () => {
+      const cards = gsap.utils.toArray<HTMLElement>(".lean");
+      // The lean owns each card's transform, so the deal moves the separate `translate` and `rotate` (theme.css).
+      const home = (card: HTMLElement) => card.offsetLeft - cards[1].offsetLeft;
+      gsap.fromTo(
+        cards,
+        { "--deal-x": (_: number, c: HTMLElement) => `${-home(c)}px`, "--deal-turn": (i: number) => `${(i - 1) * 5}deg` },
+        { "--deal-x": "0px", "--deal-turn": "0deg", ease: "power2.out", scrollTrigger: { trigger: el, start: "top 85%", end: "top 35%", scrub: 0.7, invalidateOnRefresh: true } },
+      );
+    });
+    mm.add("(max-width: 1023px)", () => {
+      gsap.utils.toArray<HTMLElement>(".lean").slice(1).forEach((card) => {
+        gsap.fromTo(card, { "--deal-y": "-72px" }, { "--deal-y": "0px", ease: "power2.out", scrollTrigger: { trigger: card, start: "top 100%", end: "top 65%", scrub: 0.7 } });
+      });
+    });
+    return () => mm.revert();
+  }, []);
+
   return (
-    <div className="grid">
+    <div className="grid" ref={row}>
       {ITEMS.map((it) => (
         <Lean key={it.title} item={it} />
       ))}

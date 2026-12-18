@@ -17,7 +17,8 @@ export function ScanSection() {
   const [phase, setPhase] = useState<ScanPhase>({ kind: "idle" });
   const [hoverSkill, setHoverSkill] = useState<string | null>(null);
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
-  const small = useMedia("(max-width: 767px)");
+  // Up to 795px the stage is under 700px, where the scene drops the sheet: there is nothing to scan, so it stands finished.
+  const small = useMedia("(max-width: 795px), (max-height: 600px)");
   const still = reduced || small;
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export function ScanSection() {
             <p className="t-lead">Slate reads each line, lifts out the skills it can prove, and links them to the roles that ask for them.</p>
           </div>
           <div className="scan__stage">
-            <SceneCanvas still={{ name: "scan", width: 1280, height: 426, narrow: true }} label="A light scans a resume line by line. Each skill it finds lifts off as a tile and joins a constellation linked to a role; skills the role needs but the resume lacks show as dashed outlines.">
+            <SceneCanvas still={{ name: "scan", width: 1280, height: 426, narrow: "(max-width: 1023px)" }} label="A light scans a resume line by line. Each skill it finds lifts off as a tile and joins a constellation linked to a role; skills the role needs but the resume lacks show as dashed outlines.">
               {palette && <ScanScene palette={palette} progress={progress} role={role} onPhase={onPhase} still={still} onHover={onHover} />}
             </SceneCanvas>
           </div>

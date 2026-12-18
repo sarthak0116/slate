@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { SceneCanvas } from "./gl/SceneCanvas";
 import { HeroScene, cardWords, newHeroInput, type HeroInput } from "./gl/HeroScene";
 import { useMedia, usePalette } from "./gl/theme";
+import { LightField } from "./LightField";
 
 export function Hero() {
   const palette = usePalette();
@@ -58,7 +59,8 @@ export function Hero() {
   };
 
   return (
-    <section className="hero hero--product" data-enter aria-labelledby="hero-h">
+    <section className="hero hero--product" aria-labelledby="hero-h">
+      <LightField page paused={paused} />
       <div className="wrap">
         <div className="hero-text hero__in">
           <div className="hero__head">
@@ -76,7 +78,6 @@ export function Hero() {
           </div>
           <div
             className="hero__stage"
-            data-enter-media
             tabIndex={0}
             aria-label="Slate's agents at work on an example resume. Use the left and right arrow keys to step through them."
             aria-describedby="hero-step"
@@ -86,7 +87,7 @@ export function Hero() {
             onPointerCancel={up}
             onKeyDown={key}
           >
-            <SceneCanvas product still={{ name: "hero", width: 1280, height: 536 }} label="A resume with six glass cards circling it. Each card in turn comes forward and the resume shows its job: skills found, role match, a stopped claim, a draft waiting for approval, an interview follow-up and the next skill to learn.">
+            <SceneCanvas product still={{ name: "hero", width: 1280, height: 536, narrow: "(max-width: 795px)" }} label="A resume with six glass cards circling it. Each card in turn comes forward and the resume shows its job: skills found, role match, a stopped claim, a draft waiting for approval, an interview follow-up and the next skill to learn.">
               {palette && <HeroScene palette={palette} paused={paused} reduced={reduced} input={input} onStep={onStep} />}
             </SceneCanvas>
             <p id="hero-step" className="sr-only" aria-live="polite">

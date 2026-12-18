@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TopBar } from "@/components/app/TopBar";
 import { AuthCard } from "@/components/AuthCard";
+import { LightField } from "@/components/LightField";
 
 export const metadata: Metadata = {
   title: "Sign in to Slate",
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 export default function SignIn() {
   return (
     <>
+      <LightField page strength={0.75} />
       <TopBar account={false} />
       <main id="place" tabIndex={-1} className="auth">
         <Suspense>

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
+import { growIn, shrinkOut } from "@/lib/grow";
 import { looksLikeLink } from "@/lib/roles";
 import { sourceLines } from "@/lib/resume";
 import { createTarget, targetFromLink, type TargetBody } from "@/lib/useRoles";
@@ -19,6 +20,11 @@ export function PasteTile({ token, onAdded }: { token: string; onAdded: (targetI
   const [organization, setOrganization] = useState("");
   const [saving, setSaving] = useState(false);
   const isLink = looksLikeLink(input);
+  const form = useRef<HTMLFormElement>(null);
+  const tile = useRef<DOMRect>(null); // where the closed tile was: the form grows out of it
+  useLayoutEffect(() => {
+    if (open && form.current && tile.current) void growIn(form.current, tile.current);
+  }, [open]);
 
   const close = () => {
     setOpen(false);
@@ -32,7 +38,14 @@ export function PasteTile({ token, onAdded }: { token: string; onAdded: (targetI
 
   if (!open) {
     return (
-      <button type="button" className="addjob" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="addjob"
+        onClick={(e) => {
+          tile.current = e.currentTarget.getBoundingClientRect();
+          startTransition(() => setOpen(true)); // a transition, so the cards around it slide
+        }}
+      >
         <span className="addjob__title">＋ Check a job you found</span>
         <span className="addjob__hint">
           Paste a link from Amazon, Google, Microsoft or a company careers page, or paste the description.
@@ -80,11 +93,15 @@ export function PasteTile({ token, onAdded }: { token: string; onAdded: (targetI
       setError(e instanceof ApiError ? e.message : "Slate couldn't save this job. Try again.");
     }
   };
+  const cancel = async () => {
+    if (form.current && (await shrinkOut(form.current))) startTransition(close);
+  };
   const pasted = !isLink && input.trim().length > 0;
   const canSubmit = isLink || (pasted && title.trim() && organization.trim() && !saving);
 
   return (
     <form
+      ref={form}
       className="addjob addjob--open"
       onSubmit={(e) => {
         e.preventDefault();
@@ -127,7 +144,7 @@ export function PasteTile({ token, onAdded }: { token: string; onAdded: (targetI
         <button type="submit" className="btn btn--primary btn--sm" disabled={!canSubmit}>
           {saving ? "Saving…" : "Check my chances"}
         </button>
-        <button type="button" className="btn btn--secondary btn--sm" onClick={close}>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={cancel}>
           Cancel
         </button>
       </div>

@@ -9,13 +9,18 @@ export function ThemeSwitch() {
   const flip = () => {
     const next = !dark;
     const d = document.documentElement;
-    d.classList.add("theme-fading");
-    d.dataset.theme = next ? "dark" : "light";
-    d.dataset.tone = next ? "dark" : "light";
+    const paint = () => {
+      d.dataset.theme = next ? "dark" : "light";
+      d.dataset.tone = next ? "dark" : "light";
+    };
     try {
       localStorage.setItem("slate-theme", next ? "dark" : "light");
     } catch {}
-    window.setTimeout(() => d.classList.remove("theme-fading"), 420);
+    if (!document.startViewTransition) return paint();
+    // The whole page in its new colours fades in over the old one (theme.css).
+    d.classList.add("theme-fading");
+    const done = () => d.classList.remove("theme-fading");
+    document.startViewTransition(paint).finished.then(done, done);
   };
 
   const label = dark ? "Switch to light mode" : "Switch to dark mode";

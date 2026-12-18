@@ -1,27 +1,39 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { growIn, shrinkOut } from "@/lib/grow";
 import type { MilestoneDto } from "@/lib/roles";
 
-/** The roadmap for the roles in view: a side sheet (a bottom sheet on phones), as a modal dialog. */
+/** The roadmap for the roles in view: a side sheet (a bottom sheet on phones), as a modal dialog. It grows out of
+ *  the button that asked for it and shrinks back into it. */
 export function PlanSheet({
   title,
   milestones,
   state,
+  trigger,
   onClose,
 }: {
   title: string;
   milestones: MilestoneDto[];
   state: "loading" | "ready" | "error";
+  trigger: Element;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // No cleanup: closing here would fire onClose (React runs effects twice in development); unmounting
   // removes the dialog anyway.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    void growIn(dialog, trigger);
+  }, [trigger]);
+  const leave = () => {
+    const dialog = ref.current;
+    if (!dialog || "leaving" in dialog.dataset) return;
+    dialog.dataset.leaving = ""; // the backdrop fades out with it (theme.css)
+    void shrinkOut(dialog).then(() => dialog.close()); // close() fires onClose
+  };
 
   return (
     <dialog
@@ -29,14 +41,18 @@ export function PlanSheet({
       className="sheet"
       aria-label={`Plan: ${title}`}
       onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault(); // Escape
+        leave();
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose(); // a click on the backdrop
+        if (e.target === e.currentTarget) leave(); // a click on the backdrop
       }}
     >
       <div className="sheet__in">
         <div className="sheet__head">
           <h2 className="t-h3">Plan: {title}</h2>
-          <button type="button" className="btn btn--secondary btn--sm" onClick={onClose}>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={leave}>
             Close
           </button>
         </div>

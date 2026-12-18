@@ -17,7 +17,36 @@ html:root {
   /* Slate's own signals, used inside visuals only */
   --sl-proved: #0f5257;
   --sl-missing: #b23a3a;
+
+  /* The light under the page (LightField): the ground, the glow's rim, its core, its highlight, the dots. */
+  --glow-base: #c3d7e5; --glow-rim: #5496a0; --glow-core: #e9d6b8; --glow-lit: #f0f7fa; --glow-ink: #141414;
+
+  /* Motion (DESIGN.md, Motion): in on an ease-out, out on an ease-in in half the time. The same four are in
+     lib/grow.ts. The kit's own tokens point at them. */
+  --enter: 240ms;
+  --exit: 120ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease: var(--ease-out);
+  --m-in: 200ms;
+  --m-press: 120ms;
 }
+
+/* Corners are squircles (corner-shape), except true circles: status dots and the score gauge. A squircle
+   fills more of its corner than an arc of the same radius, so the radius set steps up to look as soft.
+   A browser without corner-shape keeps the plain round corners and the kit's radii. */
+@supports (corner-shape: squircle) {
+  *, ::before, ::after { corner-shape: squircle; }
+  html:root[data-radius] { --r-sm: 16px; --r-md: 24px; --r-lg: 40px; }
+  :is(.dot, .chip__dot, .skill i, .mini__row i, .lens-read__verdict i, .score__ring, .score__ring b, .ctx__rule),
+  .evidence b::before { corner-shape: round; }
+}
+
+/* The kit's focus ring sets a 2px radius; these keep their own shape while focused. */
+:is(.btn, .theme-switch, .account, .chip, .seg__opt, .review__choice, .review__input, .roles__input, .roles__sort select, .scene-pause):focus-visible { border-radius: 999px; }
+:is(.field input, .resume__text, .addjob__input, .menu__row, .ctx__option, .roles button):focus-visible { border-radius: var(--r-sm); }
+:is(.menu, .addjob, .role):focus-visible { border-radius: var(--r-md); }
+.lens-stage:focus-visible { border-radius: var(--r-lg); }
 
 html:root[data-theme="dark"] {
   --p-bg: #161c1a; --p-surface: #1f2725; --p-ink: #e3e2da; --p-muted: #8e948d;
@@ -27,19 +56,115 @@ html:root[data-theme="dark"] {
   --ground-bg: #1f2725; --ground-surface: #283230; --ground-ink: #e3e2da; --ground-muted: #a3a9a2; --ground-accent: #9fc7b8;
   --sl-proved: #9fc7b8;
   --sl-missing: #e08a7e;
+  --glow-base: #161c1a; --glow-rim: #3a7064; --glow-core: #96805c; --glow-lit: #9fc7b8; --glow-ink: #e3e2da;
   color-scheme: dark;
 }
 
 html { color-scheme: light; }
 
-/* Theme switch: colours cross-fade once, nothing moves. */
-html.theme-fading,
-html.theme-fading body,
-html.theme-fading :is(section, header, footer, .card, .btn, .frame) {
-  transition: background-color 360ms var(--ease), color 360ms var(--ease), border-color 360ms var(--ease);
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* Theme switch: the page in its new colours fades in over the old one, nothing moves. */
+html.theme-fading { view-transition-name: root; }
+::view-transition-group(root) { animation: none; }
+::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: fade-in var(--enter) var(--ease-out) both; mix-blend-mode: normal; }
+
+/* ------------------------------------------------------------ the kit's motion, on Slate's rules
+   Only transform and opacity animate, so colours, borders, shadows and underlines change at once. What the
+   pointer moves settles in on the ease-out and goes back on the ease-in, the way it came. */
+html:root[data-motion] :is(.nav__link, .link, .card, .field :is(input, textarea), p a, .footer ul a) { transition: none; }
+html:root[data-motion] .btn { transition: transform var(--m-out) var(--ease-in); }
+html:root[data-motion] .btn:is(:hover, :active) { transition: transform var(--m-in) var(--ease-out); }
+html:root[data-motion] .btn:active { transition-duration: var(--m-press); }
+html:root[data-motion] .nav__link::before { transform-origin: left; transition: transform var(--m-out) var(--ease-in); }
+html:root[data-motion] .nav__link:is(:hover, :focus-visible)::before { transition: transform var(--m-in) var(--ease-out); }
+
+/* Natural responses. What can be pressed answers the pointer: on hover a tint of its own ink fades in (a layer's
+   opacity, so nothing but opacity animates), and a press sinks it a little; it springs back on release. */
+:is(.btn, .chip:not(.chip--static), .seg__opt, .review__choice, .theme-switch, .account, .menu__row, .ctx__option, .tabs__tab, button.addjob, .roles button, .scene-pause) {
+  position: relative;
+  transition: transform 220ms var(--ease-out);
+}
+:is(.btn, .chip:not(.chip--static), .seg__opt, .review__choice, .theme-switch, .account, .menu__row, .ctx__option, .tabs__tab, button.addjob, .roles button, .scene-pause)::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; background: currentColor; opacity: 0; pointer-events: none;
+  transition: opacity var(--m-out) var(--ease-in);
+}
+@media (hover: hover) {
+  :is(.btn, .chip:not(.chip--static), .seg__opt, .review__choice, .theme-switch, .account, .menu__row, .ctx__option, .tabs__tab, button.addjob, .scene-pause):not(:disabled):hover::before,
+  .roles button:not([aria-checked="true"]):hover::before { opacity: .08; transition: opacity var(--m-in) var(--ease-out); }
+}
+:is(.btn, .chip:not(.chip--static), .seg__opt, .review__choice, .theme-switch, .account, .menu__row, .ctx__option, .tabs__tab, button.addjob, .roles button, .scene-pause):not(:disabled):active {
+  transform: scale(.97); transition-duration: var(--m-press);
+}
+:is(.btn, .chip:not(.chip--static), .seg__opt, .review__choice, .theme-switch, .account, .menu__row, .ctx__option, button.addjob, .scene-pause):not(:disabled):active::before { opacity: .14; transition-duration: var(--m-press); }
+/* Wide rows press less, so the press reads the same on every size. */
+:is(.menu__row, .ctx__option, button.addjob):not(:disabled):active { transform: scale(.985); }
+/* The tint does the hover now, so the hover colours of the kit and of these controls stay as they rest. */
+html:root[data-motion] .btn--primary:hover { background: var(--action); }
+html:root[data-motion] .btn--secondary:hover { background: var(--bg); border-color: var(--line-strong); }
+.footer--statement .btn--primary:hover { background: var(--p-action); }
+.gaps .gaps__btn.btn:hover { background: var(--bg); }
+html:root[data-motion] .btn:hover, html:root[data-motion] .btn:active { transform: none; }
+html:root[data-motion] .btn:not(:disabled):active { transform: scale(.97); }
+
+/* A role card answers too: its outline fades in on hover, and the card sinks as it opens. */
+.role:has(.role__open)::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1px var(--line-strong); opacity: 0; pointer-events: none;
+  transition: opacity var(--m-out) var(--ease-in);
+}
+@media (hover: hover) { .role:has(.role__open):hover::before { opacity: 1; transition: opacity var(--m-in) var(--ease-out); } }
+.role:has(.role__open) { transition: transform 220ms var(--ease-out); }
+.role:has(.role__open:active) { transform: scale(.985); transition-duration: var(--m-press); }
+
+@media (prefers-reduced-motion: reduce) {
+  html:root :is(.btn, .chip, .seg__opt, .review__choice, .theme-switch, .account, .menu__row, .ctx__option, .tabs__tab, button.addjob, .roles button, .scene-pause, .role):active { transform: none; }
+}
+
+/* The hero is one entrance: it fades in on the first paint. */
+.hero__in { animation: fade-in var(--enter) var(--ease-out); }
+
+/* The phone menu grows out of its toggle and shrinks back into it. Its two parts (the words, then the buttons
+   at the foot) scale about the same point, the toggle's centre, so they move as one sheet. The words keep the
+   open sheet's look (system.css, .nav.is-open) here too, for the moment they are on their way out. */
+@media (max-width: 1023px) {
+  .nav { --toggle-x: calc(100% - var(--gut) - 22px); }
+  html:root[data-motion] .nav .nav__links {
+    flex-direction: column; position: fixed; inset: var(--nav) 0 0; gap: 0; overflow-y: auto;
+    padding: var(--s-4) var(--gut) calc(var(--btn-h) * 2 + 56px); background: var(--bg);
+    transform-origin: var(--toggle-x) calc(var(--nav) / -2);
+    transform: scale(0);
+    transition: transform var(--exit) var(--ease-in), display var(--exit) allow-discrete;
+  }
+  .nav .nav__links .nav__item { display: grid; grid-template-columns: 1fr auto; height: auto; border-bottom: 1px solid var(--line); }
+  .nav .nav__links .nav__link { height: 56px; padding: 0; font-size: 20px; }
+  .nav .nav__links .nav__link::before { display: none; }
+  html:root[data-motion] .nav.is-open .nav__links {
+    transform: none;
+    transition: transform var(--enter) var(--ease-out), display var(--enter) allow-discrete;
+  }
+  .nav.is-open .nav__actions {
+    transform-origin: var(--toggle-x) calc(100% - 100dvh + var(--nav) / 2);
+    animation: grow var(--enter) var(--ease-out);
+  }
+  @starting-style {
+    html:root[data-motion] .nav.is-open .nav__links { opacity: 1; transform: scale(0); }
+  }
+  @keyframes grow { from { transform: scale(0); } }
 }
 
 ::selection { background: color-mix(in oklab, var(--p-accent) 28%, transparent); color: var(--p-ink); }
+
+/* The light under the page: one fixed behind everything, showing through the sections on the page's own ground,
+   and one in the closing slab, which starts from the slab's sand and glows putty blue. */
+.light-field { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; visibility: hidden; }
+.light-field[data-on] { visibility: visible; animation: fade-in var(--enter) var(--ease-out); }
+.light-field--page { position: fixed; z-index: -1; height: 100lvh; }
+/* In the app it lies round the desk. A phone's desk runs edge to edge, so there it is not drawn. */
+@media (max-width: 639px) { .shell > .light-field { display: none; } }
+.closing > .light-field { --glow-base: #d9ccb7; --glow-rim: #a9c6d2; --glow-core: #dbe7ee; --glow-lit: #f3eee4; --glow-ink: #2a2622; }
+html[data-theme="dark"] .closing > .light-field { --glow-base: #1f2725; --glow-rim: #27463f; --glow-core: #3f3e33; --glow-lit: #335249; --glow-ink: #e3e2da; }
 
 /* A scene's box: its canvas fills it. */
 .stage3d {
@@ -61,10 +186,8 @@ html.theme-fading :is(section, header, footer, .card, .btn, .frame) {
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
-  transition: background-color var(--m-in, 150ms) var(--ease), border-color var(--m-in, 150ms) var(--ease);
 }
 
-.theme-switch:hover { background: color-mix(in oklab, var(--bg) 92%, var(--ink)); }
 .theme-switch svg { width: 18px; height: 18px; }
 
 /* ------------------------------------------------------------ nav: the section in view
@@ -157,9 +280,8 @@ html.theme-fading :is(section, header, footer, .card, .btn, .frame) {
 .evidence li[data-used="true"] b::before { background: var(--sl-proved); box-shadow: none; }
 .evidence li[data-used="false"] b { color: var(--muted); font-weight: 400; }
 
-/* Role picker: a radio group whose indicator travels on a critically damped spring (no overshoot). */
+/* Role picker: a radio group whose indicator travels to the choice (RadioPills, by transform alone). */
 .roles {
-  --spring: linear(0, 0.092, 0.293, 0.512, 0.69, 0.814, 0.893, 0.94, 0.967, 0.982, 0.99, 0.995, 0.998, 1);
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -180,7 +302,7 @@ html.theme-fading :is(section, header, footer, .card, .btn, .frame) {
   translate: var(--x, 0px) var(--y, 0px);
   border-radius: var(--r-sm);
   background: var(--ink);
-  transition: translate 520ms var(--spring), width 520ms var(--spring), height 520ms var(--spring);
+  transform-origin: 0 0;
   pointer-events: none;
 }
 
@@ -199,7 +321,6 @@ html.theme-fading :is(section, header, footer, .card, .btn, .frame) {
   font-weight: 500;
   color: var(--ink);
   cursor: pointer;
-  transition: color 240ms var(--ease);
 }
 
 .roles button[aria-checked="true"] { color: var(--bg); }
@@ -224,7 +345,7 @@ html.theme-fading :is(section, header, footer, .card, .btn, .frame) {
   background: var(--action);
   transform-origin: left;
   transform: scaleX(var(--fill, 0));
-  transition: transform 640ms cubic-bezier(.22, 1, .36, 1);
+  transition: transform var(--enter) var(--ease-out);
 }
 
 .skills { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
@@ -245,20 +366,14 @@ html.theme-fading :is(section, header, footer, .card, .btn, .frame) {
 .skill i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
 .skill--have i { background: var(--sl-proved); }
 
-/* A role change re-deals the result: the count rolls in, the chips settle one after another. */
-.fit-num { display: inline-block; }
+/* A thread from each resume line that backs the role to the skill it proves (FitThreads). */
+.app { position: relative; }
+.app.frame > .fit-threads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fit-threads path { fill: none; stroke: var(--sl-proved); stroke-width: 1.5; stroke-dasharray: 1; }
 
+/* A role change re-deals the result: the count, the reason and the chips fade in. */
 /* Only after the visitor picks a role ([data-dealt]), never on the way into view. */
-@media (prefers-reduced-motion: no-preference) {
-  .evidence b { transition: color 240ms var(--ease); }
-  [data-dealt] .fit-num { animation: fit-roll 420ms cubic-bezier(.22, 1, .36, 1) both; }
-  [data-dealt] .skills .skill { animation: chip-in 320ms cubic-bezier(.22, 1, .36, 1) calc(var(--i, 0) * 45ms) backwards; }
-  [data-dealt] .fit-reason { animation: fit-fade 240ms var(--ease) both; }
-}
-
-@keyframes fit-roll { from { transform: translateY(0.35em); opacity: 0; } }
-@keyframes chip-in { from { transform: translateY(6px); opacity: 0; } }
-@keyframes fit-fade { from { opacity: 0; } }
+[data-dealt] :is(.fit-num, .fit-reason, .skill) { animation: fade-in var(--enter) var(--ease-out); }
 
 @media (max-width: 1023px) {
   .app { grid-template-columns: minmax(0, 1fr); }
@@ -300,7 +415,7 @@ main > section.scan { position: relative; padding: 0; }
 
 .scan__state { font-size: var(--t-small); color: var(--muted); min-height: 1.5em; }
 
-@media (max-width: 767px) {
+@media (max-width: 795px) {
   .scan__pin { position: relative; height: 100%; grid-template-rows: auto minmax(320px, 1fr) auto; }
 }
 
@@ -351,6 +466,8 @@ main > section.scan { position: relative; padding: 0; }
    The card leans toward the pointer on a damped spring (script), a light sheet follows the
    pointer across its face, and its shadow moves opposite the lean so depth stays believable. */
 .lean {
+  translate: var(--deal-x, 0) var(--deal-y, 0);
+  rotate: var(--deal-turn, 0deg);
   --rx: 0deg;
   --ry: 0deg;
   --mx: 50%;
@@ -375,6 +492,10 @@ main > section.scan { position: relative; padding: 0; }
 }
 
 #promises .grid { align-items: stretch; }
+/* In the stack the first card lies on top, and each next one under it. */
+.lean:nth-child(1) { z-index: 3; }
+.lean:nth-child(2) { z-index: 2; }
+.lean:nth-child(3) { z-index: 1; }
 
 .lean__figure {
   display: block;
@@ -485,6 +606,8 @@ main > section.scan { position: relative; padding: 0; }
 .auth__col { width: min(440px, 100%); display: grid; gap: var(--s-4); }
 .auth__guest { display: grid; gap: var(--s-2); }
 .auth__guest .btn { width: 100%; }
+/* It lies on the light, not on a card, so it takes the ink. */
+.auth__guest .field__hint { color: var(--ink); }
 
 .auth-card {
   width: 100%;
@@ -509,7 +632,6 @@ main > section.scan { position: relative; padding: 0; }
   background: var(--bg);
   color: var(--ink);
   font: 400 16px/1 var(--font-text);
-  transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
 }
 
 .field input:focus-visible { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent); }
@@ -538,10 +660,6 @@ main > section.scan { position: relative; padding: 0; }
   .auth-card { padding: var(--s-6) var(--s-5); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .roles__thumb, .fit-bar > i { transition: none; }
-}
-
 /* The hero's view stays inside its stage: the canvas paints the page ground there, so it must not
    reach up under the buttons (the kit lets a still render overhang by 7%). */
 .hero--product .hero__stage > .stage3d, .hero--product .hero__stage > .stage3d[data-product] { position: absolute; inset: 0; }
@@ -555,7 +673,7 @@ main > section.scan { position: relative; padding: 0; }
 .close__word { line-height: 1.12; padding-block: 0.04em; overflow: visible; }
 
 /* A phone shows the scan as its finished still, so its section is one screen there. */
-@media (max-width: 767px) {
+@media (max-width: 795px) {
   main > section.scan { --h: 1; --hm: 1; }
 }
 
@@ -564,8 +682,10 @@ main > section.scan { position: relative; padding: 0; }
 #promises .lean .panel .mini { transform: translateZ(36px); background: none; border: 0; box-shadow: none; padding: 0; }
 @media (max-width: 639px) { #promises { --hm: 2; } }
 
-/* Scene stills: shown until the scene draws, and for good if WebGL or a shader fails. */
-.scene-still { position: absolute; inset: 0; transition: opacity 400ms var(--ease); }
+/* Scene stills: shown until the scene draws, and for good if WebGL or a shader fails. Only leaving fades: when a
+   scene gives up, its still is back at once, with no empty stage between. */
+.scene-still { position: absolute; inset: 0; }
+.stage3d[data-scene-state="live"] .scene-still { transition: opacity var(--exit) var(--ease-in); }
 .scene-still picture { position: absolute; inset: 0; }
 .scene-still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .stage3d[data-scene-state="live"] .scene-still { opacity: 0; }
@@ -573,6 +693,22 @@ main > section.scan { position: relative; padding: 0; }
 .scene-still--dark { display: none; }
 html[data-theme="dark"] .scene-still--light { display: none; }
 html[data-theme="dark"] .scene-still--dark { display: block; }
+
+/* Phones. Upright, the hero's stage may be as short as 200px, so the whole scene sits above the fold (the scene
+   then stands its cards beside the sheet). On its side a phone is shorter than the hero's words and the scan:
+   those two grow past the screen, instead of lying over the next section, and the scan holds its finished picture. */
+@media (max-width: 639px) {
+  html:root .hero--product .hero__stage:has(> .stage3d) { min-height: 200px; }
+  .scene-pause { top: 0; right: 0; bottom: auto; }
+}
+@media (min-width: 640px) and (max-height: 600px) {
+  main > section.hero { height: auto; min-height: 100svh; }
+  main > section.hero > .wrap { height: auto; }
+  html:root .hero--product .hero__stage:has(> .stage3d) { flex: none; height: max(260px, calc(100svh - var(--nav) - var(--s-5))); }
+  main > section.scan { --h: 1; height: auto; min-height: 100svh; }
+  main > section.scan > .wrap { height: auto; }
+  .scan__pin { position: relative; height: auto; grid-template-rows: auto max(260px, calc(100svh - var(--nav) - var(--s-5))) auto; }
+}
 
 /* Words on a lit panel stay in ink for contrast. */
 #promises .panel .mini__row span, #promises .panel .mini__nums { color: var(--ink); }
@@ -584,10 +720,6 @@ html[data-theme="dark"] .scene-still--dark { display: block; }
   height: 100dvh;
   display: grid;
   grid-template-rows: var(--app-bar) auto minmax(0, 1fr);
-}
-
-html.theme-fading :is(.desk, .tabs, .tabs__tab, .account, .menu) {
-  transition: background-color 360ms var(--ease), color 360ms var(--ease), border-color 360ms var(--ease);
 }
 
 /* Slim bar: no hairline, the desk's edge gives the line. */
@@ -612,12 +744,8 @@ html.theme-fading :is(.desk, .tabs, .tabs__tab, .account, .menu) {
   color: var(--ink);
   font: 500 15px/1 var(--font-text);
   cursor: pointer;
-  transition: background-color var(--m-in, 150ms) var(--ease);
 }
 
-.account:hover { background: color-mix(in oklab, var(--bg) 92%, var(--ink)); }
-/* The kit's focus ring sets a 2px radius; these keep their own shape while focused. */
-.account:focus-visible { border-radius: 999px; }
 
 .account__face {
   inline-size: 32px;
@@ -675,7 +803,7 @@ button.menu__row {
   text-align: left;
   cursor: pointer;
 }
-button.menu__row:hover, button.menu__row:focus-visible { background: var(--surface); }
+button.menu__row:focus-visible { background: var(--surface); }
 
 .menu__upgrade { display: grid; gap: var(--s-3); padding: var(--s-2) var(--s-3) var(--s-3); }
 .menu__title { font-size: 15px; font-weight: 500; }
@@ -697,7 +825,6 @@ button.menu__row:hover, button.menu__row:focus-visible { background: var(--surfa
   border-radius: var(--r-md) var(--r-md) 0 0;
   font: 500 15px/1 var(--font-text);
   color: var(--muted);
-  transition: color var(--m-in, 150ms) var(--ease);
 }
 
 .tabs__tab:hover { color: var(--ink); }
@@ -786,7 +913,7 @@ button.menu__row:hover, button.menu__row:focus-visible { background: var(--surfa
   text-decoration: none;
   cursor: pointer;
 }
-.ctx__option:hover, .ctx__option:focus-visible { background: var(--surface); }
+.ctx__option:focus-visible { background: var(--surface); }
 .ctx__option[aria-checked="true"] { font-weight: 500; }
 .ctx__option[aria-checked="true"]::after { content: "✓"; margin-left: auto; padding-left: var(--s-4); color: var(--sl-proved); }
 .ctx__option--new { margin-top: var(--s-1); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--muted); }
@@ -884,7 +1011,6 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   font-size: var(--t-small);
   cursor: pointer;
 }
-.chip:hover { border-color: var(--line-strong); }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .chip__dot { width: 7px; height: 7px; flex: none; border-radius: 999px; background: var(--sl-proved); }
 .chip--uncertain .chip__dot { background: var(--sl-missing); }
@@ -917,51 +1043,52 @@ html:root[data-theme="dark"] .resume { --paper: #dfe3dc; }
   .paper { padding: var(--s-5) var(--s-4); font-size: 13px; }
 }
 
-/* Motion. Only named parts animate (the page itself does not crossfade). Leaving is quicker than arriving:
-   the old place fades out (80ms), then the new one rises 8px into view (180ms), so the two never overlap. Off when the system asks for less motion. */
+/* Motion. Only named parts animate (the page itself does not crossfade): the old place or version fades out
+   while the new one fades in over it. Menus and the sheet grow in lib/grow.ts. */
 :root { view-transition-name: none; }
 ::view-transition-old(.place-out), ::view-transition-old(.version-out), ::view-transition-old(.version-in) {
-  animation: 80ms cubic-bezier(.4, 0, 1, 1) both vt-fade-out;
+  animation: fade-out var(--exit) var(--ease-in) both;
 }
 ::view-transition-new(.place-in), ::view-transition-new(.version-in) {
-  animation: 180ms cubic-bezier(.2, .8, .2, 1) 70ms both vt-rise-in;
+  animation: fade-in var(--enter) var(--ease-out) both;
 }
-::view-transition-group(.place-in), ::view-transition-group(.version-in) { animation-duration: 250ms; }
-@keyframes vt-fade-out { to { opacity: 0; } }
-@keyframes vt-rise-in { from { opacity: 0; transform: translateY(8px); } }
+::view-transition-group(.place-in), ::view-transition-group(.version-in) { animation: none; }
 
-.chip, .review__choice, .seg__opt { transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease); }
-.paper__line { transition: background-color 200ms var(--ease), box-shadow 200ms var(--ease); }
-.ctx__list { animation: menu-in 140ms cubic-bezier(.2, .8, .2, 1) both; transform-origin: top left; }
-@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-
+/* Reduced motion: nothing travels or scales, what appears still fades, briefly (the kit would cut it). */
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  .chip, .review__choice, .seg__opt, .paper__line { transition: none; }
-  .ctx__list { animation: none; }
-  .scanner__line, .chip, .typed__caret, .scanner, .arrive, .resume__side--arrive > * { animation: none; }
+  ::view-transition-group(*) { animation: none !important; }
+  ::view-transition-new(*) { animation-duration: var(--exit) !important; }
+  html:root :is(.hero__in, .arrive, .scanner, .chip, .resume__side--arrive > *, .fit-num, .fit-reason, .skill) { animation-duration: var(--exit) !important; }
+  .scanner__line, .typed__caret { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 1023px) {
+  html:root[data-motion] .nav .nav__links { transform: none; opacity: 0; transition: opacity var(--exit) var(--ease-in), display var(--exit) allow-discrete !important; }
+  html:root[data-motion] .nav.is-open .nav__links { opacity: 1; transition-timing-function: var(--ease-out) !important; }
+  html:root .nav.is-open .nav__actions { animation: fade-in var(--exit) var(--ease-out) !important; }
+  @starting-style {
+    html:root[data-motion] .nav.is-open .nav__links { opacity: 0; transform: none; }
+  }
 }
 
 /* Reading: a scan line sweeps the paper while Slate's agent works, then one real pass marks what it found. */
 .scanner { position: relative; overflow: hidden; display: grid; align-content: start; gap: 0; }
 .scanner .skel--line { margin: 7px 0; }
 .scanner__line {
-  position: absolute; left: 0; right: 0; top: -28px; height: 28px; pointer-events: none;
-  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--paper-proved) 20%, transparent));
+  position: absolute; inset: 0; pointer-events: none; border-radius: 0; transform: translateY(-100%);
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--paper-proved) 20%, transparent)) bottom / 100% 28px no-repeat;
   border-bottom: 1.5px solid var(--paper-proved);
-  animation: scan-sweep 2.4s cubic-bezier(.45, 0, .2, 1) 450ms infinite;
+  animation: scan-sweep 2.4s cubic-bezier(.45, 0, .2, 1) infinite;
 }
-.scanner { animation: paper-in 300ms cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes paper-in { from { opacity: 0; transform: translateY(6px); } }
-@keyframes scan-sweep { 0% { top: -28px; } 88%, 100% { top: 100%; } }
+.scanner { animation: fade-in var(--enter) var(--ease-out); }
+@keyframes scan-sweep { 0% { transform: translateY(-100%); } 88%, 100% { transform: translateY(30px); } }
 .paper__line.is-scan { box-shadow: inset 0 -1.5px 0 var(--paper-proved); background: color-mix(in oklab, var(--paper-proved) 10%, transparent); }
-.chip[data-waiting] { visibility: hidden; }
-.chip { animation: chip-in 220ms cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes chip-in { from { opacity: 0; transform: translateY(4px) scale(.96); } }
+/* A chip fades in when the reading pass reaches it, or when the person adds it. */
+.resume__side--arrive .chip, .chip--added { animation: fade-in var(--enter) var(--ease-out); }
+.resume__side--arrive .chip[data-waiting] { visibility: hidden; animation: none; }
 
 .progress { display: grid; gap: var(--s-2); width: 100%; font-size: var(--t-small); color: var(--muted); }
 .progress__bar { height: 4px; border-radius: 999px; background: color-mix(in oklab, var(--ink) 10%, transparent); overflow: hidden; }
-.progress__bar span { display: block; height: 100%; background: var(--action); transition: width 160ms linear; }
+.progress__bar span { display: block; height: 100%; background: var(--action); transform-origin: left; transition: transform 200ms var(--ease-out); }
 
 /* Slate's read: score and band first, then the summary, the fixes worth most, what passes, the agent's ideas. */
 .verdict { display: grid; gap: var(--s-5); width: 100%; padding: var(--s-5); border-radius: var(--r-md); background: var(--bg); }
@@ -1005,13 +1132,8 @@ html:root[data-theme="dark"] .fix[data-priority="medium"] { --pri: #d9a96a; }
 .ideas { display: grid; gap: var(--s-2); margin: 0; padding-left: 18px; font-size: var(--t-small); max-width: 62ch; list-style: disc; }
 .ideas li::marker { color: var(--sl-proved); }
 
-/* Arrival after a fresh read: each part rises 10px into place, one after another (--i sets the order). */
-.arrive { animation: arrive 380ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
-@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
-.resume__side--arrive > * { animation: arrive 420ms cubic-bezier(.2, .8, .2, 1) both; }
-.resume__side--arrive > :nth-child(2) { animation-delay: 60ms; }
-.resume__side--arrive > :nth-child(3) { animation-delay: 120ms; }
-.resume__side--arrive > :nth-child(n + 4) { animation-delay: 180ms; }
+/* Arrival: the parts of a fresh read, and the role cards, fade in where they stand. */
+.arrive, .resume__side--arrive > * { animation: fade-in var(--enter) var(--ease-out); }
 .score__ring b { font-variant-numeric: tabular-nums; }
 
 /* Loading placeholders: the shape of what is coming, breathing slowly. */
@@ -1144,7 +1266,6 @@ html:root[data-theme="dark"] .role--yours { background: color-mix(in oklab, var(
 .role { position: relative; }
 .role__open:focus-visible { outline: none; }
 .role:has(.role__open:focus-visible) { box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 35%, transparent); }
-@media (hover: hover) { .role:has(.role__open):hover { box-shadow: 0 0 0 1px var(--line-strong); } }
 .role__meta, .role__seen { font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
 .role__pct { flex: none; font: 400 26px/1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .role__pct small { font-size: 13px; color: var(--muted); margin-left: 1px; }
@@ -1214,15 +1335,18 @@ html:root[data-theme="dark"] .req[data-mark="unproven"] .req__mark { background:
   margin: 0; padding: 0; border: 0; border-radius: var(--r-lg) 0 0 var(--r-lg); background: var(--surface); color: var(--ink);
   box-shadow: -24px 0 48px -28px color-mix(in oklab, var(--ink) 50%, transparent);
 }
-.sheet[open] { animation: sheet-in 260ms cubic-bezier(.2, .8, .2, 1) both; }
-.sheet::backdrop { background: color-mix(in oklab, var(--ink) 25%, transparent); }
-@keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } }
+/* The sheet grows out of its button (PlanSheet); the backdrop fades with it. */
+.sheet::backdrop { background: color-mix(in oklab, var(--ink) 25%, transparent); animation: fade-in var(--enter) var(--ease-out); }
+.sheet[data-leaving]::backdrop { animation: fade-out var(--exit) var(--ease-in) both; }
 .sheet__in { display: grid; gap: var(--s-3); align-content: start; height: 100%; overflow-y: auto; padding: var(--s-5); }
 .sheet__head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); }
 .sheet__head h2 { margin: 0; }
 .sheet__sub { font-size: var(--t-small); }
 
-::view-transition-group(.role-grow) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+/* A card opens out of its closed self (RoleCardView); the cards around it only slide. */
+::view-transition-group(.role-slide) { animation-duration: var(--enter); animation-timing-function: var(--ease-out); }
+::view-transition-old(.role-slide) { display: none; }
+::view-transition-new(.role-slide) { animation: none; }
 
 @media (max-width: 767px) {
   .role__cols, .fitcheck__cols, .addjob__fields { grid-template-columns: minmax(0, 1fr); }
@@ -1235,10 +1359,6 @@ html:root[data-theme="dark"] .req[data-mark="unproven"] .req__mark { background:
   .roles__grid { grid-template-columns: minmax(0, 1fr); }
   .gaps__btn { margin-left: 0; }
   .sheet { inset: auto 0 0 0; width: 100%; height: auto; max-height: 85dvh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
-  @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sheet[open] { animation: none; }
 }
 .role--open:focus { outline: none; }
 .role--open:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 35%, transparent); }

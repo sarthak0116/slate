@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
+import type * as THREE from "three";
 
 /** Glass quality a scene should render at: 2 full, 1 reduced (fewer samples, no blur). */
 const Quality = createContext(2);
@@ -18,18 +19,20 @@ function useGlParam() {
   );
 }
 
-type Still = { name: "hero" | "scan" | "lens"; width: number; height: number; narrow?: boolean };
+type Still = { name: "hero" | "scan" | "lens"; width: number; height: number; /** The media query under which the scene has its own narrow framing. */ narrow?: string };
 type State = "loading" | "live" | "failed";
 
 function StillPicture({ still }: { still: Still }) {
+  // The hero stands on the page's light, so its stills are clear round the scene; the others fill their own ground.
+  const type = still.name === "hero" ? "webp" : "jpg";
   return (
     <span className="scene-still" aria-hidden="true">
       {(["light", "dark"] as const).map((t) => (
         <picture key={t} className={`scene-still--${t}`}>
           {/* A phone gets the scene in its own narrow framing when one exists. */}
-          {still.narrow && <source media="(max-width: 1023px)" srcSet={`/still-${still.name}-${t}-narrow.jpg`} />}
+          {still.narrow && <source media={still.narrow} srcSet={`/still-${still.name}-${t}-narrow.${type}`} />}
           <img
-            src={`/still-${still.name}-${t}.jpg`}
+            src={`/still-${still.name}-${t}.${type}`}
             alt=""
             width={still.width}
             height={still.height}
@@ -80,6 +83,29 @@ function Ladder({ quality, lower, fail }: { quality: number; lower: () => void; 
   );
 }
 
+/** Compiles every shader and uploads every texture while the scene is still off screen, a little at a time, so
+ *  its first frame on screen does not stall the page (a glass shader takes 50-200ms to compile on the spot). */
+function Warm() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let live = true;
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 200));
+    idle(() => {
+      if (!live) return;
+      scene.traverse((o) => {
+        const m = (o as { material?: { [k: string]: unknown } }).material;
+        for (const mat of Array.isArray(m) ? m : m ? [m] : [])
+          for (const v of Object.values(mat)) if (v && (v as { isTexture?: boolean }).isTexture) gl.initTexture(v as THREE.Texture);
+      });
+      void gl.compileAsync(scene, camera);
+    });
+    return () => {
+      live = false;
+    };
+  }, [gl, scene, camera]);
+  return null;
+}
+
 /** Watches the first frames: once they draw with every shader program runnable the scene is live;
  *  a program a strict GPU rejected means the still stays instead. */
 function Health({ onState }: { onState: (s: State) => void }) {
@@ -122,7 +148,7 @@ export function SceneCanvas({
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "200px 0px" });
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "100% 0px" }); // a screen ahead, so it is drawing before it shows
     io.observe(el);
     // A hidden tab draws nothing.
     const vis = () => setShown(!document.hidden);
@@ -152,6 +178,7 @@ export function SceneCanvas({
           {/* Drops density when frames run long, raises it back when there is headroom. */}
           <Ladder quality={quality} lower={() => setQuality(1)} fail={() => setState("failed")} />
           <Quality.Provider value={quality}>{children}</Quality.Provider>
+          <Warm />
           <Health
             onState={(s) => {
               setState(s);

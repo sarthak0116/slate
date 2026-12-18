@@ -194,7 +194,7 @@ export function NewResume({
             {uploading ? (
               <>
                 <div className="progress__bar" aria-hidden="true">
-                  <span style={{ width: `${Math.round((uploaded ?? 0) * 100)}%` }} />
+                  <span style={{ transform: `scaleX(${uploaded ?? 0})` }} />
                 </div>
                 <span>Uploading {Math.round((uploaded ?? 0) * 100)}%</span>
               </>

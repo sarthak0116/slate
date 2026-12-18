@@ -1,11 +1,12 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import { EASE_OUT, ENTER_MS, EXIT_MS, lessMotion } from "@/lib/grow";
 
 type Option = { value: string; label: string };
 
 /** A single-choice group of real buttons (role="radio"), so focus lands on something visible.
- *  Arrow keys move the choice; the ink indicator travels to it on a damped spring. */
+ *  Arrow keys move the choice; the ink indicator travels to it. */
 export function RadioPills({
   legend,
   options,
@@ -25,16 +26,25 @@ export function RadioPills({
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const place = () => {
+    const place = (travel: boolean) => {
+      const thumb = el.querySelector<HTMLElement>(".roles__thumb");
       const on = el.querySelector<HTMLButtonElement>('[aria-checked="true"]');
-      if (!on) return;
+      if (!on || !thumb) return;
+      const was = thumb.getBoundingClientRect();
+      if (travel) thumb.getAnimations().forEach((a) => a.cancel());
       el.style.setProperty("--x", `${on.offsetLeft}px`);
       el.style.setProperty("--y", `${on.offsetTop}px`);
       el.style.setProperty("--w", `${on.offsetWidth}px`);
       el.style.setProperty("--h", `${on.offsetHeight}px`);
+      if (!travel || !was.width) return;
+      // It takes its new size at once and is drawn from its old place and size, so only its transform moves.
+      const now = thumb.getBoundingClientRect();
+      const from = `translate(${was.left - now.left}px, ${was.top - now.top}px) scale(${was.width / now.width}, ${was.height / now.height})`;
+      if (lessMotion()) thumb.animate([{ opacity: 0 }, { opacity: 1 }], { duration: EXIT_MS, easing: EASE_OUT });
+      else thumb.animate([{ transform: from }, { transform: "none" }], { duration: ENTER_MS, easing: EASE_OUT });
     };
-    place();
-    const ro = new ResizeObserver(place);
+    place(true);
+    const ro = new ResizeObserver(() => place(false));
     ro.observe(el);
     return () => ro.disconnect();
   }, [value]);

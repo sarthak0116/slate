@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
+import { growIn, lessMotion } from "@/lib/grow";
 import { seenLabel, shownScore, type MilestoneDto, type RoleCard } from "@/lib/roles";
 import { getTarget, reviseTarget, roadmap, targetFromLink } from "@/lib/useRoles";
 import { FitCheckView } from "./FitCheckView";
@@ -15,16 +16,15 @@ export function ClosedCard({
   card,
   now,
   onOpen,
-  index,
   focus = false,
 }: {
   card: RoleCard;
   now: Date;
-  onOpen: () => void;
-  index: number;
+  onOpen: (card: Element) => void;
   /** Just closed: focus goes back to this card's button. */
   focus?: boolean;
 }) {
+  const root = useRef<HTMLElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (focus) button.current?.focus();
@@ -35,14 +35,12 @@ export function ClosedCard({
     ...card.missing.slice(0, 2).map((s) => ({ s, have: false })),
   ].slice(0, 3);
   return (
-    <article
-      className={card.kind === "pasted" ? "role role--yours arrive" : "role arrive"}
-      style={{ "--i": Math.min(index, 12) } as React.CSSProperties}
-    >
+    // Just closed, it is already here (the open card shrank into it), so it does not arrive again.
+    <article ref={root} className={`role${card.kind === "pasted" ? " role--yours" : ""}${focus ? "" : " arrive"}`}>
       <div className="role__top">
         <div className="role__name">
           <h3 className="role__title">
-            <button ref={button} type="button" className="role__open" onClick={onOpen}>
+            <button ref={button} type="button" className="role__open" onClick={() => root.current && onOpen(root.current)}>
               {card.title}
             </button>
           </h3>
@@ -83,6 +81,7 @@ export function OpenCard({
   resumeId,
   view,
   now,
+  from,
   onClose,
   onAdded,
 }: {
@@ -91,6 +90,8 @@ export function OpenCard({
   resumeId: string | null;
   view: View;
   now: Date;
+  /** Where the card that was pressed sat: this one grows out of it. */
+  from: DOMRect | null;
   onClose: () => void;
   /** A job was added or revised from here: reload and open it. */
   onAdded: (targetId: string) => Promise<void>;
@@ -98,10 +99,13 @@ export function OpenCard({
   const [editing, setEditing] = useState(false);
   const [checking, setChecking] = useState<"idle" | "busy" | string>("idle");
   const root = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (root.current && from) void growIn(root.current, from);
+  }, [from]);
   // Opening moves focus into the card, so a keyboard or screen reader user lands on what opened.
   useEffect(() => {
     root.current?.focus({ preventScroll: true });
-    root.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    root.current?.scrollIntoView({ block: "nearest", behavior: lessMotion() ? "auto" : "smooth" });
   }, []);
 
   const checkChances = async () => {

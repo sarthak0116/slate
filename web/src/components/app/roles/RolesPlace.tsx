@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useDeferredValue, useEffect, useMemo, useState, ViewTransition } from "react";
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { shrinkOut } from "@/lib/grow";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import {
   FILTERS,
@@ -40,7 +41,7 @@ function useDebounced(value: string, ms: number): string {
   return settled;
 }
 
-type Sheet = { state: "loading" | "ready" | "error"; milestones: MilestoneDto[]; title: string } | null;
+type Sheet = { state: "loading" | "ready" | "error"; milestones: MilestoneDto[]; title: string; trigger: Element } | null;
 
 /** The Roles place: real entry-level and intern listings and the person's own jobs, as one grid. */
 export function RolesPlace() {
@@ -54,6 +55,10 @@ export function RolesPlace() {
   const [sort, setSort] = useState<Sort>("fit");
   const [openId, setOpenId] = useState<string | null>(null);
   const [closedId, setClosedId] = useState<string | null>(null);
+  // The cards that just opened or closed grow by themselves; the others slide to make room (a view transition).
+  const [growing, setGrowing] = useState<(string | null)[]>([]);
+  const [from, setFrom] = useState<DOMRect | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(PAGE);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [plans] = useState(planTicket); // a closed or replaced sheet ignores its late answer
@@ -95,30 +100,39 @@ export function RolesPlace() {
     );
   }
 
-  const toggle = (id: string | null) =>
+  const openCard = () => grid.current?.querySelector<HTMLElement>(".role--open") ?? null;
+  /** Opens a card out of `trigger`, or closes the open one (null). An open card first shrinks back where it came from. */
+  const toggle = async (id: string | null, trigger?: Element | null) => {
+    if (id === openId) return;
+    const open = openCard();
+    if (open && !(await shrinkOut(open))) return; // pressed again meanwhile: the later press goes on
+    const rect = trigger?.getBoundingClientRect() ?? null;
     startTransition(() => {
+      setGrowing([openId, id]);
+      setFrom(rect);
       setClosedId(id === null ? openId : null);
       setOpenId(id);
     });
+  };
   const added = async (targetId: string) => {
     await roles.reload();
     setFilter("all");
-    toggle(targetId);
+    await toggle(targetId, openCard() ?? grid.current?.querySelector(".addjob"));
   };
-  const openPlan = async () => {
+  const openPlan = async (trigger: Element) => {
     if (!roles.resumeId) return;
     const title = PLAN_TITLE[filter];
     const ticket = plans.next();
-    setSheet({ state: "loading", milestones: [], title });
+    setSheet({ state: "loading", milestones: [], title, trigger });
     try {
       const r = await roadmap(roles.token, {
         resumeId: roles.resumeId,
         jobIds: view.jobIds.slice(0, 500),
         targetIds: view.targetIds.slice(0, 50),
       });
-      if (plans.isCurrent(ticket)) setSheet({ state: "ready", milestones: r.milestones, title });
+      if (plans.isCurrent(ticket)) setSheet({ state: "ready", milestones: r.milestones, title, trigger });
     } catch {
-      if (plans.isCurrent(ticket)) setSheet({ state: "error", milestones: [], title });
+      if (plans.isCurrent(ticket)) setSheet({ state: "error", milestones: [], title, trigger });
     }
   };
   const listingCount = cards.filter((c) => c.kind === "listing").length;
@@ -171,6 +185,7 @@ export function RolesPlace() {
               aria-pressed={filter === f.id}
               onClick={() => {
                 setFilter(f.id);
+                setGrowing([]);
                 setShown(PAGE);
               }}
             >
@@ -180,7 +195,13 @@ export function RolesPlace() {
         </div>
         <label className="roles__sort">
           <span className="sr-only">Sort</span>
-          <select value={effectiveSort} onChange={(e) => setSort(e.target.value as Sort)}>
+          <select
+            value={effectiveSort}
+            onChange={(e) => {
+              setSort(e.target.value as Sort);
+              setGrowing([]);
+            }}
+          >
             {hasResume && <option value="fit">Best fit</option>}
             <option value="newest">Newest</option>
             <option value="deadline">Deadline</option>
@@ -190,10 +211,10 @@ export function RolesPlace() {
 
       {hasResume && <GapStrip cards={inView} onPlan={openPlan} />}
 
-      <div className="roles__grid">
+      <div className="roles__grid" ref={grid}>
         <PasteTile token={roles.token} onAdded={added} />
-        {visible.map((card, i) => (
-          <ViewTransition key={card.id} name={`role-${card.id}`} update="role-grow" default="none">
+        {visible.map((card) => (
+          <ViewTransition key={card.id} name={`role-${card.id}`} update={growing.includes(card.id) ? "none" : "role-slide"} default="none">
             {openId === card.id ? (
               <OpenCard
                 card={card}
@@ -201,11 +222,12 @@ export function RolesPlace() {
                 resumeId={roles.resumeId}
                 view={view}
                 now={now}
+                from={from}
                 onClose={() => toggle(null)}
                 onAdded={added}
               />
             ) : (
-              <ClosedCard card={card} now={now} index={i} focus={closedId === card.id} onOpen={() => toggle(card.id)} />
+              <ClosedCard card={card} now={now} focus={closedId === card.id} onOpen={(el) => toggle(card.id, el)} />
             )}
           </ViewTransition>
         ))}
@@ -234,6 +256,7 @@ export function RolesPlace() {
           title={sheet.title}
           milestones={sheet.milestones}
           state={sheet.state}
+          trigger={sheet.trigger}
           onClose={() => {
             plans.cancel();
             setSheet(null);

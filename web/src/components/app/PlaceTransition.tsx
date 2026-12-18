@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { ViewTransition } from "react";
 
-/** Moving between places: the old one fades out quickly, the new one rises in (CSS in theme.css). */
+/** Moving between places: the old one fades out quickly, the new one fades in (CSS in theme.css). */
 export function PlaceTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   return (

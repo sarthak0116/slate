@@ -13,10 +13,9 @@ const band = (total: number) => (total >= 85 ? "Strong" : total >= 70 ? "Good" :
  *  runs it holds its place, so nothing below it jumps when the summary arrives. */
 export function Verdict({ resume, reading, type }: { resume: Resume; reading: boolean; type: boolean }) {
   // A fresh read arrives in order: the ring counts up during the scan; then the fixes and passed checks
-  // rise in one after another while the summary types; the ideas follow once it has finished.
+  // fade in while the summary types; the ideas follow once it has finished.
   const [typed, setTyped] = useState(!type);
-  const rise = (base: string, i: number) =>
-    type ? { className: `${base} arrive`.trim(), style: { "--i": i } as React.CSSProperties } : { className: base || undefined };
+  const arrive = type ? " arrive" : "";
   const { total, checks } = resume.score;
   const fixes = checks.filter((c) => c.points < c.max).sort((a, b) => b.max - b.points - (a.max - a.points));
   const passed = checks.filter((c) => c.points === c.max);
@@ -54,13 +53,13 @@ export function Verdict({ resume, reading, type }: { resume: Resume; reading: bo
       )}
 
       {!reading && fixes.length > 0 && (
-        <div className="verdict__block">
-          <h3 {...rise("chips__h", 0)}>Fix first</h3>
+        <div className={`verdict__block${arrive}`}>
+          <h3 className="chips__h">Fix first</h3>
           <ol className="fixes">
             {fixes.map((c, i) => {
               const level = priority(c.max - c.points);
               return (
-                <li key={c.id} data-priority={level} {...rise("fix", i + 1)}>
+                <li key={c.id} data-priority={level} className="fix">
                   <span className="fix__index" aria-hidden="true">
                     {i + 1}
                   </span>
@@ -80,7 +79,7 @@ export function Verdict({ resume, reading, type }: { resume: Resume; reading: bo
       )}
 
       {!reading && passed.length > 0 && (
-        <div {...rise("verdict__block", fixes.length + 1.5)}>
+        <div className={`verdict__block${arrive}`}>
           <h3 className="chips__h">Already there</h3>
           <ul className="passed">
             {passed.map((c) => (
@@ -93,13 +92,11 @@ export function Verdict({ resume, reading, type }: { resume: Resume; reading: bo
       )}
 
       {!reading && (typed || !summary) && tips.length > 0 && (
-        <div className="verdict__block">
+        <div className={`verdict__block${arrive}`}>
           <h3 className="chips__h">Ideas from Slate&apos;s agent</h3>
           <ul className="ideas">
             {tips.map((t, i) => (
-              <li key={i} {...rise("", i)}>
-                {t}
-              </li>
+              <li key={i}>{t}</li>
             ))}
           </ul>
         </div>

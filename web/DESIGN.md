@@ -184,13 +184,13 @@ Slate's world is a resume on a desk under glass. Paper is the subject, glass is 
 
 The base is the taste-skill kit (vendored in `public/assets/`, never edited): a 12-column grid inside one 1280px wrap, one section per screen, a fixed opaque header with one hairline, solid buttons on the round radius set, the kit's lit sand panels and a closing slab on the lit ground. Slate's own layer (`src/app/theme.css`) only sets the palette, the Funnel pair, the two proof signals, and the visuals that show the product: the app window, radio pills, skill chips, the lens readout, leaning promise cards and the sign-in card.
 
-Two themes ship as one system. Light is "swap-pastels": a cool putty-blue ground, near-black ink, deep teal action. Dark is "green-black-bone": a green-black ground, bone ink, sage action. The theme is chosen before first paint (saved choice, else the system setting), and a switch cross-fades colours once in 360ms while nothing moves. Motion everywhere is critically damped: springs settle without overshoot, only transform and opacity animate, and reduced motion leaves every scene at rest on its finished still.
+Two themes ship as one system. Light is "swap-pastels": a cool putty-blue ground, near-black ink, deep teal action. Dark is "green-black-bone": a green-black ground, bone ink, sage action. The theme is chosen before first paint (saved choice, else the system setting), and a switch fades the page in its new colours over the old one in 240ms while nothing moves. Interface motion follows one set of rules (see Motion); the scenes and leaning cards move on critically damped springs that never overshoot, and reduced motion leaves every scene at rest on its finished still.
 
 **Key Characteristics:**
-- Paper, glass and light as the only materials; no gradients on UI chrome, no decorative blobs.
+- Paper, glass and light as the only materials; no gradients on UI chrome. The one glow is the Light Under the Glass (see Light).
 - Teal (sage in dark) means "backed by the resume"; red (coral in dark) means "not on it". Nothing else uses those meanings.
 - One display face at weight 400 with tight negative tracking; one text face for everything people read.
-- Fully round controls (999px pills) against softly rounded containers (10 / 16 / 24px).
+- Squircle corners everywhere (`corner-shape: squircle`): controls at 999px, containers at 16 / 24 / 40px.
 - Flat at rest; shadow only where an object physically lifts (the app window, a leaning card).
 - Every WebGL scene has a captured still that shows first and stays if WebGL or a shader fails.
 
@@ -259,8 +259,8 @@ One `.wrap`, 1280px wide, with an 80px margin at 1024 and up, 48px from 640 to 1
 
 Page order: product hero (h1 in columns 1 to 7, lead and two buttons in columns 9 to 12, then a full-wrap WebGL stage); the fit window; the scan band; the lens; the FAQ; the three promise cards on the surface ground; the closing slab.
 
-- **Hero stage:** the canvas sits absolutely inside the stage so it never paints under the buttons; a 32px pause disc sits 12px from its bottom-right corner.
-- **Scan band:** inverse ground, two screens tall; the stage sticks for one screen of scroll (`position: sticky`, 100svh) while scroll drives the scene. Below 768px the pin releases and the band shows the finished still in one screen.
+- **Hero stage:** the canvas sits absolutely inside the stage so it never paints under the buttons; a 32px pause disc sits 12px from its bottom-right corner. On a phone the stage takes what the first screen leaves (at least 200px) and the disc moves to its top-right corner; a stage wider than it is tall stands the cards beside the sheet, a taller one stacks them.
+- **Scan band:** inverse ground, two screens tall; the stage sticks for one screen of scroll (`position: sticky`, 100svh) while scroll drives the scene. Up to 795px, or under 600px of height (a phone on its side), the pin releases and the band shows the finished still in one screen.
 - **Lens:** copy and readout in columns 1 to 5, the lens stage in columns 6 to 12 (min 420px tall).
 - **FAQ:** two columns at 1024 and up when the viewport is 860px tall or less, so all five answers stay open on one screen.
 - **Promise cards:** three cards, four columns each.
@@ -283,7 +283,31 @@ Hybrid. UI chrome is flat: the landing header has one hairline and no shadow or 
 
 **The Fixed Light Rule.** A moving object's shadow moves opposite its tilt. The light never travels with the object.
 
+## Light
+
+**The Light Under the Glass** (picked by the owner on 2026-12-17 from three live mockups, after Google Stitch): a slow glow rises from below the landing page, an oval with a teal rim and a warm sand core, under a 24px dot grid that brightens near the pointer. One fixed canvas (`LightField`, `gl/light.ts`) sits behind every section on the page's own ground: full strength in the hero, 40% behind the sections people read, and always calm at the top, where the words are. The closing slab has its own, starting from the slab's ground. The hero's glass cards refract the same light.
+
+- Colours are the `--glow-*` tokens, one set a theme and one for the slab. Text over the glow keeps 4.5:1 at its brightest; check again after changing them.
+- It follows the pointer softly and wanders by itself when there is none. The hero's pause button stops it; reduced motion shows one still picture; without WebGL the ground is plain.
+- Sign-in has it at 75%. In the app it lies round the desk at 70% (not on a phone, where the desk runs edge to edge).
+- The desk itself, the inverse scan band and cards stay flat.
+
+## Motion
+
+The rules for every transition in the interface. The four values live in `src/app/theme.css` (`--enter`, `--exit`, `--ease-out`, `--ease-in`) and in `src/lib/grow.ts`.
+
+- **In:** 240ms on `cubic-bezier(.2, .8, .2, 1)`. **Out:** 120ms on `cubic-bezier(.4, 0, 1, 1)`. Pointer hover runs 200ms in, 120ms out. Never linear, never over 400ms, never a delay before an entrance.
+- **Overlays grow out of what opened them** and shrink back into it: scale only, with the transform-origin worked out from the trigger (`growIn` and `shrinkOut`, or `useGrow` for a menu). This covers the menus, the plan sheet, an opened role card, the add-a-job form and the phone menu.
+- **Everything else that appears fades** where it stands. One motion per element: scale, slide or fade, never two.
+- **Only transform and opacity animate.** Colours, borders, shadows and underlines change at once.
+- **Natural responses:** whatever can be pressed shows a tint of its own ink on hover (8%, a layer fading in), and sinks to 97% while pressed (98.5% for wide rows and role cards), springing back in 220ms on release. Under reduced motion it only tints.
+- **Reduced motion** drops the transform and keeps a 120ms fade.
+- **Scroll-driven motion (GSAP ScrollTrigger)** follows the scroll, so it has no duration: the promise cards deal out of one stack, and threads draw from the resume lines to the skills they prove in the fit window (again in 400ms when the role changes). It eases out, settles by the time the section is in place, and is at rest from the start under reduced motion.
+- **Outside these rules:** the WebGL scenes, the leaning promise cards and their loops, the scan line, the typed summary and the score count. They are the product's story or progress, not transitions.
+
 ## Shapes
+
+Every corner is a squircle (`corner-shape: squircle`), except status dots and the score gauge, which stay true circles, and the WebGL scenes. A squircle fills more of its corner than an arc, so the radii below step up to 16 / 24 / 40px where the browser supports it. Elsewhere corners are plain arcs at the radii below.
 
 The round radius set (`data-radius="round"`): 10px for small controls (chips, inputs, the radio thumb) and the app's HTML resume sheet and its outline, 16px for inset panels, the lens readout and the app's index tabs and menus, 24px for cards, the app window, the lens stage and the sign-in card, and 999px for every button, the theme switch and the pause disc. A radio pill track is its thumb's radius plus its 4px padding (14px), so the curves stay concentric. Dots are 6 to 8px circles. Borders are 1px hairlines; a dashed border means "missing": a skill the resume does not show, or, in the app, a thing that is not there yet (the Dashed Outline Rule). Both mean absent; the dash stays in ink, and only red or coral adds the "not on the resume" verdict. The brand mark is the kit's four-shape "dots" mark in the accent colour.
 
@@ -291,14 +315,14 @@ The round radius set (`data-radius="round"`): 10px for small controls (chips, in
 
 ### Buttons
 Solid and calm: one filled primary, one outlined secondary, both full pills.
-- **Shape:** fully round (999px), 44px tall, 24px side padding, Funnel Sans 500 16px (15px in the nav).
+- **Shape:** a 999px radius drawn as a squircle, 44px tall, 24px side padding, Funnel Sans 500 16px (15px in the nav).
 - **Primary:** the action colour with its ink (Deep Teal with white; Sage with green-black in dark). The same in the nav, hero, sign-in card and footer slab.
 - **Secondary:** the ground colour with ink text and a 20% ink hairline.
-- **Hover / Focus:** the primary mixes 16% toward the ground; the secondary mixes 8% toward the ink. With a fine pointer, buttons rise 1px on hover and press 1px down with a 1.5% shrink. Transitions run 150ms in and 120ms out on the kit ease. Focus is a 2px action-colour outline offset 2px.
+- **Hover / Focus:** the primary mixes 16% toward the ground; the secondary mixes 8% toward the ink. With a fine pointer, buttons rise 1px on hover and press 1px down with a 1.5% shrink. The move runs 200ms in and 120ms out; the colour changes at once. Focus is a 2px action-colour outline offset 2px.
 - **Start with your resume:** the hero's primary button, like every "Start with your resume" link, starts a guest session and opens Resume (`/start`), with no sign-in form in the way.
 
 ### Radio Pills (signature)
-A single-choice group of real buttons (`role="radio"`) on a surface track. An ink thumb travels to the chosen option on a critically damped spring (`linear()` curve, 520ms, no overshoot); the chosen label turns to the ground colour. Arrow keys move the choice. Options are 44px tall at 14px weight 500. Used for the role picker (fit window and scan). Sign-in no longer uses them: one email-code flow both signs in and creates an account (see App, Sign-in).
+A single-choice group of real buttons (`role="radio"`) on a surface track. An ink thumb travels to the chosen option by transform alone in 240ms; the chosen label turns to the ground colour. Arrow keys move the choice. Options are 44px tall at 14px weight 500. Used for the role picker (fit window and scan). Sign-in no longer uses them: one email-code flow both signs in and creates an account (see App, Sign-in).
 
 ### Skill Chips
 - **Style:** 32px tall, 10px radius, 14px text, a 6px dot before the name.
@@ -313,7 +337,7 @@ A single-choice group of real buttons (`role="radio"`) on a surface track. An in
 - **Internal Padding:** 24px from 640 up, 16px on a phone. A card holds at most one inset panel; the panel takes the lit ground.
 
 ### App Window (signature)
-The product drawn in HTML on the kit's frame: a 24px-radius surface split 5/7 into an evidence side (each skill with the resume line it came from, rows ruled by hairlines) and a main column (radio pills, the stat figure, an 8px pill fit bar that fills with the action colour via `scaleX` in 640ms, the one-line reason, then skill chips). Stacks to one column below 1024; on a phone the evidence list shows three rows.
+The product drawn in HTML on the kit's frame: a 24px-radius surface split 5/7 into an evidence side (each skill with the resume line it came from, rows ruled by hairlines) and a main column (radio pills, the stat figure, an 8px pill fit bar that fills with the action colour via `scaleX` in 240ms, the one-line reason, then skill chips). Stacks to one column below 1024; on a phone the evidence list shows three rows.
 
 ### Inputs / Fields
 - **Style:** 48px tall, 10px radius, 20% ink hairline, ground-colour fill, Funnel Sans 16px; label 14px weight 500 above, hint 14px muted below.
@@ -324,7 +348,7 @@ The product drawn in HTML on the kit's frame: a 24px-radius surface split 5/7 in
 The landing page's bar; the app behind sign-in uses the Slim Bar instead, which has no hairline (see App). The kit's centred bar (`nav--centre`): logo left, four words centred (Fit, Skills, Drafts, Questions), then the theme switch, a "Sign in" text link and the primary button on the right. Fixed, opaque, ground-coloured, one hairline below, never hidden on scroll. Words are 15px weight 500 with no pill or fill; a 2px line draws under the word from the left on hover and focus. The theme switch is a 44px round outlined button with a 1.6px-stroke sun or moon. Below 1024 the words fold into a sheet behind a two-line toggle and only the primary button stays in the bar.
 
 ### WebGL Stage (signature)
-Each scene sits in its own stage box with one canvas (DPR 1 to 1.75), renders only while within 200px of the viewport, and shows its captured light or dark still (`public/still-*.jpg`) until the first frames draw with every shader runnable; the still cross-fades out in 400ms, or stays for good if WebGL or a shader fails. Scenes read the page palette and fonts from CSS at runtime and re-read on theme change.
+Each scene sits in its own stage box with one canvas (DPR 1 to 1.75), renders only while within one screen of the viewport, with its shaders compiled in the background before that, and shows its captured light or dark still (`public/still-*`; the hero's are clear round the scene) until the first frames draw with every shader runnable; the still fades out in 120ms, or stays for good if WebGL or a shader fails. Scenes read the page palette and fonts from CSS at runtime and re-read on theme change.
 - **Hero:** a paper resume with six glass cards (transmission 1, IOR 1.35, roughness 0.18, thickness 0.35) on a tilted ring; the rig and each card lean toward the pointer on damped springs with no momentum. A pause disc (32px, ink on ground) stops it; reduced motion starts paused.
 - **Scan:** scroll sets a target and the scene follows on a damped spring, so speed reads the same at any scroll rate; a light reads each line, found skills lift off as clear-coated tiles and link to a role node; missing skills appear as dashed proof-red ghosts.
 - **Lens:** a clear-coated glass lens trails the pointer (or steps claim to claim with arrow keys) over a draft; backed claims tint with the proof colour, unbacked ones with red, and a live readout beside it names the verdict.
@@ -394,9 +418,9 @@ Add these to `src/app/theme.css` (or app-only styles beside it), using the exist
 ### Do:
 - **Do** use Deep Teal (light) or Sage (dark) for every primary button and for "backed by the resume", and Proof Red or Coral only for "not on the resume".
 - **Do** keep display type at weight 400 with -0.03em tracking (-0.04em on the hero h1).
-- **Do** use 999px pills for buttons and 10 / 16 / 24px for chips, panels and cards.
+- **Do** use 999px for buttons and the `--r-sm` / `--r-md` / `--r-lg` tokens for chips, panels and cards; the squircle comes by itself.
 - **Do** keep chrome flat and use the documented ink-tinted contact shadows only on objects that physically lift.
-- **Do** move things on critically damped springs: no overshoot, transform and opacity only, a resting state under reduced motion.
+- **Do** follow Motion for anything in the interface; keep critically damped springs, with no overshoot, for the scenes and leaning cards.
 - **Do** give every WebGL scene a captured still in both themes, shown first and kept when WebGL fails.
 - **Do** keep the resume and draft paper light in both themes, with Ink and Slate Muted text on it.
 - **Do** take grid, spacing, type sizes, buttons and cards from the kit in `public/assets/`, and put Slate's own rules in `src/app/theme.css`.
