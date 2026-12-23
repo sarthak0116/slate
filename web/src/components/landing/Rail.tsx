@@ -22,7 +22,7 @@ export function Rail() {
         <div className="rail__do">
           <ThemeSwitch />
           <a className="rail__wide" href="/signin">Sign in</a>
-          <a className="ln-btn ln-btn--rail" href="/start">Start with your resume</a>
+          <a className="sl-btn sl-btn--rail" href="/start">Start with your resume</a>
           <button type="button" className="rail__menu" aria-expanded={open} aria-controls="rail-links" onClick={() => setOpen(!open)}>{open ? "Close" : "Menu"}</button>
         </div>
       </div>

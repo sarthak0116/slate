@@ -196,6 +196,13 @@ export function displayName(skill: string, text: string | undefined): string {
   return match ? match[0] : skill;
 }
 
+const CASED = ["SQL", "FastAPI", "PostgreSQL", "JavaScript", "TypeScript", "CSS", "HTML", "PyTorch", "AWS", "API", "Power BI", "GitHub", "MySQL", "NumPy", "TensorFlow"];
+
+/** A skill no line of the resume names, written the way people write it: the API's names are all lower case. */
+export function skillName(skill: string): string {
+  return CASED.find((c) => c.toLowerCase() === skill.toLowerCase()) ?? skill.charAt(0).toUpperCase() + skill.slice(1);
+}
+
 /** Skill names in the order the reading pass reaches their lines; skills with no line come last. */
 export function revealOrder(r: Resume): string[] {
   const all = [...r.skills, ...r.uncertainSkills].map((s, i) => ({ skill: s.skill, line: s.line ?? Infinity, i }));

@@ -28,11 +28,11 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("drafts: rearrange the resume for a pasted job, leave a line out, see it in the list", async ({ page }) => {
+test("drafts: rearrange the resume for a pasted job, leave a line out, and find one tab for it", async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto("/start");
   await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/, SLOW);
-  await page.getByRole("radio", { name: "Paste text" }).click();
+  await page.getByRole("button", { name: "Paste the text instead" }).click();
   await page.getByLabel("Resume text").fill(RESUME);
   await page.getByRole("button", { name: "Read my resume" }).click();
   await expect(page.getByRole("region", { name: "Found on your resume" })).toBeVisible(SLOW);
@@ -51,7 +51,7 @@ test("drafts: rearrange the resume for a pasted job, leave a line out, see it in
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Data Analyst Intern");
   // SQL leads the skills, and the SQL bullet leads its entry, marked as moved.
   await expect(paper.getByRole("button", { name: "SQL, Java, Figma, Python" })).toBeVisible();
-  const bullets = paper.locator(".dline--bullet");
+  const bullets = paper.locator(".pl--bullet");
   await expect(bullets.first()).toContainText("Built weekly SQL reports");
   await expect(bullets.first()).toContainText("Moved up");
   await expect(page.getByText("Tableau. Slate won't add it.")).toBeVisible();
@@ -62,6 +62,13 @@ test("drafts: rearrange the resume for a pasted job, leave a line out, see it in
   await expect(page.getByRole("link", { name: "Previous version" })).toBeVisible(SLOW);
   await expect(paper.getByText("Organised the intern townhall")).toHaveCount(0);
 
-  await page.getByRole("link", { name: "All drafts" }).click();
-  await expect(page.getByRole("main").getByRole("link", { name: /Data Analyst Intern/ })).toHaveCount(1, SLOW);
+  // Both versions are one draft, and Drafts opens on the newest.
+  const tabs = page.getByRole("navigation", { name: "Your drafts" }).getByRole("link");
+  await expect(tabs).toHaveCount(1);
+  await page.goto("/app/drafts");
+  await expect(tabs, "after a reload too").toHaveCount(1, SLOW);
+  await expect(tabs).toHaveAttribute("aria-current", "page");
+  await expect(paper.getByText("Organised the intern townhall")).toHaveCount(0);
+  await page.getByRole("link", { name: "Previous version" }).click();
+  await expect(paper.getByText("Organised the intern townhall")).toBeVisible();
 });

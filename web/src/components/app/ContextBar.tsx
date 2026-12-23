@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAim } from "@/lib/aim";
 import { aimLabel, draftHref, type Aim } from "@/lib/desk";
 import { useGrow } from "@/lib/grow";
@@ -10,7 +10,7 @@ import type { ResumeListItem } from "@/lib/resume";
 
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** The desk's first row: the pinned resume (a menu of its versions) and the role the person is aiming at. */
+/** On the rail: the pinned resume (a menu of its versions) and the role the person is aiming at. */
 export function ContextBar() {
   const pinned = usePinnedResume();
   const list = pinned.state === "ready" ? pinned.list : [];
@@ -35,7 +35,6 @@ export function ContextBar() {
           </span>
         )}
       </div>
-      <span className="ctx__rule" aria-hidden="true" />
       <div className="ctx__item">
         <span className="ctx__label">Aiming at</span>
         {aim ? (
@@ -49,6 +48,10 @@ export function ContextBar() {
     </div>
   );
 }
+
+const Chevron = () => (
+  <svg className="ctx__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
+);
 
 /** One of the line's menus: it grows out of its button, moves by arrow keys, and closes on Escape or a press outside. */
 function useMenu() {
@@ -95,7 +98,7 @@ function AimMenu({ aim, onClear }: { aim: Aim; onClear: () => void }) {
     <div className="ctx__menu" ref={root}>
       <button ref={button} type="button" className="ctx__pick" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="ctx__value">{aimLabel(aim)}</span>
-        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        <Chevron />
       </button>
       {mounted && (
         <div ref={menu} className="ctx__list" role="menu" aria-label="Role you are aiming at" inert={!open}>
@@ -149,9 +152,9 @@ function VersionMenu({
         onClick={() => setOpen(!open)}
       >
         <span className="ctx__value">
-          v{current.version} ({shortDate(current.createdAt)})
+          v{current.version}
         </span>
-        <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        <Chevron />
       </button>
       {mounted && (
         <div ref={menu} className="ctx__list" role="menu" aria-label="Resume versions" inert={!open}>
@@ -163,13 +166,13 @@ function VersionMenu({
               aria-checked={r.id === current.id}
               className="ctx__option"
               onClick={() => {
-                startTransition(() => onPick(r.id)); // a transition, so the version change fades
+                onPick(r.id);
                 setOpen(false);
                 button.current?.focus();
               }}
             >
-              {manyResumes && `${r.name ?? "Untitled resume"} · `}v{r.version} · {shortDate(r.createdAt)} · {r.skillCount}{" "}
-              {r.skillCount === 1 ? "skill" : "skills"}
+              <b>{manyResumes && `${r.name ?? "Untitled resume"}, `}v{r.version}</b>
+              <span>{shortDate(r.createdAt)}, {r.skillCount} {r.skillCount === 1 ? "skill" : "skills"}</span>
             </button>
           ))}
           <Link role="menuitem" className="ctx__option ctx__option--new" href="/app/resume?new=1" onClick={() => setOpen(false)}>

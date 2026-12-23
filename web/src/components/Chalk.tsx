@@ -27,6 +27,8 @@ export const FACES: Record<Actor, Record<Mood, ReactNode>> = {
     missing: <><Line d="M38 43l10-3M82 43l-10-3" w={3.6} /><Eye x={44} y={55} /><Eye x={76} y={55} /><Line d="M51 76h18" coral /></>,
     listening: <><Eye x={44} y={44} /><Eye x={76} y={44} /><Bars /></>,
     waiting: <><Shut x={44} y={56} /><Shut x={76} y={56} /><Line d="M54 74q6 4 12 0" w={4} /></>,
+    happy: <><Shut x={44} y={54} up /><Shut x={76} y={54} up /><Line d="M46 69q14 17 28 0" w={5} /></>,
+    held: <><Eye x={44} y={50} r={8} /><Eye x={76} y={50} r={8} /><circle cx={60} cy={75} r={4.5} fill="var(--chalk)" /></>,
   },
   playful: {
     idle: <><Eye x={43} y={52} r={8} /><Eye x={77} y={52} r={8} /><path d="M48 68h24q-2 15-12 15t-12-15z" fill="var(--chalk)" /></>,
@@ -35,6 +37,8 @@ export const FACES: Record<Actor, Record<Mood, ReactNode>> = {
     missing: <><Line d="M36 38l10-4M84 38l-10-4" w={3.6} /><Eye x={43} y={52} r={8.5} /><Eye x={77} y={52} r={8.5} /><ellipse cx={60} cy={77} rx={6} ry={8} fill="none" stroke="var(--coral)" strokeWidth={4.5} /></>,
     listening: <><Shut x={43} y={45} up /><Shut x={77} y={45} up /><Bars /></>,
     waiting: <><Eye x={43} y={50} r={8} /><Eye x={77} y={50} r={8} /><Line d="M47 75q4-6 8 0t8 0t8 0" w={4} /></>,
+    happy: <><Shut x={43} y={50} up /><Shut x={77} y={50} up /><path d="M42 64h36q-3 22-18 22t-18-22z" fill="var(--chalk)" /><Line d="M28 62l4-5M34 63l4-5M82 63l4-5M88 62l4-5" w={2.6} /></>,
+    held: <><Line d="M37 33l9-4M83 33l-9-4" w={3.6} /><Eye x={43} y={50} r={10} /><Eye x={77} y={50} r={10} /><ellipse cx={60} cy={77} rx={6} ry={7.5} fill="var(--chalk)" /></>,
   },
   cheeky: {
     idle: <><Line d="M69 40q8-6 15-1" w={3.8} /><Eye x={44} y={55} /><Eye x={76} y={54} /><Line d="M48 74q14 7 25-5" w={4.8} /></>,
@@ -43,10 +47,26 @@ export const FACES: Record<Actor, Record<Mood, ReactNode>> = {
     missing: <><Line d="M36 45h16" w={3.8} /><Line d="M69 38q8-6 15-1" w={3.8} /><Eye x={50} y={54} r={6} /><Eye x={83} y={54} r={6} /><Line d="M50 77q10-7 21-1" w={4.8} coral /></>,
     listening: <><Line d="M69 34q8-5 15-1" w={3.6} /><Eye x={44} y={46} /><Eye x={76} y={45} /><Bars /></>,
     waiting: <><Line d="M37 52h14M69 52h14" w={5} /><Line d="M50 74h17" w={4.6} /></>,
+    happy: <><Shut x={43} y={51} up /><Eye x={77} y={50} r={7.5} /><Line d="M69 36q8-6 15-1" w={3.8} /><path d="M46 66l31-4q1 21-14 22-13 1-17-18z" fill="var(--chalk)" /></>,
+    held: <><Line d="M37 40l11 3" w={3.8} /><Eye x={43} y={53} r={7} /><Eye x={77} y={49} r={9.5} /><Line d="M50 76q5-5 10 0t10 0" w={4.4} /></>,
   },
 };
 
 /* ------------------------------------------------------------ the acting */
+/** The strokes of a listening face: the person's own voice, the newest reading on the right, or without one a steady
+ *  murmur. Gives back how to stop them. */
+export function moveBars(bars: NodeListOf<SVGElement>, frames: Said["frames"]): () => void {
+  if (!bars.length) return () => {};
+  if (!frames) {
+    const murmur = gsap.fromTo(bars, { scaleY: 0.3, transformOrigin: "50% 50%" }, { scaleY: 1.1, duration: 0.32, stagger: { each: 0.09, repeat: -1, yoyo: true }, ease: "sine.inOut" });
+    return () => murmur.kill();
+  }
+  gsap.set(bars, { transformOrigin: "50% 50%" });
+  const hear = () => bars.forEach((bar, i) => gsap.set(bar, { scaleY: 0.2 + 1.1 * Math.min(1, (frames.current.at(i - 5)?.level ?? 0) / 0.15) }));
+  gsap.ticker.add(hear);
+  return () => gsap.ticker.remove(hear);
+}
+
 /** Plays a mood once, then holds it. Only reading and listening go on, because the work they show goes on. */
 function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["frames"]): () => void {
   const $ = (name: string) => svg.querySelectorAll<SVGElement>(`.chalk__${name}`);
@@ -80,6 +100,11 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
   const sway = (angle: number, duration: number, times: number) =>
     tl.to(head, { keyframes: { rotation: [0, ...Array.from({ length: times }, (_, i) => (i % 2 ? angle : -angle)), 0], ease: "none", easeEach: "sine.inOut" }, duration: duration * (times + 1) }, at);
 
+  /** Lifted off its feet: they kick, and there is no shadow under it. */
+  const dangle = () => {
+    tl.to(shadow, { scaleX: 0, duration: 0.15 }, 0).to(foot, { rotation: -26, duration: 0.14, repeat: -1, yoyo: true, ease: "sine.inOut" }, 0);
+  };
+
   const act: Record<Actor, Record<Mood, () => void>> = {
     calm: {
       idle: () => sway(1.6, 1.2, 2),
@@ -91,6 +116,8 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
       missing: () => lean(8, 0.9),
       listening: () => lean(-6, 0.8),
       waiting: () => tl.to(all, { scaleY: 0.975, duration: 1.7, repeat: 3, yoyo: true, ease: "sine.inOut" }, at),
+      happy: () => sway(3, 0.3, 4),
+      held: dangle,
     },
     playful: {
       idle: () => {
@@ -111,6 +138,8 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
         tl.to(face, { keyframes: { x: [0, -7, -7, 7, 7, 0], easeEach: "power2.inOut" }, duration: 1.8 }, at);
         hop(9, 2);
       },
+      happy: () => sway(5, 0.16, 6),
+      held: dangle,
     },
     cheeky: {
       idle: () => lean(-7, 0.5, { ease: "power3.out" }),
@@ -128,6 +157,8 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
         lean(4, 0.5);
         tl.to(foot, { rotation: -20, duration: 0.13, repeat: 13, yoyo: true, repeatDelay: 0.16 }, at);
       },
+      happy: () => sway(6, 0.22, 4),
+      held: dangle,
     },
   };
   act[actor][mood]();
@@ -141,20 +172,11 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
     : null;
   if (mood === "reading") tl.fromTo($("scan"), { x: -4, y: 3 }, { x: 5, y: 3, duration: actor === "calm" ? 1.1 : 0.6, repeat: -1, yoyo: true, ease: "sine.inOut" }, 0);
 
-  const bars = $("bar");
-  let hear: (() => void) | null = null;
-  if (bars.length && frames) {
-    // The person's own voice, the newest reading on the right.
-    gsap.set(bars, { transformOrigin: "50% 50%" });
-    hear = () => bars.forEach((bar, i) => gsap.set(bar, { scaleY: 0.2 + 1.1 * Math.min(1, (frames.current.at(i - 5)?.level ?? 0) / 0.15) }));
-    gsap.ticker.add(hear);
-  } else if (bars.length) {
-    tl.fromTo(bars, { scaleY: 0.3, transformOrigin: "50% 50%" }, { scaleY: 1.1, duration: 0.32, stagger: { each: 0.09, repeat: -1, yoyo: true }, ease: "sine.inOut" }, 0);
-  }
+  const hush = moveBars($("bar"), frames);
   return () => {
     tl.kill();
     blink?.kill();
-    if (hear) gsap.ticker.remove(hear);
+    hush();
   };
 }
 
@@ -279,10 +301,9 @@ export function ChalkFigure({ actor, mood, frames, still = false, roams = false,
   );
 }
 
-/** The page's Chalk: it stands where Slate is speaking and shows what Slate is doing there. The app has one at a time,
- *  so it hops from place to place. Left alone for a while with nothing going on, it dozes. */
-export function Chalk({ mood, className, still, roams = true }: { mood: Mood; className?: string; still?: boolean; roams?: boolean }) {
-  const [style] = useChalkStyle();
+/** What the page's Chalk shows: the latest thing said (useChalkMood), else the mood of the place. Left alone for a while
+ *  with nothing going on, it dozes. */
+export function useShownMood(mood: Mood): Said {
   const now = useSyncExternalStore(onSaid, nowSaid, () => null);
   const shown = now?.mood ?? mood;
   const [dozing, setDozing] = useState(false);
@@ -301,8 +322,14 @@ export function Chalk({ mood, className, still, roams = true }: { mood: Mood; cl
       signs.forEach((s) => removeEventListener(s, wake, { capture: true }));
     };
   }, [shown]);
-  const acted = shown === "idle" && dozing ? "waiting" : shown;
-  return <ChalkFigure actor={actorFor(style, acted)} mood={acted} frames={now?.frames} still={still} roams={roams} className={className} />;
+  return { mood: shown === "idle" && dozing ? "waiting" : shown, frames: now?.frames };
+}
+
+/** The whole mascot as the page's Chalk, in the pages from before the redesign. */
+export function Chalk({ mood, className, still, roams = true }: { mood: Mood; className?: string; still?: boolean; roams?: boolean }) {
+  const [style] = useChalkStyle();
+  const shown = useShownMood(mood);
+  return <ChalkFigure actor={actorFor(style, shown.mood)} mood={shown.mood} frames={shown.frames} still={still} roams={roams} className={className} />;
 }
 
 /** Slate's icon: Chalk's face, close up. The same drawing as src/app/icon.svg. */

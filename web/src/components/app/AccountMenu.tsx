@@ -7,8 +7,9 @@ import { useMe } from "@/lib/me";
 import { forgetAims } from "@/lib/aim";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { actorFor, STYLES, useChalkStyle, type Mood, type Style } from "@/lib/chalk";
-import { ChalkFigure } from "../Chalk";
-import { ThemeSwitch } from "../ThemeSwitch";
+import { Face } from "../Face";
+import { useMedia } from "../gl/theme";
+import { ThemeToggle } from "../ThemeSwitch";
 
 type MenuState = {
   open: boolean;
@@ -59,7 +60,7 @@ export function useAccountMenu(): MenuState {
   return useContext(MenuContext);
 }
 
-/** The slim bar's account button and its menu: who you are (from `/v1/me`) and, on a phone, the theme. */
+/** The rail's account button and its menu: who you are (from `/v1/me`), how Chalk behaves, the theme and signing out. */
 export function AccountMenu() {
   const me = useMe();
   const { open, setOpen, trigger, upgrading, setUpgrading } = useAccountMenu();
@@ -104,13 +105,7 @@ export function AccountMenu() {
         <span className="account__face" data-guest={guest ? "" : undefined} aria-hidden="true">
           {guest ? "G" : name.charAt(0).toUpperCase()}
         </span>
-        <span className="account__name">
-          <span className="sr-only">Account: </span>
-          {name}
-        </span>
-        <svg className="account__chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3 4.5 6 7.5l3-3" />
-        </svg>
+        <span className="sr-only">Account: {name}</span>
       </button>
       <section id="account-menu" className="menu" aria-label="Account menu" ref={panel} tabIndex={-1} hidden={!mounted} inert={!open}>
         {!mounted ? null : upgrading && guest ? (
@@ -123,10 +118,7 @@ export function AccountMenu() {
   );
 }
 
-/** The menu's first view, and Settings behind it. It opens on the rows every time, as this goes with the panel. */
 function Rows({ name, id, onUpgrade }: { name: string; id: string; onUpgrade?: () => void }) {
-  const [settings, setSettings] = useState(false);
-  if (settings) return <Settings onBack={() => setSettings(false)} />;
   return (
     <>
       <div className="menu__who">
@@ -134,18 +126,13 @@ function Rows({ name, id, onUpgrade }: { name: string; id: string; onUpgrade?: (
         <p className="menu__id">ID {id}</p>
       </div>
       {onUpgrade && (
-        <button type="button" className="menu__row" onClick={onUpgrade}>
+        <button type="button" className="sl-btn sl-btn--ink" onClick={onUpgrade}>
           Create an account
         </button>
       )}
-      <button type="button" className="menu__row" onClick={() => setSettings(true)}>
-        Settings
-      </button>
-      <div className="menu__row menu__theme">
-        Theme
-        <ThemeSwitch />
-      </div>
-      <button type="button" className="menu__row" onClick={signOut}>
+      <ChalkStyles />
+      <ThemeToggle />
+      <button type="button" className="menu__out" onClick={signOut}>
         Sign out
       </button>
     </>
@@ -155,10 +142,11 @@ function Rows({ name, id, onUpgrade }: { name: string; id: string; onUpgrade?: (
 const AUDITION: Mood[] = ["backed", "missing", "idle"];
 
 /** How Chalk behaves, each style acted out: the one picked or pointed at plays a tick, a miss, then stands still. */
-function Settings({ onBack }: { onBack: () => void }) {
+function ChalkStyles() {
   const [style, setStyle] = useChalkStyle();
   const [pointed, setPointed] = useState<Style | null>(null);
   const [step, setStep] = useState(0);
+  const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const acting = pointed ?? style;
   const audition = (next: Style | null) => {
     setPointed(next);
@@ -171,39 +159,32 @@ function Settings({ onBack }: { onBack: () => void }) {
   }, [step, acting]);
 
   return (
-    <div className="menu__settings">
-      <h2 className="menu__title">Settings</h2>
-      <fieldset className="styles">
-        <legend>How Chalk behaves</legend>
-        {STYLES.map((s) => {
-          const mood = s.id === acting ? AUDITION[step] : "idle";
-          return (
-            <label key={s.id} className="styles__row" onPointerEnter={() => audition(s.id)} onPointerLeave={() => audition(null)}>
-              <input
-                type="radio"
-                name="chalk-style"
-                className="sr-only"
-                value={s.id}
-                checked={s.id === style}
-                autoFocus={s.id === style}
-                onChange={() => {
-                  setStyle(s.id);
-                  setStep(0);
-                }}
-              />
-              <ChalkFigure actor={actorFor(s.id, mood)} mood={mood} still={s.id !== acting} />
-              <span>
-                <span className="styles__name">{s.name}</span>
-                <span className="styles__line">{s.line}</span>
-              </span>
-            </label>
-          );
-        })}
-      </fieldset>
-      <button type="button" className="btn btn--secondary" onClick={onBack}>
-        Back
-      </button>
-    </div>
+    <fieldset className="styles">
+      <legend>How Chalk behaves</legend>
+      {STYLES.map((s) => {
+        const mood = s.id === acting ? AUDITION[step] : "idle";
+        return (
+          <label key={s.id} className="styles__row" onPointerEnter={() => audition(s.id)} onPointerLeave={() => audition(null)}>
+            <input
+              type="radio"
+              name="chalk-style"
+              className="sr-only"
+              value={s.id}
+              checked={s.id === style}
+              onChange={() => {
+                setStyle(s.id);
+                setStep(0);
+              }}
+            />
+            <span className="styles__tile"><Face actor={actorFor(s.id, mood)} mood={mood} still={reduced || s.id !== acting} /></span>
+            <span>
+              <span className="styles__name">{s.name}</span>
+              <span className="styles__line">{s.line}</span>
+            </span>
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -272,11 +253,11 @@ function Upgrade({ onBack }: { onBack: () => void }) {
     <div className="menu__upgrade">
       <h2 className="menu__title">Create an account</h2>
       <p className="menu__note">Keep everything you have here, under the same ID.</p>
-      <button type="button" className="btn btn--secondary" disabled={busy} onClick={google}>
+      <button type="button" className="sl-btn sl-btn--line" disabled={busy} onClick={google}>
         Continue with Google
       </button>
       <p className="or">or with email</p>
-      <form className="stack-4" onSubmit={submit} noValidate>
+      <form className="fm" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor={`upgrade-${name}`}>{email ? "6-digit code" : "Email"}</label>
           {email ? (
@@ -290,10 +271,10 @@ function Upgrade({ onBack }: { onBack: () => void }) {
             <span className="field__hint" id="upgrade-hint">We email the code to {email}.</span>
           ) : null}
         </div>
-        <button type="submit" className="btn btn--primary" disabled={busy}>{email ? "Confirm" : "Email me a code"}</button>
+        <button type="submit" className="sl-btn sl-btn--ink" disabled={busy}>{email ? "Confirm" : "Email me a code"}</button>
         <button
           type="button"
-          className="btn btn--secondary"
+          className="sl-btn sl-btn--line"
           disabled={busy}
           onClick={email ? () => { setEmail(""); setError(""); setStatus(""); } : onBack}
         >

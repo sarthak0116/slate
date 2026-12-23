@@ -1,11 +1,10 @@
-/* Chalk, Slate's mascot and icon (DESIGN.md, Chalk). It stands on the edge of what it is talking about: the drawing's
-   box ends at its feet, so a perch only has to line that up with an edge. */
+/* Chalk, Slate's mascot and icon, drawn small with its feet (DESIGN.md, Chalk). The drawing's box ends at its feet, so it
+   stands on whatever its box is lined up with. */
 .chalk {
   --board: #17302f; --chalk: #f3efe4; --coral: #ef9a8c; --sand: #e9d6b8; --wood: #c79d68; --wood-2: #a97f4c; --shade: rgb(20 20 20 / .14);
   position: relative; z-index: 2; display: block; flex: none; width: 84px; height: auto; overflow: visible;
 }
 html:root[data-theme="dark"] .chalk { --board: #1f5552; --chalk: #f7f2e6; --coral: #f5a99b; --shade: rgb(0 0 0 / .35); }
-.chalk--lg { width: 160px; }
 
 /* The icon beside the name. It blinks when the name is pointed at. */
 .nav__logo .chalk-mark { flex: none; width: 28px; height: 28px; }
@@ -14,66 +13,3 @@ html:root[data-theme="dark"] .chalk { --board: #1f5552; --chalk: #f7f2e6; --cora
   .nav__logo:hover .chalk-mark__eye { animation: mark-blink 420ms ease-in-out; }
 }
 @keyframes mark-blink { 40%, 60% { transform: scaleY(.1); } }
-
-/* Words on the left, Chalk on the right, its feet on whatever comes next. */
-.perch { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); width: 100%; }
-.perch > :first-child { min-width: 0; }
-.perch > .chalk { margin-bottom: calc(-1 * var(--s-4)); }
-
-/* On the top edge of a card. The card needs room above it. */
-.chalk--on { position: absolute; right: 24px; bottom: 100%; }
-
-.desk__state > .chalk { width: 112px; margin-left: -8px; }
-.desk__state > .chalk--lg { width: 160px; }
-
-/* Home: room over the columns for Chalk on the first card. */
-.home__cols { padding-top: 64px; }
-.home__first { position: relative; }
-
-.place:has(> .chalk) { grid-template-columns: minmax(0, 56ch) auto; justify-content: start; align-items: end; }
-
-/* In an open role, beside the match. */
-.role__top:has(> .chalk) { align-items: center; }
-.role__top:has(> .chalk) > .role__name { flex: 1; }
-.role__top > .chalk { margin-left: var(--s-3); }
-
-/* Interview: Chalk asks, with the question beside it. */
-.iv__who { display: flex; align-items: flex-end; gap: var(--s-5); }
-.iv__who > .chalk { width: 96px; }
-
-/* A draft's margin: on its first note. */
-.draft__notes > .chalk { justify-self: end; margin: 0 var(--s-5) calc(-1 * var(--s-3)) 0; }
-
-.auth-card { position: relative; }
-.auth-card > .chalk { right: 40px; width: 104px; }
-.bar[data-solo] + .auth { padding-top: 120px; }
-
-/* The landing page. */
-.hero__chalk { position: absolute; left: 0; bottom: 0; width: clamp(88px, 10vw, 152px); }
-.mic .perch > .chalk { width: 112px; }
-/* Beside the name at the foot, on the same line as its letters. */
-.closing__name { position: relative; width: fit-content; margin-top: auto; }
-.closing__name > .chalk { position: absolute; left: 108%; bottom: 15%; width: 31%; }
-
-/* Settings, in the account menu. */
-.menu:has(.menu__settings) { width: 348px; max-width: calc(100vw - 32px); }
-.menu__settings { display: grid; gap: var(--s-3); padding: var(--s-2) var(--s-3) var(--s-3); }
-.menu__settings .btn { width: 100%; }
-.styles { display: grid; gap: var(--s-1); min-width: 0; margin: 0 calc(-1 * var(--s-2)); padding: 0; border: 0; }
-.styles legend { padding: 0 var(--s-2) var(--s-1); font-size: var(--t-label); color: var(--muted); }
-.styles__row { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: var(--s-4); padding: 10px var(--s-3); border: 1px solid transparent; border-radius: var(--r-sm); cursor: pointer; }
-.styles__row:hover { background: var(--surface); }
-.styles__row:has(:checked) { border-color: var(--action); background: var(--surface); }
-.styles__row:has(:focus-visible) { outline: 2px solid var(--action); outline-offset: 2px; }
-.styles__row .chalk { width: 60px; }
-.styles__name { display: block; font-size: 15px; font-weight: 500; }
-.styles__line { display: block; font-size: var(--t-label); line-height: 1.4; color: var(--muted); }
-
-@media (max-width: 639px) {
-  .chalk { width: 72px; }
-  .chalk--lg, .desk__state > .chalk--lg { width: 120px; }
-  .place:has(> .chalk) { grid-template-columns: minmax(0, 1fr); }
-  .place > .chalk { order: -1; }
-  .iv__who { gap: var(--s-3); }
-  .iv__who > .chalk { width: 72px; }
-}

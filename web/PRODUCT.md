@@ -33,7 +33,7 @@ Students upload a PDF or pasted resume, paste job descriptions or browse real li
 ## Brand Commitments
 
 - Name "Slate" is final. Its mascot and icon is Chalk, a school writing slate with a chalk face, chosen by the owner on 2026-12-22 (see `DESIGN.md`, Chalk).
-- Visual direction and 3D scenes are set by the owner in conversation (see `DESIGN.md` once written).
+- Visual direction is set by the owner in conversation and written down in `DESIGN.md`.
 
 ## Evidence on Hand
 

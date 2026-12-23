@@ -151,13 +151,13 @@ describe("mostMissing", () => {
 describe("seenLabel", () => {
   it("names where it came from and when it was posted", () => {
     expect(seenLabel(card({ sourceName: "Groww careers page", postedAt: "2026-12-14T01:00:00Z" }), NOW)).toBe(
-      "careers page · posted today",
+      "careers page, posted today",
     );
     expect(seenLabel(card({ sourceName: "Adzuna", postedAt: "2026-12-12T00:00:00Z" }), NOW)).toBe(
-      "via Adzuna · posted 2 days ago",
+      "via Adzuna, posted 2 days ago",
     );
     expect(seenLabel(card({ sourceName: "Adzuna", postedAt: null }), NOW)).toBe("via Adzuna");
-    expect(seenLabel(card({ freshness: "unknown", postedAt: null }), NOW)).toBe("careers page · may be closed");
+    expect(seenLabel(card({ freshness: "unknown", postedAt: null }), NOW)).toBe("careers page, may be closed");
     expect(seenLabel(toCards([], [target()])[0], NOW)).toBe("you pasted this");
     expect(seenLabel(toCards([], [target({ label: "fetched_from_link" })])[0], NOW)).toBe("you added this link");
   });

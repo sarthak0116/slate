@@ -273,16 +273,16 @@ export function mostMissing(cards: RoleCard[], n = 3): { skill: string; count: n
     .slice(0, n);
 }
 
-/** "careers page · posted today", "via Adzuna · posted 2 days ago", "you pasted this". */
+/** "careers page, posted today", "via Adzuna, posted 2 days ago", "you pasted this". */
 export function seenLabel(card: RoleCard, now: Date): string {
   if (card.kind === "pasted") return card.label === "fetched_from_link" ? "you added this link" : "you pasted this";
   const where = card.sourceName === "Adzuna" ? "via Adzuna" : "careers page";
-  if (card.freshness === "unknown") return `${where} · may be closed`;
+  if (card.freshness === "unknown") return `${where}, may be closed`;
   const posted = time(card.postedAt);
   if (posted === null) return where;
   const days = Math.max(0, Math.round((utcDay(now) - utcDay(new Date(posted))) / DAY));
   const when = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
-  return `${where} · posted ${when}`;
+  return `${where}, posted ${when}`;
 }
 
 /** One http(s) token and nothing else: read it as a job link rather than a pasted description. */

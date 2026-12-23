@@ -108,3 +108,27 @@ export function changeLine(draft: string, line: string, next: string | null): st
   else lines[at] = next;
   return lines.join("\n");
 }
+
+/** The first version a draft was edited from, so that every version of it counts as the same draft. */
+export function rootOf(draft: DraftDto, all: DraftDto[]): string {
+  const byId = new Map(all.map((d) => [d.id, d]));
+  let at = draft;
+  while (at.parentId && byId.has(at.parentId)) at = byId.get(at.parentId)!;
+  return at.id;
+}
+
+/** The words of `line`, each with whether `next` has dropped it (the longest run of words they share is kept). */
+export function dropped(line: string, next: string): { word: string; gone: boolean }[] {
+  const [a, b] = [line.trim().split(/\s+/), next.trim().split(/\s+/)];
+  const same = a.map(() => b.map(() => 0));
+  const at = (i: number, j: number) => same[i]?.[j] ?? 0;
+  const eq = (i: number, j: number) => a[i].toLowerCase() === b[j].toLowerCase();
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) same[i][j] = eq(i, j) ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+  let j = 0;
+  return a.map((word, i) => {
+    while (j < b.length && !eq(i, j) && at(i, j + 1) > at(i + 1, j)) j++;
+    const kept = j < b.length && eq(i, j);
+    if (kept) j++;
+    return { word, gone: !kept };
+  });
+}

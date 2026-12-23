@@ -3,9 +3,10 @@
 import { useLayoutEffect, useRef } from "react";
 import { growIn, shrinkOut } from "@/lib/grow";
 import type { MilestoneDto } from "@/lib/roles";
+import { Scribble } from "../Chalked";
 
-/** The roadmap for the roles in view: a side sheet (a bottom sheet on phones), as a modal dialog. It grows out of
- *  the button that asked for it and shrinks back into it. */
+/** The roadmap for the roles in view, on a slate of its own over the page. It grows out of the button that asked for it and
+ *  shrinks back into it. */
 export function PlanSheet({
   title,
   milestones,
@@ -31,14 +32,14 @@ export function PlanSheet({
   const leave = () => {
     const dialog = ref.current;
     if (!dialog || "leaving" in dialog.dataset) return;
-    dialog.dataset.leaving = ""; // the backdrop fades out with it (theme.css)
+    dialog.dataset.leaving = ""; // the backdrop fades out with it (app.css)
     void shrinkOut(dialog).then(() => dialog.close()); // close() fires onClose
   };
 
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className="planner"
       aria-label={`Plan: ${title}`}
       onClose={onClose}
       onCancel={(e) => {
@@ -49,18 +50,18 @@ export function PlanSheet({
         if (e.target === e.currentTarget) leave(); // a click on the backdrop
       }}
     >
-      <div className="sheet__in">
-        <div className="sheet__head">
-          <h2 className="t-h3">Plan: {title}</h2>
-          <button type="button" className="btn btn--secondary btn--sm" onClick={leave}>
+      <div className="planner__in">
+        <div className="planner__head">
+          <h2>Plan: {title}</h2>
+          <button type="button" className="sl-btn sl-btn--line" onClick={leave}>
             Close
           </button>
         </div>
-        <p className="muted sheet__sub">Ordered by how many of these roles ask for each skill.</p>
-        {state === "loading" && <p className="muted">Working out the plan…</p>}
-        {state === "error" && <p className="muted">Slate couldn&apos;t build the plan. Try again in a moment.</p>}
+        <p className="bit__hint">Ordered by how many of these roles ask for each skill.</p>
+        {state === "loading" && <><p className="bit__none">Working out the plan…</p><Scribble /></>}
+        {state === "error" && <p className="bit__none">Slate couldn&apos;t build the plan. Try again in a moment.</p>}
         {state === "ready" && milestones.length === 0 && (
-          <p className="muted">Nothing to learn for these roles: your resume already names every skill they ask for.</p>
+          <p className="bit__none">Nothing to learn for these roles: your resume already names every skill they ask for.</p>
         )}
         {state === "ready" && milestones.length > 0 && <Milestones milestones={milestones} />}
       </div>
@@ -70,32 +71,20 @@ export function PlanSheet({
 
 export function Milestones({ milestones }: { milestones: MilestoneDto[] }) {
   return (
-    <ol className="steps">
-      {milestones.map((m, i) => (
-        <li key={m.skill} className="step arrive" style={{ "--i": Math.min(i, 8) } as React.CSSProperties}>
-          <span className="step__n">{i + 1}</span>
-          <div className="step__body">
-            <span className="step__title">
-              {m.title} <span className="muted">· {m.etaWeeks} {m.etaWeeks === 1 ? "week" : "weeks"}</span>
-            </span>
-            <span className="step__detail">Asked for in {m.demand} roles.</span>
-            {m.resources.length > 0 && (
-              <span className="step__detail">
-                {m.resources.map((r, j) => (
-                  <span key={j}>
-                    {j > 0 && " · "}
-                    {r.url ? (
-                      <a href={r.url} target="_blank" rel="noopener noreferrer">
-                        {r.label}
-                      </a>
-                    ) : (
-                      r.label
-                    )}
-                  </span>
-                ))}
+    <ol className="plan late">
+      {milestones.map((m) => (
+        <li key={m.skill}>
+          <b>{m.title}</b>
+          <small>{m.etaWeeks} {m.etaWeeks === 1 ? "week" : "weeks"}</small>
+          <span>
+            Asked for in {m.demand} roles.
+            {m.resources.map((r, j) => (
+              <span key={j}>
+                {j > 0 ? ", " : " Start with "}
+                {r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer">{r.label}</a> : r.label}
               </span>
-            )}
-          </div>
+            ))}
+          </span>
         </li>
       ))}
     </ol>

@@ -13,7 +13,8 @@ import {
 } from "@/lib/interview";
 import type { DeliveryMetrics } from "@/lib/voice";
 import { scoreMood } from "@/lib/chalk";
-import { Chalk } from "../../Chalk";
+import { Cross, Rule, Tally, Tick } from "../Chalked";
+import { Slate } from "../Slate";
 import { InterviewSkeleton } from "./InterviewPlace";
 import { SpokenAnswer, TypedAnswer } from "./Answer";
 
@@ -61,32 +62,35 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
   // Each step starts at its heading, for the eye and for a screen reader. Not on the first paint.
   const step = feedback ? "feedback" : `${reviewing}:${session?.currentQuestion?.position}`;
   useEffect(() => {
-    if (!moved.current) return;
-    head.current?.focus({ preventScroll: true });
-    head.current?.closest(".desk__body")?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+    if (moved.current) head.current?.focus({ preventScroll: true });
   }, [step]);
 
   if (failed) {
     return (
-      <div className="desk__state" role="alert">
-        <Chalk mood="missing" />
-        <p>{failed}</p>
-        <div className="btn-row">
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={() => {
-              setFailed(null);
-              setAttempt((n) => n + 1);
-            }}
-          >
-            Try again
-          </button>
-          <Link className="btn btn--secondary" href="/app/interview">
-            All sessions
-          </Link>
-        </div>
-      </div>
+      <Slate
+        mood="missing"
+        className="slab--half"
+        say={
+          <>
+            <h1>This interview didn&apos;t open</h1>
+            <p className="slab__lead" role="alert">{failed}</p>
+            <div className="slab__row">
+              <button
+                type="button"
+                className="sl-btn"
+                onClick={() => {
+                  setFailed(null);
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                Try again
+              </button>
+              <Link className="sl-btn sl-btn--line" href="/app/interview">All sessions</Link>
+            </div>
+          </>
+        }
+      />
     );
   }
   if (!session || (session.ended && !feedback)) return <InterviewSkeleton />;
@@ -127,92 +131,86 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
     }
   };
 
-  const Answer = session.mode === "voice" ? SpokenAnswer : TypedAnswer;
-  return (
-    <div className="iv">
-      <div className="iv__main" key={step}>
-        <div className="iv__bar">
-          <p className="status">
-            <i className={`dot ${reviewed ? "dot--ink" : "dot--wait"}`} aria-hidden="true" />
-            {session.role} · {reviewed ? `Answer ${reviewed.position + 1}` : `Question ${question.position + 1}`}
-          </p>
-          <button type="button" className="btn btn--secondary btn--sm" onClick={finish} disabled={busy}>
-            End interview
-          </button>
-        </div>
+  const leave = <button type="button" className="word" onClick={finish} disabled={busy}>End interview</button>;
+  const trouble = error && <p className="is-bad" role="alert">{error}</p>;
 
-        {reviewed ? (
-          <div className="iv__review arrive">
-            <div className="iv__who">
-              <Chalk mood={scoreMood(reviewed.review!.score)} />
-              <div>
-                <h1 className="t-h2" ref={head} tabIndex={-1}>
-                  {reviewed.review!.score} of 5
-                </h1>
-                <Ticks score={reviewed.review!.score} />
+  if (reviewed) {
+    const { score, feedback: said, improvements } = reviewed.review!;
+    return (
+      <div className="iv" data-beside="" key={step}>
+        <Slate
+          face="beside"
+          mood={scoreMood(score)}
+          joy={score >= 3.5 && step}
+          write={step}
+          say={
+            <>
+              <div className="points">
+                <h1 ref={head} tabIndex={-1}>{score} of 5</h1>
+                <Tally of={5} got={Math.round(score)} />
               </div>
-            </div>
-            <p className="t-lead">{reviewed.review!.feedback}</p>
-            <Reasons turn={reviewed} />
-            <div className="iv__fix">
-              <p className="chips__h">Try this next time</p>
-              <p>{reviewed.review!.improvements[0]}</p>
-            </div>
-            <Delivery turn={reviewed} />
-            <button type="button" className="btn btn--primary" onClick={() => setReviewing(null)} disabled={busy}>
+              <p className="slab__lead">{said}</p>
+            </>
+          }
+        >
+          <Reasons turn={reviewed} />
+          <Rule />
+          <section className="bit">
+            <h2>Try this next time</h2>
+            <p className="next">{improvements[0]}</p>
+            {reviewed.delivery && <p className="bit__hint">{reviewed.delivery.improvements.join(" ")}</p>}
+          </section>
+          {trouble}
+          <div className="slab__row">
+            <button type="button" className="sl-btn" onClick={() => setReviewing(null)} disabled={busy}>
               {question.isFollowUp ? "Answer the follow-up" : "Next question"}
             </button>
+            {leave}
           </div>
-        ) : (
-          <div className="iv__ask arrive">
-            <div className="iv__who">
-              <Chalk mood={busy ? "reading" : error ? "missing" : "idle"} />
-              <div>
-                <p className="iv__topic">
-                  {topicName(question.topic)}
-                  {question.isFollowUp && " · follow-up"}
-                  {session.carriedWeakAreas.includes(question.topic) && " · a weak spot from last time"}
-                </p>
-                <h1 className="iv__question" ref={head} tabIndex={-1}>
-                  {question.question}
-                </h1>
-              </div>
-            </div>
-            <Answer key={question.position} busy={busy} onSend={send} />
-          </div>
-        )}
-        {error && (
-          <p className="role__error" role="alert">
-            {error}
-          </p>
-        )}
+          <p className="bit__hint">{RULES_NOTE}</p>
+        </Slate>
+        <div className="iv__side">
+          <article className="paper told" aria-label="Your answer">
+            <h2>{reviewed.question}</h2>
+            <p className="told__a">{reviewed.answer}</p>
+            {reviewed.deliveryMetrics && <Numbers metrics={reviewed.deliveryMetrics} />}
+          </article>
+          {past.length > 1 && <h2>Before that</h2>}
+          {past.length > 1 && <Turns turns={past.slice(1)} />}
+        </div>
       </div>
+    );
+  }
 
-      <aside className="iv__side" aria-label="So far">
-        {past.length === 0 ? (
-          <div className="iv__blank">
-            <p className="muted">Your answers and their scores will stack up here.</p>
-          </div>
-        ) : (
-          <>
-            <h2 className="chips__h">So far</h2>
-            <Turns turns={past} />
-          </>
-        )}
-        <p className="fitcheck__note">{RULES_NOTE}</p>
-      </aside>
-    </div>
-  );
-}
-
-/** Five strokes, as many filled as points. The number is always written beside it. */
-function Ticks({ score }: { score: number }) {
+  const Answer = session.mode === "voice" ? SpokenAnswer : TypedAnswer;
   return (
-    <span className="ticks" aria-hidden="true">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <i key={n} data-on={n <= Math.round(score) ? "" : undefined} style={{ "--n": n } as React.CSSProperties} />
-      ))}
-    </span>
+    <div className="iv iv--live" key={step}>
+      <Slate
+        face="beside"
+        mood={busy ? "reading" : error ? "missing" : "idle"}
+        write={step}
+        say={
+          <>
+            <p className="iv__topic">
+              Question {question.position + 1}, {topicName(question.topic)}
+              {question.isFollowUp && ", a follow-up"}
+              {session.carriedWeakAreas.includes(question.topic) && ", a weak spot from last time"}
+            </p>
+            <h1 className="h1--ask" ref={head} tabIndex={-1}>{question.question}</h1>
+          </>
+        }
+      >
+        <Answer key={question.position} busy={busy} onSend={send} />
+        {trouble}
+        {leave}
+      </Slate>
+      {past.length > 0 && (
+        <section className="iv__side" aria-labelledby="sofar-h">
+          <h2 id="sofar-h">So far</h2>
+          <Turns turns={past} />
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -221,14 +219,16 @@ const UNMET = /^(?:Too short|Does not|Names no|Gives no|Brief)/;
 
 function Reasons({ turn }: { turn: InterviewTurn }) {
   return (
-    <ul className="iv__reasons">
+    <ul className="reasons">
       {turn.review!.reasons.map((r) => {
         const met = !UNMET.test(r);
         return (
           <li key={r}>
-            <i className={`dot ${met ? "dot--ink" : "dot--wait"}`} aria-hidden="true" />
-            <span className="sr-only">{met ? "Met: " : "Not met: "}</span>
-            {r}
+            {met ? <Tick /> : <Cross />}
+            <span>
+              <span className="sr-only">{met ? "Met: " : "Not met: "}</span>
+              {r}
+            </span>
           </li>
         );
       })}
@@ -236,32 +236,12 @@ function Reasons({ turn }: { turn: InterviewTurn }) {
   );
 }
 
-function Delivery({ turn }: { turn: InterviewTurn }) {
-  const m = turn.deliveryMetrics;
-  if (!m || !turn.delivery) return null;
+function Numbers({ metrics: m }: { metrics: DeliveryMetrics }) {
   return (
-    <div className="iv__delivery">
-      <Numbers metrics={m} />
-      <p className="muted t-small">{turn.delivery.improvements.join(" ")}</p>
-    </div>
-  );
-}
-
-export function Numbers({ metrics: m }: { metrics: DeliveryMetrics }) {
-  return (
-    <dl className="iv__nums">
-      <div>
-        <dt>Words a minute</dt>
-        <dd>{Math.round(m.wordsPerMinute)}</dd>
-      </div>
-      <div>
-        <dt>Pauses</dt>
-        <dd>{Math.round(m.pauseRatio * 100)}%</dd>
-      </div>
-      <div>
-        <dt>Filler words</dt>
-        <dd>{m.fillerWords}</dd>
-      </div>
+    <dl className="nums">
+      <div><dt>Words a minute</dt><dd>{Math.round(m.wordsPerMinute)}</dd></div>
+      <div><dt>Pauses</dt><dd>{Math.round(m.pauseRatio * 100)}%</dd></div>
+      <div><dt>Filler words</dt><dd>{m.fillerWords}</dd></div>
     </dl>
   );
 }
@@ -273,13 +253,13 @@ function Turns({ turns }: { turns: InterviewTurn[] }) {
         <li key={t.position}>
           <details className="turn">
             <summary>
-              <span className="turn__q">{t.question}</span>
-              <span className="turn__score">{t.review!.score} of 5</span>
+              <span>{t.question}</span>
+              <span>{t.review!.score} of 5</span>
             </summary>
-            <p className="turn__a">{t.answer}</p>
-            <p className="muted">{t.review!.feedback}</p>
-            <p className="muted">{t.review!.improvements[0]}</p>
-            <Delivery turn={t} />
+            <p className="told__a">{t.answer}</p>
+            <p>{t.review!.feedback} {t.review!.improvements[0]}</p>
+            {t.deliveryMetrics && <Numbers metrics={t.deliveryMetrics} />}
+            {t.delivery && <p>{t.delivery.improvements.join(" ")}</p>}
           </details>
         </li>
       ))}
@@ -287,83 +267,61 @@ function Turns({ turns }: { turns: InterviewTurn[] }) {
   );
 }
 
-function Feedback({
-  session,
-  feedback: f,
-  head,
-}: {
+function Feedback({ session, feedback: f, head }: {
   session: InterviewSession;
   feedback: InterviewFeedback;
   head: React.RefObject<HTMLHeadingElement | null>;
 }) {
   const none = f.reviews.length === 0;
+  const points = (title: string, items: string[]) =>
+    items.length > 0 && (
+      <section className="bit">
+        <h2>{title}</h2>
+        <ul className="ideas">{items.map((i) => <li key={i}>{i}</li>)}</ul>
+      </section>
+    );
   return (
-    <div className="iv arrive">
-      <div className="iv__main">
-        <Link className="draft__back" href="/app/interview">
-          All sessions
-        </Link>
-        <div className="iv__who">
-          <Chalk mood={none ? "idle" : scoreMood(f.averageScore)} />
-          <h1 className="t-h2" ref={head} tabIndex={-1}>
-            {session.role} interview
-          </h1>
-        </div>
-        {none ? (
-          <p className="place__text">You ended this one before answering, so there is nothing to score.</p>
-        ) : (
+    <div className="iv" data-beside={none ? undefined : ""}>
+      <Slate
+        face="beside"
+        className={none ? "slab--half" : ""}
+        mood={none ? "idle" : scoreMood(f.averageScore)}
+        joy={f.averageScore >= 3.5 && session.id}
+        write="feedback"
+        say={
           <>
-            <p className="iv__average">
-              {f.averageScore.toFixed(1)} <span className="muted">of 5, over {f.reviews.length} {f.reviews.length === 1 ? "answer" : "answers"}</span>
-            </p>
-            <Ticks score={f.averageScore} />
-            {f.weakAreas.length > 0 && (
-              <section className="iv__set" aria-labelledby="weak-h">
-                <h2 id="weak-h" className="iv__legend">
-                  Comes back first next time
-                </h2>
-                <ul className="chips__list">
-                  {f.weakAreas.map((w) => (
-                    <li key={w} className="chip chip--static">
-                      {topicName(w)}
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            <h1 className="h1--mid" ref={head} tabIndex={-1}>{session.role} interview</h1>
+            {none ? (
+              <p className="slab__lead">You ended this one before answering, so there is nothing to score.</p>
+            ) : (
+              <div className="points">
+                <p className="score"><b>{f.averageScore.toFixed(1)}</b> of 5, over {f.reviews.length} {f.reviews.length === 1 ? "answer" : "answers"}</p>
+                <Tally of={5} got={Math.round(f.averageScore)} />
+              </div>
             )}
-            <Points id="fix-h" title="Work on" items={f.improvements} />
-            <Points id="well-h" title="What worked" items={f.strengths} />
           </>
+        }
+      >
+        {f.weakAreas.length > 0 && (
+          <section className="bit">
+            <h2>Comes back first next time</h2>
+            <ul className="words said">{f.weakAreas.map((w) => <li key={w}>{topicName(w)}</li>)}</ul>
+          </section>
         )}
-        <Link className="btn btn--primary" href="/app/interview">
-          Practise again
-        </Link>
-      </div>
-      <aside className="iv__side" aria-label="Your answers">
-        {!none && (
-          <>
-            <h2 className="chips__h">Your answers</h2>
-            <Turns turns={f.reviews} />
-          </>
-        )}
-        <p className="fitcheck__note">{RULES_NOTE}</p>
-      </aside>
+        {!none && points("Work on", f.improvements)}
+        {!none && points("What worked", f.strengths)}
+        <div className="slab__row">
+          <Link className="sl-btn" href="/app/interview">Practise again</Link>
+          <Link className="word" href="/app/interview">All sessions</Link>
+        </div>
+        {!none && <p className="bit__hint">{RULES_NOTE}</p>}
+      </Slate>
+      {!none && (
+        <section className="iv__side" aria-labelledby="answers-h">
+          <h2 id="answers-h">Your answers</h2>
+          <Turns turns={f.reviews} />
+        </section>
+      )}
     </div>
-  );
-}
-
-function Points({ id, title, items }: { id: string; title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section className="iv__set" aria-labelledby={id}>
-      <h2 id={id} className="iv__legend">
-        {title}
-      </h2>
-      <ul className="iv__points">
-        {items.map((i) => (
-          <li key={i}>{i}</li>
-        ))}
-      </ul>
-    </section>
   );
 }

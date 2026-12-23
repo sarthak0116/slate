@@ -1,19 +1,21 @@
-/** The paper while Slate's agent reads it: the resume's text fades in, then a scan line sweeps down it and
- *  starts again. Decorative: the form says what is happening in words. */
-export function Scanner({ lines }: { lines: string[] }) {
-  const rows = lines.length ? lines.slice(0, 60) : null;
+import { Blank, paperKind, Words } from "../Sheet";
+
+const MOST = 20;
+
+/** The paper while Slate reads it: the resume's own lines, and the chalk running along them, over and over.
+ *  Decorative: the slate says what is happening in words. */
+export function Scanner({ lines }: { lines: string[] | null }) {
   return (
-    <div className="paper scanner" aria-hidden="true">
-      <span className="scanner__line" />
-      {rows
-        ? rows.map((line, i) => (
-            <div key={i} className="paper__line">
-              {line}
-            </div>
-          ))
-        : [62, 44, 0, 78, 0, 36, 70, 84, 58, 0, 48, 66].map((w, i) => (
-            <span key={i} className="skel skel--line" style={{ width: `${w}%`, opacity: w ? undefined : 0 }} />
-          ))}
+    <div className="paper first__paper scanner" aria-hidden="true">
+      {lines?.length ? (
+        lines.slice(0, MOST).map((line, i) => {
+          const kind = paperKind(line, i);
+          return <div key={i} className={`pl pl--${kind}`}>{kind !== "gap" && <Words line={line} kind={kind} skills={[]} />}</div>;
+        })
+      ) : (
+        <Blank />
+      )}
+      <span className="scanner__down"><i className="scanner__chalk" /></span>
     </div>
   );
 }

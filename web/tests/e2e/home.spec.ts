@@ -9,7 +9,7 @@ test("home: a resume and an aimed role put the agents to work, and signing out f
   test.setTimeout(150_000);
   await page.goto("/start");
   await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/, SLOW);
-  await page.getByRole("radio", { name: "Paste text" }).click();
+  await page.getByRole("button", { name: "Paste the text instead" }).click();
   await page.getByLabel("Resume text").fill(RESUME);
   await page.getByRole("button", { name: "Read my resume" }).click();
   await expect(page.getByRole("region", { name: "Found on your resume" })).toBeVisible({ timeout: 40_000 });

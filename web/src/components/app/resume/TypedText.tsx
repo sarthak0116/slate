@@ -31,7 +31,7 @@ export function TypedText({ text, type, onDone }: { text: string; type: boolean;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typing]);
   return (
-    <p className="typed">
+    <p className="slab__lead typed">
       <span className="sr-only">{text}</span>
       {/* The whole text, invisible, holds the final height so nothing below moves while it types. */}
       <span className="typed__room" aria-hidden="true">

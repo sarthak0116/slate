@@ -1,4 +1,4 @@
-/** What Home's cards say. Each card is made only from what the API returned: no value, no card. */
+/** What Home's slate and slips say. Each is made only from what the API returned: no value, no slip. */
 
 import type { DraftDto } from "./drafts";
 import type { InterviewListItem } from "./interview";
@@ -44,6 +44,15 @@ const list = (words: string[]) =>
 const draftFor = (drafts: DraftDto[], aim: Aim) =>
   drafts.find((d) => (aim.kind === "listing" ? d.jobId : d.targetId) === aim.id);
 
+/** The way to an application, and how far along it the person is: the index of the step that is next. */
+export const STEPS = ["Resume", "Role", "Draft", "Approve", "Practise"] as const;
+
+export function nextStep(aim: Aim | null, drafts: DraftDto[]): number {
+  if (!aim) return 1;
+  const draft = draftFor(drafts, aim);
+  return !draft ? 2 : draft.status === "draft" ? 3 : 4;
+}
+
 /** The one thing that needs the person: a role, then a draft for it, then its approval, then practice. */
 export function waiting(aim: Aim | null, drafts: DraftDto[], guest: boolean): AgentCard {
   const base = { id: "waiting", dot: "wait", label: "Waiting for you" } as const;
@@ -88,9 +97,9 @@ export function reading(skills: string[]): AgentCard {
   return {
     id: "reading",
     dot: skills.length > 0 ? "proved" : "ink",
-    label: "Reading your resume",
+    label: "Resume",
     title: `${skills.length} ${skills.length === 1 ? "skill" : "skills"} found`,
-    body: "The marks on the page show the words they came from.",
+    body: "Marked where your resume shows them",
     href: "/app/resume",
     skills,
   };
@@ -105,9 +114,9 @@ export function matching(cards: RoleCard[], aim: Aim | null): AgentCard | null {
   return {
     id: "matching",
     dot: role.missing.length > 0 ? "missing" : "proved",
-    label: aimed ? "Matching your role" : "Best match so far",
-    title: `${role.title}: ${role.matched.length} of ${total}`,
-    body: role.missing.length > 0 ? `Missing: ${list(role.missing.slice(0, 3))}.` : "Your resume shows every skill it names.",
+    label: "Roles",
+    title: `${role.matched.length} of ${total} skills`,
+    body: !aimed ? `Your best fit: ${role.title}` : role.missing.length > 0 ? `Missing ${list(role.missing.slice(0, 3))}` : "Your resume shows every one",
     href: "/app/roles",
     skills: role.matched,
   };
@@ -120,9 +129,9 @@ export function claims(drafts: DraftDto[]): AgentCard | null {
   return {
     id: "claims",
     dot: n > 0 ? "missing" : "proved",
-    label: "Claim check",
+    label: "Drafts",
     title: n > 0 ? `${n} ${n === 1 ? "line" : "lines"} stopped` : "Nothing stopped",
-    body: `In your newest draft, for ${d.forTitle}.`,
+    body: "In your newest draft",
     href: `/app/drafts?id=${d.id}`,
     skills: d.focusSkills,
   };
@@ -134,9 +143,9 @@ export function practice(sessions: InterviewListItem[]): AgentCard | null {
   return {
     id: "interview",
     dot: "ink",
-    label: "Mock interview",
-    title: `${s.role}: ${s.averageScore!.toFixed(1)} of 5`,
-    body: s.ended ? "Your last session. Weak spots come back first next time." : "This session is still open.",
+    label: "Interview",
+    title: `${s.averageScore!.toFixed(1)} of 5`,
+    body: `${s.role}, ${s.ended ? "your last session" : "still open"}`,
     href: `/app/interview?id=${s.id}`,
   };
 }
@@ -150,9 +159,9 @@ export function nextSkill(cards: RoleCard[], aim: Aim | null): AgentCard | null 
   return {
     id: "roadmap",
     dot: "missing",
-    label: "Roadmap",
-    title: `Learn ${wanted.skill} next`,
-    body: `${wanted.count} of ${cards.length} roles ask for it and your resume doesn’t show it.`,
+    label: "Learn next",
+    title: wanted.skill,
+    body: `${wanted.count} of ${cards.length} roles ask for it`,
     href: "/app/roles",
   };
 }

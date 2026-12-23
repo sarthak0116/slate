@@ -3,9 +3,8 @@
 import { useDarkTheme } from "./gl/theme";
 
 /** Light and dark, remembered per browser. The first paint already has the right theme (layout boot). */
-export function ThemeSwitch() {
+function useTheme(): [boolean, () => void] {
   const dark = useDarkTheme();
-
   const flip = () => {
     const next = !dark;
     const d = document.documentElement;
@@ -22,7 +21,22 @@ export function ThemeSwitch() {
     const done = () => d.classList.remove("theme-fading");
     document.startViewTransition(paint).finished.then(done, done);
   };
+  return [dark, flip];
+}
 
+/** The same choice as a line of settings. */
+export function ThemeToggle() {
+  const [dark, flip] = useTheme();
+  return (
+    <button type="button" className="toggle" role="switch" aria-checked={dark} onClick={flip}>
+      Dark theme
+      <i aria-hidden="true" />
+    </button>
+  );
+}
+
+export function ThemeSwitch() {
+  const [dark, flip] = useTheme();
   const label = dark ? "Switch to light mode" : "Switch to dark mode";
   return (
     <button type="button" className="theme-switch" onClick={flip} aria-label={label} title={label}>

@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { pageLight } from "@/components/gl/light";
+import { useRef } from "react";
 import { useChalkMood } from "@/lib/chalk";
 import { useVoice } from "@/lib/useVoice";
 import { clock, exampleFrames, measure, speechSpan } from "@/lib/voice";
-import { Chalk } from "../Chalk";
 import { Trace } from "./Trace";
 
 const EXAMPLE = exampleFrames();
@@ -18,29 +16,11 @@ export function MicCheck({ question = "Tell me about something you built, and wh
   const done = voice.state === "done";
   const example = useRef(EXAMPLE);
   const fresh = !live && !done; // nothing of the visitor's own to draw yet
-  // While it listens, the page listens too: the light and the strip under the section rise with the voice.
-  const { frames } = voice;
-  useChalkMood(live ? "listening" : null, frames);
-  useEffect(() => {
-    if (!live) return;
-    let raf = 0;
-    const read = () => {
-      pageLight.voice = Math.max(0.02, Math.min(1, (frames.current.at(-1)?.level ?? 0) / 0.2));
-      raf = requestAnimationFrame(read);
-    };
-    raf = requestAnimationFrame(read);
-    return () => {
-      cancelAnimationFrame(raf);
-      pageLight.voice = 0;
-    };
-  }, [live, frames]);
+  useChalkMood(live ? "listening" : null, voice.frames); // Chalk, on the slate beside it, listens too
   return (
-    <div className="mic">
+    <div className="paper mic">
       <p className="mic__label">Try it. Nothing you say leaves this page.</p>
-      <div className="perch">
-        <p className="mic__q">{question}</p>
-        <Chalk mood={voice.state === "denied" || voice.state === "unsupported" ? "missing" : "idle"} />
-      </div>
+      <p className="mic__q">{question}</p>
       <Trace
         key={fresh ? "example" : "own"}
         frames={fresh ? example : voice.frames}
@@ -49,10 +29,10 @@ export function MicCheck({ question = "Tell me about something you built, and wh
         version={done ? 1 : 0}
         label={done ? "Your answer: strokes are speech, dots are pauses" : live ? "Your voice, as you speak" : "An example answer: strokes are speech, dots are pauses"}
       />
-      <div className="voice__foot">
+      <div className="slab__row">
         <button
           type="button"
-          className="btn btn--primary"
+          className="sl-btn sl-btn--ink"
           onClick={() => (live ? voice.stop() : void voice.start())}
           disabled={voice.state === "asking"}
         >

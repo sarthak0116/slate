@@ -8,13 +8,7 @@ import { Trace } from "../../voice/Trace";
 
 type Props = { busy: boolean; onSend: (answer: string, metrics: DeliveryMetrics | null) => void };
 
-function AnswerBox({
-  text,
-  onChange,
-  onSend,
-  label,
-  busy,
-}: {
+function AnswerBox({ text, onChange, onSend, label, busy }: {
   text: string;
   onChange: (text: string) => void;
   onSend: () => void;
@@ -24,32 +18,28 @@ function AnswerBox({
   const words = countWords(text);
   return (
     <form
-      className="iv__form"
+      className="paper answer"
       onSubmit={(e) => {
         e.preventDefault();
         if (words > 0 && !busy) onSend();
       }}
     >
-      <label className="iv__legend" htmlFor="iv-answer">
-        {label}
-      </label>
+      <label htmlFor="iv-answer">{label}</label>
       <textarea
         id="iv-answer"
-        className="resume__text"
         value={text}
         maxLength={20_000}
+        placeholder="Say what you did, how, and what came of it."
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
         }}
       />
-      <div className="iv__send">
-        <button type="submit" className="btn btn--primary" disabled={busy || words === 0}>
-          {busy ? "Scoring…" : "Send answer"}
-        </button>
-        <span className="muted t-small">
+      <div className="slab__row">
+        <button type="submit" className="sl-btn sl-btn--ink" disabled={busy || words === 0}>{busy ? "Scoring…" : "Send answer"}</button>
+        <span className="answer__count">
           {words} {words === 1 ? "word" : "words"}
-          {words < 45 && ". A full answer runs past 45"}
+          {words < 45 && ". A full answer runs past 45."}
         </span>
       </div>
     </form>
@@ -100,37 +90,31 @@ export function SpokenAnswer({ busy, onSend }: Props) {
   const hears = speech.how === "device" || (speech.how === "service" && allowed);
 
   return (
-    <div className="iv__spoken">
-      <div className="voice" data-live={live ? "" : undefined}>
-        <Trace
-          frames={voice.frames}
-          live={live}
-          version={voice.state === "done" ? 1 : 0}
-          label={live ? "Your voice, as you speak" : voice.state === "done" ? "Your whole answer: strokes are speech, dots are pauses" : "Nothing recorded yet"}
-        />
-        <div className="voice__foot">
-          {live ? (
-            <button type="button" className="btn btn--primary" onClick={voice.stop}>
-              Stop
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={voice.state === "done" ? "btn btn--secondary" : "btn btn--primary"}
-              onClick={start}
-              disabled={busy || voice.state === "asking" || speech.how === "checking"}
-            >
-              {voice.state === "asking" ? "Waiting for your microphone…" : voice.state === "done" ? "Record again" : "Start speaking"}
-            </button>
-          )}
-          <span className="voice__clock">
-            {clock(voice.seconds * 1000)} <span className="muted">of {clock(MAX_ANSWER_MS)}</span>
-          </span>
-        </div>
+    <div className="voice" data-done={voice.state === "done" ? "" : undefined}>
+      <Trace
+        frames={voice.frames}
+        live={live}
+        version={voice.state === "done" ? 1 : 0}
+        label={live ? "Your voice, as you speak" : voice.state === "done" ? "Your whole answer: strokes are speech, dots are pauses" : "Nothing recorded yet"}
+      />
+      <div className="slab__row">
+        {live ? (
+          <button type="button" className="sl-btn sl-btn--big" onClick={voice.stop}>Stop</button>
+        ) : (
+          <button
+            type="button"
+            className={voice.state === "done" ? "sl-btn sl-btn--line" : "sl-btn sl-btn--big"}
+            onClick={start}
+            disabled={busy || voice.state === "asking" || speech.how === "checking"}
+          >
+            {voice.state === "asking" ? "Waiting for your microphone…" : voice.state === "done" ? "Record again" : "Start speaking"}
+          </button>
+        )}
+        <span className="voice__clock">{clock(voice.seconds * 1000)} of {clock(MAX_ANSWER_MS)}</span>
       </div>
 
       {(voice.state === "denied" || voice.state === "unsupported") && (
-        <p className="role__error" role="alert">
+        <p className="is-bad" role="alert">
           {voice.state === "denied"
             ? "Your browser is blocking the microphone for this page. Allow it in the address bar, or type your answer below."
             : "Slate can’t find a microphone here. You can type your answer below."}
@@ -138,16 +122,16 @@ export function SpokenAnswer({ busy, onSend }: Props) {
       )}
 
       {speech.how === "download" && (
-        <p className="t-small">
+        <p className="bit__hint">
           Your browser can write down what you say without sending it anywhere, after one download.{" "}
-          <button type="button" className="linkish" onClick={() => download(speech.lang)} disabled={getting === "busy"}>
+          <button type="button" className="word" onClick={() => download(speech.lang)} disabled={getting === "busy"}>
             {getting === "busy" ? "Downloading…" : getting === "failed" ? "Didn’t work. Try again" : "Download it"}
           </button>
         </p>
       )}
-      {speech.how === "service" && (
-        <label className="iv__allow">
-          <input type="checkbox" checked={allowed} onChange={(e) => setAllowed(e.target.checked)} disabled={live} />
+      {speech.how === "service" && !live && (
+        <label className="allow">
+          <input type="checkbox" checked={allowed} onChange={(e) => setAllowed(e.target.checked)} />
           <span>
             Write down what I say. This browser does it by sending the sound to its maker&rsquo;s speech service, not to Slate.
             Leave it off and nothing you say leaves this device: type your answer after you speak.
@@ -156,7 +140,7 @@ export function SpokenAnswer({ busy, onSend }: Props) {
       )}
 
       {live ? (
-        <p className="iv__heard" aria-live="off">
+        <p className="heard" aria-live="off">
           {hears ? voice.words || "Listening…" : "Listening for pace and pauses. You will type your answer after."}
         </p>
       ) : (

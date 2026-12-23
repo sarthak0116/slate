@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeLine, latestVersions, lineKind, markSkills, movedUp, type DraftDto } from "@/lib/drafts";
+import { changeLine, dropped, latestVersions, lineKind, markSkills, movedUp, rootOf, type DraftDto } from "@/lib/drafts";
 
 const draft = (id: string, parentId: string | null, createdAt: string) => ({ id, parentId, createdAt }) as DraftDto;
 
@@ -7,6 +7,25 @@ describe("latestVersions", () => {
   it("keeps only versions nothing was edited from, newest first", () => {
     const list = [draft("a", null, "2026-12-01"), draft("b", "a", "2026-12-02"), draft("c", null, "2026-12-03")];
     expect(latestVersions(list).map((d) => d.id)).toEqual(["c", "b"]);
+  });
+});
+
+describe("rootOf", () => {
+  it("is the first version, whichever one is asked about", () => {
+    const list = [draft("a", null, "2026-12-01"), draft("b", "a", "2026-12-02"), draft("c", "b", "2026-12-03"), draft("d", "gone", "2026-12-04")];
+    expect(list.map((d) => rootOf(d, list))).toEqual(["a", "a", "a", "d"]);
+  });
+});
+
+describe("dropped", () => {
+  const gone = (line: string, next: string) => dropped(line, next).filter((w) => w.gone).map((w) => w.word);
+  it("names the words the new wording leaves out", () => {
+    expect(gone("Worked on a SQL dashboard for mess costs", "Built a SQL dashboard for mess costs")).toEqual(["Worked", "on"]);
+    expect(gone("Built the tracker", "built the tracker")).toEqual([]);
+    expect(gone("Ran it", "")).toEqual(["Ran", "it"]);
+  });
+  it("keeps every word of the line, in order", () => {
+    expect(dropped("a b a c", "c a").map((w) => w.word)).toEqual(["a", "b", "a", "c"]);
   });
 });
 

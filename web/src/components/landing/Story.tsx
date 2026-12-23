@@ -6,11 +6,13 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { matchMood, type Mood } from "@/lib/chalk";
 import { checkLine, MAX_LINE, type Verdict } from "@/lib/line";
+import { usePet } from "@/lib/pet";
 import { FOUND, PERSON, RESUME_LINES, ROLES, fitFor, type RoleId } from "../gl/resume";
 import { useMedia } from "../gl/theme";
 import { Draw } from "./Draw";
-import { Face } from "./Face";
-import { Marked } from "./Marks";
+import { Marked } from "../Marks";
+import { PetFace } from "../Pet";
+import { Stick } from "./Stick";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -33,7 +35,7 @@ function spot(el: HTMLElement, stage: HTMLElement) {
 export function Story() {
   const stage = useRef<HTMLDivElement>(null);
   const slate = useRef<HTMLDivElement>(null);
-  const face = useRef<SVGSVGElement>(null);
+  const face = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const told = useRef<HTMLDivElement>(null);
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
@@ -49,6 +51,8 @@ export function Story() {
   const fit = fitFor(role);
   const known = flat ? FOUND.length : read;
   const have = fit.have.filter((s) => (FOUND as readonly string[]).indexOf(s) < known);
+  // Close up, the slate is the screen, and only its face can be moved. Small, the whole of Chalk can.
+  const hand = usePet(() => [small ? slate.current : face.current]);
   const shown: Mood = !small ? mood : known < FOUND.length ? "reading" : matchMood(fit.have.length, fit.miss.length + 1);
 
   /* ---------------------------------------------- the page opens: the headline is written on the slate */
@@ -253,7 +257,7 @@ export function Story() {
                     <label htmlFor="try">Try one line from your resume</label>
                     <div className="try__row">
                       <input ref={input} id="try" value={line} maxLength={MAX_LINE} autoComplete="off" onChange={(e) => setLine(e.target.value)} onFocus={(e) => e.target.select()} />
-                      <button className="ln-btn">Check this line</button>
+                      <button className="sl-btn">Check this line</button>
                     </div>
                   </form>
                 </div>
@@ -268,8 +272,8 @@ export function Story() {
                   </div>
                   <p className="told__more told__asks"><span>They’ll ask you</span>{verdict.asks}</p>
                   <div className="told__more told__do">
-                    <a className="ln-btn" href="/start">Check my whole resume</a>
-                    <button type="button" className="ln-btn ln-btn--line" onClick={again}>Try another line</button>
+                    <a className="sl-btn" href="/start">Check my whole resume</a>
+                    <button type="button" className="sl-btn sl-btn--line" onClick={again}>Try another line</button>
                   </div>
                 </div>
               )}
@@ -286,12 +290,12 @@ export function Story() {
             </div>
             <div className="say__face" />
           </div>
-          <Face ref={face} actor={shown === "missing" ? "calm" : "playful"} mood={shown} still={reduced} />
+          <PetFace ref={face} hand={hand} actor={shown === "missing" ? "calm" : "playful"} mood={shown} still={reduced} />
           <svg className="slate__feet" viewBox="0 0 96 14" aria-hidden="true"><path d="M31-6V9M65-6V9" /></svg>
           <svg className="slate__gloss" viewBox="12 12 96 96" aria-hidden="true"><path d="M32 33C40 29 56 27.500 72 28" /></svg>
           <i className="slate__hole" aria-hidden="true" />
         </div>
-        <svg className="stick pen" viewBox="0 0 22 92" aria-hidden="true"><rect width="22" height="92" rx="9" /><rect className="stick__wrap" y="38" width="22" height="54" rx="4" /></svg>
+        <Stick className="pen" />
 
         {/* Until the slate has shrunk it covers these: a keyboard that reaches them scrolls to them. */}
         <div className="ln-fit ln-wrap" onFocus={() => !small && !flat && document.getElementById("fit")?.scrollIntoView({ behavior: "instant" })}>
@@ -325,7 +329,7 @@ export function Story() {
             <p className="ln-job__count" aria-live="polite"><b>{have.length} of {fit.role.skills.length}</b> skills backed up</p>
           </div>
         </div>
-        <svg className="stick reader" viewBox="0 0 22 92" aria-hidden="true"><rect width="22" height="92" rx="9" /><rect className="stick__wrap" y="38" width="22" height="54" rx="4" /></svg>
+        <Stick className="reader" />
       </div>
     </section>
   );

@@ -39,13 +39,13 @@ test.beforeEach(async ({ page }) => {
 async function guestWithResume(page: Page) {
   await page.goto("/start");
   await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/, SLOW);
-  await page.getByRole("radio", { name: "Paste text" }).click();
+  await page.getByRole("button", { name: "Paste the text instead" }).click();
   await page.getByLabel("Resume text").fill(RESUME);
   await page.getByRole("button", { name: "Read my resume" }).click();
   await expect(page.getByRole("region", { name: "Found on your resume" })).toBeVisible(SLOW);
 }
 
-test("roles: grid, filters, open in place, paste a job, fit check and plan", async ({ page }) => {
+test("roles: list, filters, a role on the slate, paste a job, fit check and plan", async ({ page }) => {
   test.setTimeout(150_000);
   await guestWithResume(page);
   await page.goto("/app/roles");
@@ -62,17 +62,21 @@ test("roles: grid, filters, open in place, paste a job, fit check and plan", asy
   await expect(main.locator("article.role")).toHaveCount(Math.min(count, 30));
   if (count > 0) await expect(main.locator("article.role .tag").first()).toHaveText("Intern");
 
-  // A listing opens in place with its fit and plan.
-  await main.getByRole("button", { name: /^All \d+$/ }).click();
+  // A listing opens on the slate with its fit and plan.
+  const all = main.getByRole("button", { name: /^All \d+$/ });
+  await all.click();
+  await expect(main.locator("article.role"), "the whole list is back").toHaveCount(Math.min(Number((await all.textContent())!.match(/\d+/)![0]), 30));
   const first = main.locator("article.role .role__open").first();
   if ((await first.count()) > 0) {
+    const name = (await first.textContent())!;
     await first.click();
     await expect(main.getByText("To close the gap")).toBeVisible(SLOW);
     await expect(main.getByRole("link", { name: "Open listing" })).toHaveAttribute("rel", /noopener/);
-    // Focus moves into the opened card once its grow animation ends; Escape then closes it.
-    await expect(main.locator("article.role--open")).toBeFocused();
+    // Focus moves to its name on the slate; Escape wipes the slate and goes back to the row.
+    await expect(main.locator(".slab :is(h1, h2):focus")).toHaveText(name);
     await page.keyboard.press("Escape");
     await expect(main.getByText("To close the gap")).toHaveCount(0);
+    await expect(first).toBeFocused();
   }
 
   // Paste a job: it becomes one of yours and opens on its fit check.
@@ -107,7 +111,7 @@ test("roles: a LinkedIn link is refused with a paste hint", async ({ page }) => 
   await expect(main.getByRole("alert")).toContainText("Paste the description instead", SLOW);
 });
 
-test("roles: at 320px the grid is one column with no sideways scroll", async ({ page }) => {
+test("roles: at 320px the list is one column with no sideways scroll", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 320, height: 720 });
   await guestWithResume(page);

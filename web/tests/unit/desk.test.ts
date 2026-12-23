@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claims, matching, nextSkill, practice, readAim, waiting, type Aim } from "@/lib/desk";
+import { claims, matching, nextSkill, nextStep, practice, readAim, waiting, type Aim } from "@/lib/desk";
 import type { DraftDto } from "@/lib/drafts";
 import type { RoleCard } from "@/lib/roles";
 
@@ -20,6 +20,12 @@ describe("waiting: one next step at a time", () => {
     expect(waiting(AIM, [draft({})], false).title).toMatch(/^Approve/);
     expect(waiting(AIM, [draft({ status: "approved" })], false).href).toBe("/app/interview");
   });
+  it("counts the steps the same way", () => {
+    expect(nextStep(null, [])).toBe(1);
+    expect(nextStep(AIM, [])).toBe(2);
+    expect(nextStep(AIM, [draft({})])).toBe(3);
+    expect(nextStep(AIM, [draft({ status: "approved" })])).toBe(4);
+  });
   it("never asks a guest to approve", () => expect(waiting(AIM, [draft({})], true).title).toMatch(/^Read/));
   it("ignores a draft made for another role", () =>
     expect(waiting(AIM, [draft({ jobId: "b" })], false).action).toBe("Make the draft"));
@@ -27,15 +33,15 @@ describe("waiting: one next step at a time", () => {
 
 describe("cards", () => {
   it("shows the aimed role, or the best fit without one", () => {
-    expect(matching(CARDS, AIM)!.title).toBe("Role a: 1 of 3");
-    expect(matching(CARDS, null)!.title).toBe("Role b: 2 of 3");
+    expect(matching(CARDS, AIM)).toMatchObject({ title: "1 of 3 skills", body: "Missing excel and tableau" });
+    expect(matching(CARDS, null)).toMatchObject({ title: "2 of 3 skills", body: "Your best fit: Role b" });
   });
   it("shows no match card when no role can be compared", () => {
     expect(matching([role("z", [], [])], null)).toBeNull();
     expect(matching([], AIM)).toBeNull();
   });
   it("names the aimed role's most wanted gap, else the most wanted of all", () => {
-    expect(nextSkill(CARDS, AIM)!.title).toBe("Learn tableau next");
+    expect(nextSkill(CARDS, AIM)!.title).toBe("tableau");
     expect(nextSkill(CARDS, AIM)!.body).toContain("2 of 2");
     expect(nextSkill([role("a", ["sql"], [])], AIM)).toBeNull();
   });

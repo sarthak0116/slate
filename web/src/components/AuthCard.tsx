@@ -1,10 +1,12 @@
 "use client";
 
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
+import gsap from "gsap";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/authErrors";
-import { Chalk } from "./Chalk";
+import { lessMotion } from "@/lib/grow";
+import { Slate } from "./app/Slate";
 import { EMAIL_CODE_LENGTH, emailSignInReducer, initialEmailSignIn } from "@/lib/emailSignIn";
 
 const codeLabel = `${EMAIL_CODE_LENGTH}-digit code`;
@@ -15,6 +17,7 @@ const START_ERRORS: Record<string, string> = {
   google: "Google sign-in didn't work. Try again.",
 };
 
+/** Sign-in: the slate asks for an email, and a sheet of paper on it takes it, then the code. */
 export function AuthCard() {
   const params = useSearchParams();
   const router = useRouter();
@@ -22,6 +25,21 @@ export function AuthCard() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [entry, dispatch] = useReducer(emailSignInReducer, initialEmailSignIn);
   const [busy, setBusy] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
+  const wrong = Object.keys(errors).length > 0 || status !== "";
+
+  // The paper shakes its head at a mistake, and turns over for the code.
+  useEffect(() => {
+    if (wrong && !lessMotion()) gsap.fromTo(sheet.current, { x: 0 }, { keyframes: { x: [0, -12, 10, -7, 4, 0] }, duration: 0.42, clearProps: "transform" });
+  }, [wrong, errors, status]);
+  const { step } = entry;
+  const turned = useRef(step);
+  useEffect(() => {
+    if (turned.current === step) return;
+    turned.current = step;
+    if (!lessMotion()) gsap.fromTo(sheet.current, { rotationY: step === "code" ? -84 : 84, transformPerspective: 1100 }, { rotationY: 0, duration: 0.62, ease: "back.out(1.3)", clearProps: "transform" });
+  }, [step]);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -56,6 +74,7 @@ export function AuthCard() {
       setBusy(false);
       return setStatus(authMessage(error));
     }
+    setSignedIn(true);
     router.replace("/app");
     router.refresh();
   };
@@ -105,14 +124,24 @@ export function AuthCard() {
   );
 
   return (
-    <div className="auth__col">
-      <div className="auth-card">
-        <Chalk mood={busy ? "reading" : status || Object.keys(errors).length > 0 ? "missing" : entry.step === "code" ? "waiting" : "idle"} className="chalk--on" />
-        <div className="stack-4">
+    <Slate
+      className="first"
+      mood={signedIn ? "backed" : busy ? "reading" : wrong ? "missing" : step === "code" ? "waiting" : "idle"}
+      joy={signedIn && "in"}
+      write="sign in"
+      say={
+        <>
           <h1>Sign in to Slate</h1>
-          <p className="muted">No passwords. We email you a {codeLabel}.</p>
-        </div>
-        <button type="button" className="btn btn--secondary" disabled={busy} onClick={google}>
+          <p className="slab__lead">No passwords. We email you a <span style={{ whiteSpace: "nowrap" }}>{codeLabel}</span>.</p>
+          <div className="guest">
+            <a className="sl-btn sl-btn--line" href="/start">Continue as guest</a>
+            <p className="first__note">Use Slate now without an account. Add an email or Google later and keep everything.</p>
+          </div>
+        </>
+      }
+    >
+      <div className="paper sign" ref={sheet}>
+        <button type="button" className="sl-btn sl-btn--line" disabled={busy} onClick={google}>
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.8-2.1 5.1-4.4 6.7v5.5h7.1c4.2-3.9 6.6-9.5 6.6-16.2z" />
             <path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z" />
@@ -122,10 +151,10 @@ export function AuthCard() {
           Continue with Google
         </button>
         <p className="or">or with email</p>
-        <form className="stack-4" onSubmit={submit} noValidate>
+        <form className="fm" onSubmit={submit} noValidate>
           {entry.step === "code" ? (
             <>
-              <p className="field__hint" id="code-recipient" style={{ overflowWrap: "anywhere" }}>
+              <p className="sign__to" id="code-recipient">
                 We sent a code to {entry.address}.
               </p>
               {field("code", codeLabel, {
@@ -138,11 +167,11 @@ export function AuthCard() {
                 value: entry.code,
                 onChange: (event) => dispatch({ type: "edit", value: event.target.value }),
               })}
-              <button type="submit" className="btn btn--primary" disabled={busy}>Sign in</button>
+              <button type="submit" className="sl-btn sl-btn--ink" disabled={busy}>Sign in</button>
               <button
                 key="back"
                 type="button"
-                className="btn btn--secondary"
+                className="menu__out"
                 disabled={busy}
                 onClick={() => {
                   dispatch({ type: "changeEmail" });
@@ -164,16 +193,12 @@ export function AuthCard() {
                 value: entry.address,
                 onChange: (event) => dispatch({ type: "edit", value: event.target.value }),
               })}
-              <button type="submit" className="btn btn--primary" disabled={busy}>Email me a code</button>
+              <button type="submit" className="sl-btn sl-btn--ink" disabled={busy}>Email me a code</button>
             </>
           )}
           <p className="form__status" role="status">{status}</p>
         </form>
       </div>
-      <div className="auth__guest">
-        <a className="btn btn--secondary" href="/start">Continue as guest</a>
-        <p className="field__hint">Use Slate now without an account. Add an email or Google later and keep everything.</p>
-      </div>
-    </div>
+    </Slate>
   );
 }

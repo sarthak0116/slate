@@ -2,10 +2,14 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import type { Mood } from "@/lib/chalk";
 import { useMedia } from "../gl/theme";
-import { Marked } from "./Marks";
+import { Marked } from "../Marks";
+import { Perched } from "./Perched";
 
 type Step = "draft" | "stopped" | "fixed" | "approved";
+const MOOD: Record<Step, Mood> = { draft: "idle", stopped: "missing", fixed: "waiting", approved: "backed" };
 
 /** The approval gate, as a rubber stamp: it will not come down on a draft with a claim the resume can't back. */
 export function Approve() {
@@ -43,6 +47,20 @@ export function Approve() {
     }
   };
 
+  // The letter is thrown onto the desk, and the stamp is set down beside it.
+  useLayoutEffect(() => {
+    if (reduced) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const ctx = gsap.context(() => {
+      gsap
+        .timeline({ scrollTrigger: { trigger: ".gate__desk", start: "top 85%", once: true } })
+        .from(".letter", { x: 260, y: 220, rotation: 11, duration: 0.8, ease: "power3.out", clearProps: "transform" })
+        .from(".stamp", { y: -420, duration: 0.5, ease: "power2.in" }, 0.35)
+        .fromTo(".stamp", { scaleY: 0.86, transformOrigin: "50% 100%" }, { scaleY: 1, duration: 0.6, ease: "elastic.out(1.1, 0.4)", clearProps: "transform" });
+    }, root);
+    return () => ctx.revert();
+  }, [reduced]);
+
   useLayoutEffect(() => {
     if (reduced) return;
     const ctx = gsap.context(() => {
@@ -59,28 +77,29 @@ export function Approve() {
           <h2 id="gate-h">A claim you can’t back doesn’t get through</h2>
           <p>Slate writes the application from your resume and checks every claim in it. This draft has one mistake. Try to approve it.</p>
           <div className="gate__do" aria-live="polite">
-            {step === "draft" && <button type="button" className="ln-btn" onClick={press}>Approve this draft</button>}
+            {step === "draft" && <button type="button" className="sl-btn" onClick={press}>Approve this draft</button>}
             {step === "stopped" && (
               <>
                 <p className="gate__note"><b>Stopped.</b> The draft says 5 years of SQL. The resume lists 3 months of experience in total.</p>
-                <button type="button" className="ln-btn" onClick={() => setStep("fixed")}>Use what the resume says</button>
+                <button type="button" className="sl-btn" onClick={() => setStep("fixed")}>Use what the resume says</button>
               </>
             )}
             {step === "fixed" && (
               <>
                 <p className="gate__note"><b>Fixed.</b> Every claim now has a line behind it.</p>
-                <button type="button" className="ln-btn" onClick={press}>Approve this draft</button>
+                <button type="button" className="sl-btn" onClick={press}>Approve this draft</button>
               </>
             )}
             {step === "approved" && (
               <>
                 <p className="gate__note"><b>Approved by you.</b> Only now can it be saved as a PDF. Change a word, and it needs approving again.</p>
-                <button type="button" className="ln-btn ln-btn--line" onClick={() => setStep("draft")}>Start over</button>
+                <button type="button" className="sl-btn sl-btn--line" onClick={() => setStep("draft")}>Start over</button>
               </>
             )}
           </div>
         </div>
         <div className="gate__desk">
+          <Perched className="gate__chalk" on=".letter" mood={MOOD[step]} joy={step === "approved" && step} />
           <article className="letter" aria-label="Example draft">
             <p>Dear hiring team,</p>
             <p>

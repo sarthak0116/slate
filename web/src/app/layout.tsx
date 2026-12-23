@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Funnel_Display, Funnel_Sans } from "next/font/google";
 import "./theme.css";
 import "./chalk.css";
+import "./slate.css";
 
 const display = Funnel_Display({ variable: "--font-funnel-display", subsets: ["latin"] });
 const text = Funnel_Sans({ variable: "--font-funnel-sans", subsets: ["latin"] });

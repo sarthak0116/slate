@@ -1,106 +1,59 @@
 "use client";
 
-import { useState } from "react";
-import { priority } from "@/lib/priority";
 import type { Resume } from "@/lib/resume";
-import { ScoreRing } from "./ScoreRing";
+import { Tick } from "../Chalked";
 import { TypedText } from "./TypedText";
 
-const band = (total: number) => (total >= 85 ? "Strong" : total >= 70 ? "Good" : total >= 50 ? "Fair" : "Needs work");
+const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
 
-/** "Slate's read", in the order a reader acts on it: the score and what it means, the agent's summary,
- *  the fixes worth the most points, what already passes, then the agent's ideas. While the reading pass
- *  runs it holds its place, so nothing below it jumps when the summary arrives. */
-export function Verdict({ resume, reading, type }: { resume: Resume; reading: boolean; type: boolean }) {
-  // A fresh read arrives in order: the ring counts up during the scan; then the fixes and passed checks
-  // fade in while the summary types; the ideas follow once it has finished.
-  const [typed, setTyped] = useState(!type);
-  const arrive = type ? " arrive" : "";
+/** What the score means: the agent's summary of the resume. */
+export function Summary({ resume, reading, type, onDone }: { resume: Resume; reading: boolean; type: boolean; onDone: () => void }) {
+  const summary = resume.insight?.summary ?? null;
+  if (reading) return <p className="slab__lead">Slate is reading your resume…</p>;
+  if (summary) return <TypedText text={summary} type={type} onDone={onDone} />;
+  return <p className="slab__lead">{resume.insight ? "No summary passed Slate’s checks for this version." : "Slate’s agent didn’t write a summary for this version."}</p>;
+}
+
+/** The fixes worth the most points first, then what already passes. */
+export function Checks({ resume }: { resume: Resume }) {
   const { total, checks } = resume.score;
   const fixes = checks.filter((c) => c.points < c.max).sort((a, b) => b.max - b.points - (a.max - a.points));
   const passed = checks.filter((c) => c.points === c.max);
-  const summary = resume.insight?.summary ?? null;
-  const tips = resume.insight?.tips ?? [];
-
   return (
-    <section className="verdict" aria-labelledby="verdict-h" aria-busy={reading}>
-      <h2 id="verdict-h" className="chips__h">
-        Slate&apos;s read
-      </h2>
-
-      <div className="verdict__head">
-        <ScoreRing total={total} count={type} />
-        <div>
-          <p className="verdict__band">
-            {band(total)} <span className="muted">· {total} out of 100</span>
-          </p>
-          <p className="muted verdict__gain">
-            {fixes.length === 0
-              ? "Every check passes."
-              : `Fixing the ${fixes.length === 1 ? "point" : `${fixes.length} points`} below could add up to ${100 - total}.`}
-          </p>
-        </div>
-      </div>
-
-      {reading ? (
-        <p className="verdict__wait muted">Slate&apos;s agent is reading your resume…</p>
-      ) : summary ? (
-        <TypedText text={summary} type={type} onDone={() => setTyped(true)} />
-      ) : (
-        <p className="verdict__none muted">
-          {resume.insight ? "No summary passed Slate's checks for this version." : "Slate's agent didn't write a summary for this version."}
-        </p>
+    <>
+      <h2>{fixes.length === 0 ? "Every check passes" : `${COUNT[fixes.length] ?? fixes.length} ${fixes.length === 1 ? "fix" : "fixes"}, worth ${100 - total} points`}</h2>
+      {fixes.length > 0 && (
+        <ol className="fixes">
+          {fixes.map((c) => (
+            <li key={c.id} className="fix">
+              <b>+{c.max - c.points}</b>
+              <span>
+                <strong>{c.label}</strong>
+                {c.detail}
+              </span>
+            </li>
+          ))}
+        </ol>
       )}
-
-      {!reading && fixes.length > 0 && (
-        <div className={`verdict__block${arrive}`}>
-          <h3 className="chips__h">Fix first</h3>
-          <ol className="fixes">
-            {fixes.map((c, i) => {
-              const level = priority(c.max - c.points);
-              return (
-                <li key={c.id} data-priority={level} className="fix">
-                  <span className="fix__index" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  <span className="fix__body">
-                    <span className="fix__title">{c.label}</span>
-                    <span className="fix__detail">{c.detail}</span>
-                  </span>
-                  <span className="fix__meta">
-                    <span className="fix__level">{level[0].toUpperCase() + level.slice(1)}</span>
-                    <span className="fix__gain">+{c.max - c.points}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+      {passed.length > 0 && (
+        <ul className="passed" aria-label="Already there">
+          {passed.map((c) => (
+            <li key={c.id} title={c.detail}>
+              <Tick /> {c.label}
+            </li>
+          ))}
+        </ul>
       )}
+    </>
+  );
+}
 
-      {!reading && passed.length > 0 && (
-        <div className={`verdict__block${arrive}`}>
-          <h3 className="chips__h">Already there</h3>
-          <ul className="passed">
-            {passed.map((c) => (
-              <li key={c.id} title={c.detail}>
-                <span aria-hidden="true">✓</span> {c.label}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {!reading && (typed || !summary) && tips.length > 0 && (
-        <div className={`verdict__block${arrive}`}>
-          <h3 className="chips__h">Ideas from Slate&apos;s agent</h3>
-          <ul className="ideas">
-            {tips.map((t, i) => (
-              <li key={i}>{t}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+export function Ideas({ tips }: { tips: string[] }) {
+  if (tips.length === 0) return null;
+  return (
+    <section className="bit" aria-labelledby="ideas-h">
+      <h2 id="ideas-h">Ideas from Slate’s agent</h2>
+      <ul className="ideas">{tips.map((t, i) => <li key={i}>{t}</li>)}</ul>
     </section>
   );
 }

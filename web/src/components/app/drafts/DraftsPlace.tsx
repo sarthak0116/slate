@@ -2,80 +2,138 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
-import { latestVersions, STATUS_LABEL, type DraftDto } from "@/lib/drafts";
+import { latestVersions, rootOf, type DraftDto } from "@/lib/drafts";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
-import { shortDate } from "../ContextBar";
-import { Chalk } from "../../Chalk";
+import { sourceLines } from "@/lib/resume";
+import { Scribble } from "../Chalked";
+import { Scanner } from "../resume/Scanner";
+import { Blank } from "../Sheet";
+import { Slate } from "../Slate";
+import { Trouble } from "../Trouble";
 import { DraftEditor } from "./DraftEditor";
 
-/** The Drafts place: a new draft (`?job=` or `?target=`), one draft (`?id=`), or the list of drafts. */
+type Drafts = { userId: string; list: DraftDto[]; loaded: boolean } | { userId: string; failed: true };
+
+/** Every version of every draft. A version just made or approved is put in at once, and stays through a late answer. */
+function useDrafts(userId: string | null, token: string | null) {
+  const [held, setHeld] = useState<Drafts | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const mine = held?.userId === userId ? held : null; // never another person's
+  const merge = useCallback((forUser: string, list: DraftDto[], loaded: boolean) => {
+    setHeld((was) => {
+      const before = was?.userId === forUser && "list" in was ? was : null;
+      const [over, under] = loaded ? [before?.list ?? [], list] : [list, before?.list ?? []];
+      const ids = new Set(over.map((d) => d.id));
+      return { userId: forUser, list: [...over, ...under.filter((d) => !ids.has(d.id))], loaded: loaded || !!before?.loaded };
+    });
+  }, []);
+  useEffect(() => {
+    if (!userId || !token) return;
+    let live = true;
+    apiFetch<DraftDto[]>("/v1/drafts", token).then(
+      (list) => live && merge(userId, list, true),
+      () => live && setHeld({ userId, failed: true }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [userId, token, attempt, merge]);
+  return {
+    list: mine && "list" in mine && mine.loaded ? mine.list : null,
+    failed: !!mine && "failed" in mine,
+    put: useCallback((d: DraftDto) => userId && merge(userId, [d], false), [userId, merge]),
+    retry: () => {
+      setHeld(null);
+      setAttempt((n) => n + 1);
+    },
+  };
+}
+
+/** The Drafts place: a new draft (`?job=` or `?target=`), one version (`?id=`), or the newest draft. The others are tabs. */
 export function DraftsPlace() {
   const me = useMe();
   const pinned = usePinnedResume();
   const params = useSearchParams();
   const router = useRouter();
-  // A draft the page already holds (just made or just edited), so opening it needs no second request.
-  const [held, setHeld] = useState<DraftDto | null>(null);
+  const ready = pinned.state === "ready" ? pinned : null;
+  const drafts = useDrafts(ready?.userId ?? null, ready?.token ?? null);
 
   if (me.state !== "ready" || pinned.state === "loading") return <DraftsSkeleton />;
-  if (pinned.state === "error") {
-    return (
-      <div className="desk__state" role="alert">
-        <Chalk mood="missing" />
-        <p>Slate can&apos;t load your resumes right now.</p>
-        <button type="button" className="btn btn--secondary" onClick={pinned.retry}>
-          Try again
-        </button>
-      </div>
-    );
-  }
+  if (pinned.state === "error") return <Trouble onRetry={pinned.retry}>Slate can&apos;t load your resumes right now.</Trouble>;
 
   const open = (draft: DraftDto) => {
-    setHeld(draft);
-    router.replace(`/app/drafts?id=${draft.id}`);
+    drafts.put(draft);
+    router.replace(`/app/drafts?id=${draft.id}`, { scroll: false });
   };
   const id = params.get("id");
   const jobId = params.get("job");
   const targetId = params.get("target");
 
   if (jobId || targetId) {
-    if (!pinned.pinnedId) return <NeedsResume />;
+    if (!pinned.pinnedId) return <NoDrafts title="A draft needs your resume" text="It is your resume rearranged for one job, so Slate needs your resume first." href="/app/resume" go="Add your resume" waiting />;
+    const resume = pinned.cache.get(pinned.userId, pinned.pinnedId);
     return (
       <StartDraft
         token={pinned.token}
         resumeId={pinned.pinnedId}
+        lines={resume ? sourceLines(resume.sourceText) : null}
         context={jobId ? { jobId } : { targetId: targetId! }}
         onMade={open}
       />
     );
   }
-  if (id) {
+  if (drafts.failed) return <Trouble onRetry={drafts.retry}>Slate can&apos;t load your drafts right now.</Trouble>;
+  if (!drafts.list) return <DraftsSkeleton />;
+  if (drafts.list.length === 0) {
     return (
-      <DraftEditor
-        key={`${pinned.userId}:${id}`}
-        id={id}
-        token={pinned.token}
-        guest={me.me.isAnonymous}
-        initial={held?.id === id ? held : null}
-        fetchResume={pinned.fetchResume}
-        onChanged={open}
+      <NoDrafts
+        title="No drafts yet"
+        text="Open a role and press “Draft my resume”. Slate puts the skills that job asks for first, without adding a word you didn’t write."
+        href="/app/roles"
+        go="Go to Roles"
       />
     );
   }
-  return <DraftList key={pinned.userId} token={pinned.token} />;
+  const tabs = latestVersions(drafts.list);
+  const draft = id ? drafts.list.find((d) => d.id === id) : tabs[0];
+  if (!draft) {
+    return (
+      <Slate
+        mood="missing"
+        role="alert"
+        className="slab--half"
+        say={
+          <>
+            <h1>Slate can&apos;t open this draft</h1>
+            <p className="slab__lead">It may belong to another account.</p>
+            <Link className="sl-btn sl-btn--big" href="/app/drafts">Your drafts</Link>
+          </>
+        }
+      />
+    );
+  }
+  return (
+    <DraftEditor
+      key={`${pinned.userId}:${rootOf(draft, drafts.list)}`}
+      draft={draft}
+      before={drafts.list.find((d) => d.id === draft.parentId) ?? null}
+      tabs={tabs}
+      tab={tabs.find((t) => rootOf(t, drafts.list!) === rootOf(draft, drafts.list!))?.id ?? draft.id}
+      token={pinned.token}
+      guest={me.me.isAnonymous}
+      fetchResume={pinned.fetchResume}
+      onChanged={open}
+    />
+  );
 }
 
-function StartDraft({
-  token,
-  resumeId,
-  context,
-  onMade,
-}: {
+function StartDraft({ token, resumeId, lines, context, onMade }: {
   token: string;
   resumeId: string;
+  lines: string[] | null;
   context: { jobId: string } | { targetId: string };
   onMade: (draft: DraftDto) => void;
 }) {
@@ -94,132 +152,66 @@ function StartDraft({
 
   if (failed) {
     return (
-      <div className="desk__state" role="alert">
-        <Chalk mood="missing" />
-        <p>{failed}</p>
-        <div className="btn-row">
-          <Link className="btn btn--secondary" href="/app/roles">
-            Back to Roles
-          </Link>
-          <Link className="btn btn--secondary" href="/app/drafts">
-            Your drafts
-          </Link>
-        </div>
-      </div>
+      <Slate
+        mood="missing"
+        className="slab--half"
+        say={
+          <>
+            <h1>That draft wasn&apos;t made</h1>
+            <p className="slab__lead" role="alert">{failed}</p>
+            <div className="slab__row">
+              <Link className="sl-btn" href="/app/roles">Back to Roles</Link>
+              <Link className="sl-btn sl-btn--line" href="/app/drafts">Your drafts</Link>
+            </div>
+          </>
+        }
+      />
     );
   }
   return (
-    <div className="desk__state" role="status">
-      <Chalk mood="reading" className="chalk--lg" />
-      <p className="status">
-        <i className="dot dot--ink" aria-hidden="true" />
-        Rearranging your resume for this job…
-      </p>
+    <div className="drafts">
+      <Scanner lines={lines} />
+      <Slate
+        className="slab--fixed"
+        mood="reading"
+        write="making"
+        say={
+          <>
+            <h1 className="h1--mid">Rearranging your resume</h1>
+            <p className="slab__lead" role="status">The skills this job asks for go first. Every word stays yours.</p>
+            <Scribble />
+          </>
+        }
+      />
     </div>
   );
 }
 
-function DraftList({ token }: { token: string }) {
-  const [drafts, setDrafts] = useState<DraftDto[] | null | "failed">(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let live = true;
-    apiFetch<DraftDto[]>("/v1/drafts", token).then(
-      (list) => live && setDrafts(latestVersions(list)),
-      () => live && setDrafts("failed"),
-    );
-    return () => {
-      live = false;
-    };
-  }, [token, attempt]);
-
-  if (drafts === null) return <DraftsSkeleton />;
-  if (drafts === "failed") {
-    return (
-      <div className="desk__state" role="alert">
-        <Chalk mood="missing" />
-        <p>Slate can&apos;t load your drafts right now.</p>
-        <button
-          type="button"
-          className="btn btn--secondary"
-          onClick={() => {
-            setDrafts(null);
-            setAttempt((n) => n + 1);
-          }}
-        >
-          Try again
-        </button>
-      </div>
-    );
-  }
-  if (drafts.length === 0) {
-    return (
-      <div className="place">
-        <div className="place__words">
-          <h1 className="t-h2">Drafts</h1>
-          <p className="place__text">
-            Open a role in Roles and press &ldquo;Draft my resume&rdquo;. Slate rearranges your own resume so the skills
-            that job asks for come first, without adding a word you didn&apos;t write.
-          </p>
-          <Link className="btn btn--primary" href="/app/roles">
-            Go to Roles
-          </Link>
-        </div>
-        <Chalk mood="idle" className="chalk--lg" />
-      </div>
-    );
-  }
+/** Nothing to show yet: what a draft is, and where it starts. */
+function NoDrafts({ title, text, href, go, waiting = false }: { title: string; text: string; href: string; go: string; waiting?: boolean }) {
   return (
-    <div className="drafts-list">
-      <div className="perch">
-        <h1 className="t-h2">Drafts</h1>
-        <Chalk mood={drafts.every((d) => d.status === "approved") ? "backed" : "idle"} />
-      </div>
-      <ul className="drafts-list__rows">
-        {drafts.map((d) => (
-          <li key={d.id}>
-            <Link className="drafts-list__row" href={`/app/drafts?id=${d.id}`}>
-              <span className="drafts-list__title">
-                {d.forTitle}
-                <span className="muted">{d.forOrganization ? `, ${d.forOrganization}` : ""}</span>
-              </span>
-              <span className="status">
-                <i className={`dot ${d.status === "approved" ? "dot--proved" : "dot--wait"}`} aria-hidden="true" />
-                {STATUS_LABEL[d.status]} · {shortDate(d.createdAt)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function NeedsResume() {
-  return (
-    <div className="place">
-      <div className="place__words">
-        <h1 className="t-h2">Drafts</h1>
-        <p className="place__text">A draft is your resume rearranged for one job, so Slate needs your resume first.</p>
-        <Link className="btn btn--primary" href="/app/resume">
-          Add your resume
-        </Link>
-      </div>
-      <Chalk mood="waiting" className="chalk--lg" />
+    <div className="home">
+      <Slate
+        mood={waiting ? "waiting" : "idle"}
+        write="none"
+        say={
+          <>
+            <h1>{title}</h1>
+            <p className="slab__lead">{text}</p>
+            <Link className="sl-btn sl-btn--big" href={href}>{go}</Link>
+          </>
+        }
+      />
+      <div className="paper paper--bare" aria-hidden="true"><Blank /></div>
     </div>
   );
 }
 
 function DraftsSkeleton() {
   return (
-    <div className="draft" aria-busy="true" aria-label="Loading">
-      <div className="draft__paper skel-paper">
-        <span className="skel skel--title" />
-        <span className="skel skel--meta" />
-        <span className="skel skel--line" />
-        <span className="skel skel--line" />
-      </div>
+    <div className="drafts" aria-busy="true" aria-label="Loading">
+      <div className="paper" aria-hidden="true"><Blank /></div>
+      <Slate className="slab--fixed" mood="reading" write="loading" say={<Scribble />} />
     </div>
   );
 }
