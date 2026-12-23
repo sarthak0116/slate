@@ -4,7 +4,8 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import gsap from "gsap";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { authMessage } from "@/lib/authErrors";
+import { authMessage, CAPTCHA_FAILED } from "@/lib/authErrors";
+import { solveCaptcha } from "@/lib/captcha";
 import { lessMotion } from "@/lib/grow";
 import { Slate } from "./app/Slate";
 import { EMAIL_CODE_LENGTH, emailSignInReducer, initialEmailSignIn } from "@/lib/emailSignIn";
@@ -24,9 +25,13 @@ export function AuthCard() {
   const [status, setStatus] = useState(START_ERRORS[params.get("error") ?? ""] ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [entry, dispatch] = useReducer(emailSignInReducer, initialEmailSignIn);
-  const [busy, setBusy] = useState(false);
+  const wantsGuest = params.has("guest");
+  const [busy, setBusy] = useState(wantsGuest);
   const [signedIn, setSignedIn] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
+  const guestCheck = useRef<HTMLDivElement>(null);
+  const emailCheck = useRef<HTMLDivElement>(null);
+  const guestStarted = useRef(false);
   const wrong = Object.keys(errors).length > 0 || status !== "";
 
   // The paper shakes its head at a mistake, and turns over for the code.
@@ -40,6 +45,27 @@ export function AuthCard() {
     turned.current = step;
     if (!lessMotion()) gsap.fromTo(sheet.current, { rotationY: step === "code" ? -84 : 84, transformPerspective: 1100 }, { rotationY: 0, duration: 0.62, ease: "back.out(1.3)", clearProps: "transform" });
   }, [step]);
+
+  // "Continue as guest" comes back here from /start when there is a CAPTCHA: a solved one starts the guest.
+  useEffect(() => {
+    if (!wantsGuest || guestStarted.current) return;
+    guestStarted.current = true;
+    const start = async () => {
+      const captchaToken = await solveCaptcha(guestCheck.current!);
+      const { error } = await createBrowserSupabase().auth.signInAnonymously({ options: { captchaToken } });
+      if (error) {
+        setBusy(false);
+        return setStatus(error.code === "captcha_failed" ? CAPTCHA_FAILED : START_ERRORS.guest);
+      }
+      setSignedIn(true);
+      router.replace("/app/resume");
+      router.refresh();
+    };
+    start().catch(() => {
+      setBusy(false);
+      setStatus(CAPTCHA_FAILED);
+    });
+  }, [wantsGuest, router]);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -63,7 +89,14 @@ export function AuthCard() {
     setStatus("");
     const supabase = createBrowserSupabase();
     if (entry.step === "email") {
-      const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
+      let captchaToken: string | undefined;
+      try {
+        captchaToken = await solveCaptcha(emailCheck.current!);
+      } catch {
+        setBusy(false);
+        return setStatus(CAPTCHA_FAILED);
+      }
+      const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true, captchaToken } });
       setBusy(false);
       if (error) return setStatus(authMessage(error));
       dispatch({ type: "sent", address });
@@ -135,6 +168,7 @@ export function AuthCard() {
           <p className="slab__lead">No passwords. We email you a <span style={{ whiteSpace: "nowrap" }}>{codeLabel}</span>.</p>
           <div className="guest">
             <a className="sl-btn sl-btn--line" href="/start">Continue as guest</a>
+            <div className="captcha" ref={guestCheck} />
             <p className="first__note">Use Slate now without an account. Add an email or Google later and keep everything.</p>
           </div>
         </>
@@ -196,6 +230,7 @@ export function AuthCard() {
               <button type="submit" className="sl-btn sl-btn--ink" disabled={busy}>Email me a code</button>
             </>
           )}
+          <div className="captcha" ref={emailCheck} />
           <p className="form__status" role="status">{status}</p>
         </form>
       </div>

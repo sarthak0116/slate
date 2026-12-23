@@ -195,6 +195,8 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 .sign [name="code"] { height: 68px; font: 600 34px/1 var(--font-display); letter-spacing: .28em; font-variant-numeric: tabular-nums; }
 .guest { display: grid; justify-items: start; gap: 12px; margin-top: 8px; }
 .guest .first__note { max-width: 44ch; }
+.captcha { width: 100%; max-width: 368px; }
+.captcha:empty { display: none; }
 /* The chalk runs along the lines and down the page. */
 .scanner { max-height: calc(100svh - var(--nav) - 190px); overflow: hidden; }
 .scanner::after { content: ""; position: absolute; inset: auto 0 0; height: 80px; background: linear-gradient(transparent, var(--sheet)); }
