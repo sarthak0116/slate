@@ -15,6 +15,7 @@ from typing import Any
 from slate.domain.errors import DomainError
 from slate.domain.resume import Education, Experience, ParsedResume
 from slate.domain.skills import skills_in_order
+from slate.domain.text import is_storable
 
 _DATA = json.loads((Path(__file__).parent / "data" / "interview_questions.json").read_text("utf-8"))
 _ROLE_MODIFIERS = set("intern internship junior senior trainee graduate fresher entry level".split())
@@ -74,7 +75,7 @@ def resolve_role(target_role: str) -> str:
     """Map a free-text target role to a role key, ignoring seniority words like "intern"."""
     words = [w for w in _words(target_role) if w not in _ROLE_MODIFIERS]
     key = _ALIASES.get(" ".join(words))
-    if key is None:
+    if key is None or not is_storable(target_role):
         raise InterviewError("role_unknown", "There is no interview question bank for this role yet.")
     return key
 
@@ -585,6 +586,8 @@ def answer_question(
         raise InterviewError("answer_empty", "The answer is empty.")
     if len(answer) > _MAX_ANSWER_CHARS:
         raise InterviewError("answer_too_long", f"Answers are limited to {_MAX_ANSWER_CHARS} characters.")
+    if not is_storable(answer):
+        raise InterviewError("answer_unreadable", "The answer contains characters that are not valid text.")
     metrics = delivery = None
     if delivery_metrics is not None:
         metrics = parse_delivery_metrics(delivery_metrics)

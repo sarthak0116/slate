@@ -130,3 +130,9 @@ def test_extracted_text_budget_stops_before_later_pages() -> None:
 def test_unexpected_reader_failure_becomes_domain_error() -> None:
     with patch("slate.domain.resume.PdfReader", side_effect=RecursionError("deep")):
         assert code_of(b"synthetic PDF container") == "resume_unreadable"
+
+
+def test_null_characters_are_dropped() -> None:
+    # Some fonts give them for letters they do not name, and the database cannot store them.
+    text = extract_pdf_text(make_pdf([LINES[0] + "\x00", *LINES[1:]]))
+    assert "\x00" not in text and LINES[0] in text

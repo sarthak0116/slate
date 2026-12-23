@@ -1,3 +1,4 @@
+import json
 import uuid
 from collections.abc import Iterator
 from typing import Any
@@ -605,3 +606,12 @@ def test_more_drafts_take_no_more_queries(client: TestClient, engine: Engine) ->
     with counted() as many:
         listed = client.get("/v1/drafts", headers=ASHA).json()
     assert len(listed) == 4 and len(many) == len(few)
+
+
+def test_an_edit_the_database_cannot_hold_is_refused(client: TestClient) -> None:
+    draft = new_draft(client)
+    headers = ASHA | {"Content-Type": "application/json"}
+    for bad in ("\x00", "\ud83d"):
+        body = json.dumps({"tailoredResume": draft["tailoredResume"], "coverNote": f"Hello {bad}"})
+        r = client.post(f"/v1/drafts/{draft['id']}/edit", content=body, headers=headers)
+        error(r, 422, "draft_unreadable")
