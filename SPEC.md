@@ -128,7 +128,8 @@ Checks run at generate, edit, approve and export. Template and source-preserving
 - Optional webcam is a local self-preview only: not uploaded, recorded or analysed.
 - **Fallback**: a fixed question bank per role, a rule-based content score, and a labelled rule-based delivery estimate.
 - **Feedback**: summary, average score, weak areas, strengths, improvements, per-answer reviews, and coach mode (`llm`, `mixed`, `deterministic_fallback`).
-- **Memory**: weak areas from earlier sessions for the same role carry into the next one.
+- **Memory**: weak areas from earlier sessions for the same role carry into the next one. After those come the questions this person has not answered yet, then the ones answered longest ago.
+- **Follow-ups**: an answer missing an action or evidence is asked for it. An answer that has both gets a harder question on the same topic, chosen by what it said, where the question bank has one.
 
 ### 4.9 Accounts and data
 

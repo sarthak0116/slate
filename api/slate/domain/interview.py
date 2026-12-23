@@ -24,19 +24,38 @@ class InterviewError(DomainError):
 
 
 @dataclass(frozen=True)
+class DeepDive:
+    """A harder question on the same topic, asked when the answer uses one of `when`, or always if empty."""
+
+    ask: str
+    when: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
 class Question:
     text: str
     topic: str
+    deep_dives: tuple[DeepDive, ...] = ()
 
 
 def _questions(raw: list[dict[str, Any]]) -> tuple[Question, ...]:
-    return tuple(Question(text=item["text"], topic=item["topic"]) for item in raw)
+    return tuple(
+        Question(
+            text=item["text"],
+            topic=item["topic"],
+            deep_dives=tuple(
+                DeepDive(d["ask"], frozenset(d.get("when", ()))) for d in item.get("deepDives", ())
+            ),
+        )
+        for item in raw
+    )
 
 
 _ROLE_BANKS = {key: _questions(role["questions"]) for key, role in _DATA["roles"].items()}
 _ALIASES: dict[str, str] = {alias: key for key, role in _DATA["roles"].items() for alias in role["aliases"]}
 _GENERAL = _questions(_DATA["general"])
 _ANGLES: tuple[str, ...] = tuple(_DATA["angles"])
+_DEEP_DIVES = {q.text: q.deep_dives for bank in (*_ROLE_BANKS.values(), _GENERAL) for q in bank}
 
 
 def _words(text: str) -> list[str]:
@@ -122,6 +141,14 @@ def _anchor(answer_words: list[str]) -> str | None:
     if not content:
         return None
     return max(content, key=lambda w: (content.count(w), -content.index(w)))
+
+
+def _deep_dive(question: str, answer_terms: set[str]) -> str | None:
+    """The first deep dive for this question that fits what the answer said."""
+    for dive in _DEEP_DIVES.get(question, ()):
+        if not dive.when or dive.when & answer_terms:
+            return dive.ask
+    return None
 
 
 def score_answer(role_key: str, question: str, answer: str, allow_follow_up: bool = True) -> AnswerReview:
@@ -210,7 +237,10 @@ def score_answer(role_key: str, question: str, answer: str, allow_follow_up: boo
 
     anchor = _anchor(words)
     follow_up = None
-    if allow_follow_up and gap is not None and anchor is not None:
+    if allow_follow_up and score >= 3 and has_evidence:
+        # Backed up with an action and evidence, so there is no gap to point at but detail: go deeper.
+        follow_up = _deep_dive(question, answer_terms)
+    if allow_follow_up and follow_up is None and gap is not None and anchor is not None:
         follow_up = f'You mentioned "{anchor}". {_FOLLOW_UPS[gap]}'
     return AnswerReview(score, reasons, feedback, tuple(strengths), tuple(improvements), follow_up)
 
@@ -343,9 +373,14 @@ class Feedback:
     coach_mode: str = COACH_MODE
 
 
-def _next_question(role_key: str, carried: tuple[str, ...], asked: set[str]) -> Question:
-    """Earlier weak areas first, then the role bank, then general questions, then varied scenarios."""
-    pool = _ROLE_BANKS[role_key] + _GENERAL
+def _next_question(
+    role_key: str, carried: tuple[str, ...], asked: set[str], past: Sequence[str] = ()
+) -> Question:
+    """Earlier weak areas first, then the role bank, then general questions, then varied scenarios.
+    Questions from `past` interviews (oldest first) wait until every new one is used, then the one asked
+    longest ago comes first."""
+    last_asked = {text: i for i, text in enumerate(past)}
+    pool = sorted(_ROLE_BANKS[role_key] + _GENERAL, key=lambda q: last_asked.get(q.text, -1))
     for area in carried:
         for q in pool:
             if q.topic == area and q.text not in asked:
@@ -364,14 +399,17 @@ def _next_question(role_key: str, carried: tuple[str, ...], asked: set[str]) -> 
         i += 1
 
 
-def start_session(target_role: str, mode: str, past_weak_areas: Sequence[str] = ()) -> Session:
-    """past_weak_areas: weak areas from earlier sessions for the same role key."""
+def start_session(
+    target_role: str, mode: str, past_weak_areas: Sequence[str] = (), past_questions: Sequence[str] = ()
+) -> Session:
+    """past_weak_areas: weak areas from earlier sessions for the same role key.
+    past_questions: questions this person answered in other sessions for it, oldest first."""
     role_key = resolve_role(target_role)
     if mode not in _MODES:
         raise InterviewError("invalid_mode", "Interview mode must be text or voice.")
     cleaned = (area.strip().lower() for area in past_weak_areas)
     carried = tuple(dict.fromkeys(area for area in cleaned if area))[:_MAX_CARRIED]
-    first = _next_question(role_key, carried, set())
+    first = _next_question(role_key, carried, set(), past_questions)
     return Session(
         role=target_role.strip(),
         role_key=role_key,
@@ -386,7 +424,9 @@ def current_turn(session: Session) -> Turn | None:
     return None if session.ended or last.answer is not None else last
 
 
-def answer_question(session: Session, text: str, delivery_metrics: object = None) -> Session:
+def answer_question(
+    session: Session, text: str, delivery_metrics: object = None, past_questions: Sequence[str] = ()
+) -> Session:
     turn = current_turn(session)
     if turn is None:
         raise InterviewError("interview_ended", "This interview has ended.")
@@ -412,7 +452,7 @@ def answer_question(session: Session, text: str, delivery_metrics: object = None
     if review.follow_up is not None:
         nxt = Turn(review.follow_up, turn.topic, is_follow_up=True)
     else:
-        q = _next_question(session.role_key, session.carried_weak_areas, asked)
+        q = _next_question(session.role_key, session.carried_weak_areas, asked, past_questions)
         nxt = Turn(q.text, q.topic, is_follow_up=False)
     return replace(session, turns=(*session.turns[:-1], answered, nxt))
 

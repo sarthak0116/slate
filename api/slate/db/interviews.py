@@ -82,6 +82,25 @@ def ended_for_role(session: Session, user_id: uuid.UUID, role_key: str) -> list[
     return [stored.session for stored in _load(session, session.scalars(statement).all())]
 
 
+def answered_questions(
+    session: Session, user_id: uuid.UUID, role_key: str, *, besides: uuid.UUID | None = None
+) -> list[str]:
+    """The questions this user answered in their interviews for the role key, oldest first."""
+    statement = (
+        select(InterviewTurn.question)
+        .join(InterviewSession, InterviewTurn.session_id == InterviewSession.id)
+        .where(
+            InterviewSession.user_id == user_id,
+            InterviewSession.role_key == role_key,
+            InterviewTurn.answer.is_not(None),
+        )
+        .order_by(InterviewSession.created_at, InterviewTurn.position)
+    )
+    if besides is not None:
+        statement = statement.where(InterviewSession.id != besides)
+    return list(session.scalars(statement))
+
+
 def list_for_user(session: Session, user_id: uuid.UUID) -> list[InterviewListItem]:
     statement = (
         select(

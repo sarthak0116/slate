@@ -51,8 +51,8 @@ def test_unknown_role_raises_role_unknown(typed: str) -> None:
 def test_each_role_has_a_fixed_bank_of_distinct_topic_tagged_questions() -> None:
     for key in ROLE_KEYS:
         questions = role_questions(key)
-        assert len(questions) == 12
-        assert len({q.text for q in questions}) == 12
+        assert len(questions) >= 12
+        assert len({q.text for q in questions}) == len(questions)
         assert all(q.topic for q in questions)
 
 

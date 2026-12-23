@@ -301,6 +301,22 @@ def test_weak_areas_carry_into_the_next_session_for_the_role(client: TestClient)
     assert start(client)["carriedWeakAreas"] == ["data quality", "sql"]
 
 
+def test_a_new_interview_asks_what_this_person_has_not_had_yet(client: TestClient) -> None:
+    bank = [q.text for q in role_questions("data_analyst")]
+    first = start(client)
+    answered(client, first["id"], "short", position=0)  # leaves the second question asked, not answered
+
+    # An open interview counts too, and only this person's own.
+    second = start(client)
+    assert second["currentQuestion"]["question"] == bank[1]
+    session = answered(client, second["id"], "short", position=0)
+    assert session["currentQuestion"]["question"] == bank[2]
+    assert start(client, BEN)["currentQuestion"]["question"] == bank[0]
+    assert start(client, role="Backend Developer")["currentQuestion"]["question"] == (
+        role_questions("backend_developer")[0].text
+    )
+
+
 def test_start_with_a_resume(client: TestClient, engine: Engine) -> None:
     resume_id = create_resume(client, ASHA)
     r = client.post(

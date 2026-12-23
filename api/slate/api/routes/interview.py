@@ -134,7 +134,8 @@ def start_interview(
             raise ApiError(404, "not_found", "Resume not found.")
         past = interviews.ended_for_role(session, principal.id, role_key)
         weak_areas = [area for p in past for area in domain.build_feedback(p).weak_areas]
-        started = domain.start_session(body.target_role, body.mode, weak_areas)
+        asked = interviews.answered_questions(session, principal.id, role_key)
+        started = domain.start_session(body.target_role, body.mode, weak_areas, asked)
         stored = interviews.create(session, principal.id, started, body.resume_id)
     return _session_out(stored)
 
@@ -154,7 +155,10 @@ def answer_interview(
         pending = domain.current_turn(stored.session)
         if pending is not None and body.position != len(stored.session.turns) - 1:
             raise _turn_answered()
-        updated = domain.answer_question(stored.session, body.answer, body.delivery_metrics)
+        asked = interviews.answered_questions(
+            session, principal.id, stored.session.role_key, besides=interview_id
+        )
+        updated = domain.answer_question(stored.session, body.answer, body.delivery_metrics, asked)
         try:
             stored = interviews.record_answer(session, principal.id, interview_id, updated)
         except interviews.TurnNotPending:

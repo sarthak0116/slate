@@ -193,3 +193,65 @@ def test_session_state_is_plain_serialisable_data() -> None:
     assert restored["role_key"] == "data_analyst"
     assert restored["turns"][0]["review"]["score"] == 1
     assert restored["turns"][0]["delivery_metrics"]["filler_words"] == 1
+
+
+SQL_JOIN = (
+    "I wrote a query for the business question that joined orders to customers and used a group by month, "
+    "then checked the totals, and revenue matched within 1 percent."
+)
+SQL_WINDOW = SQL_JOIN.replace(
+    "joined orders to customers and used a group by month", "used a window over orders"
+)
+SQL_PLAIN = SQL_JOIN.replace("joined orders to customers and used a group by month", "read the orders table")
+
+
+@pytest.mark.parametrize(
+    ("answer", "about"),
+    [(SQL_JOIN, "fifty million"), (SQL_WINDOW, "subquery"), (SQL_PLAIN, "null values")],
+)
+def test_a_backed_up_answer_gets_a_harder_question_on_what_it_said(answer: str, about: str) -> None:
+    session = answer_question(start_session("Data Analyst", "text"), answer)
+    turn = current_turn(session)
+    assert turn is not None and turn.is_follow_up and turn.topic == "sql"
+    assert about in turn.question
+    assert session.turns[0].review is not None and session.turns[0].review.follow_up == turn.question
+
+
+def test_a_full_answer_gets_the_harder_question_too() -> None:
+    full = SQL_JOIN + " " + "I chose a left join because some orders had no customer, and documented it. " * 2
+    session = answer_question(start_session("Data Analyst", "text"), full)
+    assert session.turns[0].review is not None and session.turns[0].review.score >= 4
+    assert "fifty million" in pending(session)
+
+
+def test_an_off_topic_answer_gets_no_harder_question() -> None:
+    session = answer_question(
+        start_session("Data Analyst", "text"), "I built a group for football and joined 3 teams last summer."
+    )
+    turn = current_turn(session)
+    assert turn is not None and not turn.is_follow_up
+
+
+def test_questions_asked_before_come_after_new_ones_oldest_first() -> None:
+    bank = [q.text for q in role_questions("data_analyst")]
+    assert pending(start_session("Data Analyst", "text", past_questions=bank[:2])) == bank[2]
+
+    session = start_session("Data Analyst", "text", past_questions=bank[:2])
+    session = answer_question(session, "short", past_questions=bank[:2])
+    assert pending(session) == bank[3]
+
+
+def test_once_everything_was_asked_the_oldest_comes_first() -> None:
+    session = start_session("Data Analyst", "text")
+    for _ in range(40):
+        session = answer_question(session, "short")
+    everything = [t.question for t in session.turns]
+    assert pending(start_session("Data Analyst", "text", past_questions=everything)) == everything[0]
+    again = [*everything, everything[0]]
+    assert pending(start_session("Data Analyst", "text", past_questions=again)) == everything[1]
+
+
+def test_a_weak_area_still_comes_before_a_new_question() -> None:
+    first = role_questions("data_analyst")[0]
+    session = start_session("Data Analyst", "text", [first.topic], past_questions=[first.text])
+    assert pending(session) == first.text
