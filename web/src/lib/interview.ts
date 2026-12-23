@@ -1,5 +1,6 @@
 /** The interview API's shapes (`/v1/interview`) and the Interview place's pure helpers. */
 
+import type { Aim } from "./desk";
 import type { DeliveryMetrics } from "./voice";
 
 export type Mode = "text" | "voice";
@@ -18,6 +19,8 @@ export type InterviewTurn = {
   question: string;
   topic: string;
   isFollowUp: boolean;
+  /** What in the job or the resume it rests on; null for a question from the role's own bank. */
+  why: string | null;
   answer: string | null;
   review: AnswerReview | null;
   deliveryMetrics: DeliveryMetrics | null;
@@ -32,8 +35,10 @@ export type InterviewSession = {
   coachMode: string;
   carriedWeakAreas: string[];
   ended: boolean;
+  /** How many questions the whole interview has. */
+  questionCount: number;
   turns: InterviewTurn[];
-  currentQuestion: { position: number; question: string; topic: string; isFollowUp: boolean } | null;
+  currentQuestion: { position: number; question: string; topic: string; isFollowUp: boolean; why: string | null } | null;
 };
 
 export type InterviewFeedback = {
@@ -86,6 +91,21 @@ const TITLE_HINTS: [RegExp, InterviewRole][] = [
 export function closestRole(title: string | null | undefined): InterviewRole | null {
   if (!title) return null;
   return TITLE_HINTS.find(([pattern]) => pattern.test(title))?.[1] ?? null;
+}
+
+/** How the person answers. A video call is a voice interview shown another way. */
+export type Way = Mode | "call";
+
+/** What starts an interview: for the job aimed at, or for a role by name. The role named beside a job is the bank its
+ *  later questions come from. */
+export function startBody(aim: Aim | null, role: string, mode: Mode, resumeId: string | null) {
+  return {
+    targetRole: aim ? (closestRole(aim.title) ?? aim.title) : role,
+    mode,
+    resumeId,
+    jobId: aim?.kind === "listing" ? aim.id : null,
+    targetId: aim?.kind === "pasted" ? aim.id : null,
+  };
 }
 
 /** A topic as people write it: the API's are all lower case ("sql", "api design"). */

@@ -40,6 +40,8 @@ export type Speech = { how: "checking" | "none" | "service" } | { how: "device" 
 export async function findSpeech(): Promise<Speech> {
   const Cls = recognitionClass();
   if (!Cls) return { how: "none" };
+  // Brave has the parts but blocks the service behind them, so they only ever fail.
+  const service = "brave" in navigator ? "none" : "service";
   let download: string | null = null;
   if (Cls.available) {
     for (const lang of languages()) {
@@ -48,7 +50,7 @@ export async function findSpeech(): Promise<Speech> {
       if (state !== "unavailable") download ??= lang;
     }
   }
-  return download && Cls.install ? { how: "download", lang: download } : { how: "service" };
+  return download && Cls.install ? { how: "download", lang: download } : { how: service };
 }
 
 export async function downloadSpeech(lang: string): Promise<boolean> {
@@ -62,7 +64,7 @@ export type Voice = {
   seconds: number;
   /** What has been heard so far, when words are being recognised. */
   words: string;
-  start: (words?: { lang: string; onDevice: boolean } | null) => Promise<void>;
+  start: (words?: { lang: string; onDevice: boolean; onFail: () => void } | null) => Promise<void>;
   stop: () => void;
   reset: () => void;
 };
@@ -152,6 +154,7 @@ export function useVoice(): Voice {
         let refused = false;
         rec.onerror = (e) => {
           refused = !["no-speech", "aborted"].includes(e.error);
+          if (refused && live) hear.onFail();
         };
         rec.onend = () => {
           kept = [kept, run].filter(Boolean).join(" ");

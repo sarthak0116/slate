@@ -121,11 +121,20 @@ Checks run at generate, edit, approve and export. Template and source-preserving
 
 ### 4.8 Mock interview
 
-- `POST /v1/interview/mock` with `targetRole`, `mode` (`text` or `voice`) and optional `resumeId`.
-- The coach asks role-specific questions, scores each answer from 1 to 5 against a fixed rubric, may ask one chained follow-up based on what the candidate said, and proposes a distinct next question. The session ends only when the user ends it.
-- Only bounded structured resume facts (name, skills, education, experience) go to the LLM, never raw resume text.
+- `POST /v1/interview/mock` with `targetRole`, `mode` (`text` or `voice`) and optional `resumeId`, and at most one of `jobId` and `targetId`: the job to practise for.
+- **Questions for the job**: about 5 are made when the interview starts, from the job's title, company, skills and posting and the bounded resume facts, and kept with it. The model writes them (counted against the model-call limits); one that does not quote the posting or the resume facts is dropped. Without the model, rules build them from the job's skills and requirements. Each says what it rests on (`why`). The role's fixed bank follows, or the general one when the job has none.
+- **Ten questions**, on three subjects. The first is always "introduce yourself", with 2 follow-ups. Then come two separate subjects from the questions for the job, with 3 and 2 follow-ups. The interview ends by itself after the tenth answer, or earlier when the user ends it. No question is asked twice in it.
+- **Follow-ups come from the answer.** The model writes each one from the conversation on the subject at hand and names the words of the answer it is about; one whose words are not in the answer is dropped. It has 6 seconds to reply. When it is unavailable, too slow or past its limits (70 follow-ups a day for each user, 700 for everyone, counted apart from other model calls), rules write the follow-up from a skill or a word in the answer.
+- Each answer is scored from 1 to 5 against a fixed rubric; the model does not score. An introduction has its own: what the person studies or does, one piece of work, a reason for wanting the role, and enough detail.
+- Only bounded structured resume facts (skills, education, experience) go to the LLM, never the name or raw resume text. Answers on the subject at hand do go to it, as the person gave them, and the page says so before the interview starts.
+- `DELETE /v1/interview/{id}` deletes a session and its answers for good. The page asks once before it does.
 - **Voice mode**: browser speech recognition and speech synthesis. The browser computes delivery metrics locally (words per minute, pause ratio, filler words, volume variation, pitch range) and sends only those numbers. Raw audio is never uploaded.
-- Optional webcam is a local self-preview only: not uploaded, recorded or analysed.
+- **Chalk's voice**: questions and reviews are read aloud in a natural voice (ElevenLabs) when the server has a key and one or more named voices (`ELEVENLABS_VOICES`, the first used until the user picks), else by one of the browser's own voices; the user picks, or turns reading off, at any time during the interview, and a question being read starts again in the new voice. `GET /v1/speech` lists the names of the natural voices. `POST /v1/interview/{id}/speech` with `position` and `part` (`question`, `call` or `review`) and the `voice` name returns sound: the server builds the words from the interview itself, so no other text can be spoken. Those words can repeat part of an answer, and the page says that a voice service gets them. Each user has 4,000 characters a day; past that, or when the service fails, the browser's voice reads. The browser's online voices are never offered.
+- **Hands-free**, off by default: the microphone opens once the question is read, and the answer is sent after 4 quiet seconds and a 4 second countdown that can be held. It needs the words to be recognised.
+- **Video call**: voice mode with hands-free always on and the webcam open, on one screen with Chalk as the interviewer. Reviews and scores wait until the call ends. It can be answered in writing where speech is not recognised. It is a way to show the session, kept in the page address, and the API stores it as `voice`.
+- The user can change between writing, speaking and a video call at any question. One spoken answer makes the stored mode `voice`.
+- Where the browser cannot turn speech into words, or its speech service fails (as in Brave), Slate says so and takes typed answers.
+- The webcam, on a video call only, is a local self-preview: not uploaded, recorded or analysed.
 - **Fallback**: a fixed question bank per role, a rule-based content score, and a labelled rule-based delivery estimate.
 - **Feedback**: summary, average score, weak areas, strengths, improvements, per-answer reviews, and coach mode (`llm`, `mixed`, `deterministic_fallback`).
 - **Memory**: weak areas from earlier sessions for the same role carry into the next one. After those come the questions this person has not answered yet, then the ones answered longest ago.
@@ -183,6 +192,7 @@ Next.js web (Vercel)          Typer CLI
 - `drafts(id, user_id, parent_id, resume_id, job_id null, target_id null, mode, tailored_resume, cover_note, content_sha256, status, ai_generated, created_at)`
 - `approval_events(id, draft_id, user_id, decision, content_sha256, created_at)`
 - `interview_sessions(id, user_id, role, role_key, mode, resume_id null, coach_mode, ended_at, created_at)`
+- `speech_calls(id, user_id, characters, created_at)`: the daily share of the natural voice; the words are not kept
 - `interview_turns(id, session_id, question, is_follow_up, answer, score, review jsonb, delivery_metrics jsonb, created_at)`
 
 Every user-owned query filters by `user_id` in the repository layer; tests assert that another user's id returns 404.

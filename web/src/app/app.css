@@ -395,22 +395,77 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .iv[data-beside] { grid-template-columns: minmax(0, 800fr) minmax(0, 520fr); }
 .iv__side { display: grid; gap: 14px; justify-items: start; min-width: 0; font-size: 17px; line-height: 1.45; }
 .iv__side h2 { font-size: 30px; line-height: 1.1; }
-.iv__pick { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; justify-items: start; }
-.iv__pick legend { padding: 0; font-size: 17px; color: var(--chalk-2); }
-.iv__pick .word { font-size: 20px; }
-.iv__pick p { max-width: 60ch; margin-top: 4px; font-size: 16px; line-height: 1.45; color: var(--chalk-2); }
 .past { width: 100%; border-top: 1px solid var(--hair); }
 .past li { animation: row-in 460ms cubic-bezier(.3, 1.2, .5, 1) calc(var(--i, 0) * 45ms + 260ms) backwards; }
-.past a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--hair); color: inherit; text-decoration: none; transition: padding 320ms cubic-bezier(.3, 1.4, .5, 1); }
+.past li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--hair); }
+.past a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; align-items: baseline; padding: 14px 0; color: inherit; text-decoration: none; transition: padding 320ms cubic-bezier(.3, 1.4, .5, 1); }
 .past a:hover { padding-left: 14px; }
 .past b { font-size: 19px; font-weight: 600; }
 .past span { font-size: 16px; opacity: .82; }
 .past strong { grid-row: 1 / 3; grid-column: 2; align-self: center; font: 600 24px/1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.past__bin { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -10px 0 8px; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; opacity: .6; cursor: pointer; transition: opacity 160ms var(--ease-out); }
+.past__bin:is(:hover, :focus-visible) { opacity: 1; }
+.past__bin svg { width: 21px; height: 21px; stroke-width: 1.8; }
+.sure { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 24px; padding: 12px 0; font-size: 17px; line-height: 1.4; }
+.sure > div { display: flex; gap: 24px; }
+.iv__side .sure .word { text-decoration-color: currentColor; }
+.iv__side h2:focus { outline: none; }
 .past strong small { font: 500 16px/1 var(--font-text); letter-spacing: 0; }
 .slab h1.h1--iv { font-size: clamp(34px, 3.7vw, 54px); }
-.slab h1.h1--ask { max-width: 22ch; font-size: clamp(32px, 4.1vw, 60px); line-height: 1.04; }
-.iv--live .slab__pet { width: clamp(104px, 15vw, 220px) !important; }
+.slab h1.h1--ask { max-width: 30ch; font-size: clamp(28px, 3vw, 44px); line-height: 1.1; letter-spacing: -.035em; text-wrap: pretty; }
+.iv--live .slab__pet { width: clamp(104px, 11vw, 160px) !important; }
 .iv__topic { font-size: 18px; color: var(--chalk-2); }
+.iv__role { display: grid; gap: 10px; width: 100%; min-width: 0; }
+.iv__role label { font: 600 21px/1.2 var(--font-display); letter-spacing: -.02em; }
+/* What is picked is in sand wood, as in the rail: the role and the way to answer. */
+.iv__role select { --focus: var(--chalk); width: min(100%, 460px); height: 58px; padding: 0 54px 5px 20px; border: 0; border-radius: 16px; box-shadow: inset 0 -5px 0 var(--wood); font: 600 21px/1.2 var(--font-text); color: var(--rail-ink); text-overflow: ellipsis; cursor: pointer; appearance: none; background: var(--sand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='12' fill='none' stroke='%2317302f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3c2 2 4 5 7 7 2-2 5-4 7-7'/%3E%3C/svg%3E") no-repeat right 20px top 21px; }
+.pick { width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pick legend { padding: 0 0 12px; font: 600 21px/1.2 var(--font-display); letter-spacing: -.02em; }
+.pick .bit__hint { max-width: 62ch; margin-top: 12px; }
+/* The radio lies over its piece, so all of it can be pressed. */
+.pick__one { position: relative; display: flex; align-items: center; cursor: pointer; transition: transform 240ms cubic-bezier(.3, 1.6, .5, 1), background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+.pick__one input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pick__one:active { transform: translateY(3px); }
+.pick__one:has(:focus-visible) { outline: 3px solid var(--chalk); outline-offset: 4px; }
+/* Three small slates with a drawing on each. The picked one has the wooden frame. */
+.pick__ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pick__ways .pick__one { flex-direction: column; justify-content: center; gap: 6px; min-height: 128px; padding: 14px 10px 18px; border-radius: 34px; background: rgb(0 0 0 / .16); font: 600 20px/1.2 var(--font-display); letter-spacing: -.02em; text-align: center; color: var(--chalk-2); }
+.pick__ways svg.chk { width: 46px; height: 46px; stroke-width: 1.9; }
+.pick__ways .pick__one:hover { color: var(--chalk); transform: rotate(-1.2deg); }
+.pick__ways .pick__one:has(:checked) { color: var(--chalk); background: var(--board); box-shadow: inset 0 -5px 0 var(--wood), inset 0 0 0 9px var(--sand), inset 0 -16px 0 var(--sand); }
+.pick__ways .mk__ink { stroke: var(--chalk); animation: draw-in 340ms ease-in-out both; }
+/* Chalk's voice, picked while it talks. The menu opens upwards, over the slate. */
+.vox { position: relative; }
+.vox__now { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; font: 600 18px/1.4 var(--font-text); color: inherit; cursor: pointer; }
+.vox__now svg.chk { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2; }
+.vox .ctx__list { position: absolute; inset: auto auto calc(100% + 10px) 0; min-width: 200px; }
+.vox__note { max-width: 26ch; padding: 8px 14px; font-size: 15px; line-height: 1.35; }
+.call__bar .vox .ctx__list { bottom: calc(100% + 22px); box-shadow: 0 24px 60px -18px rgb(20 20 20 / .5), inset 0 0 0 2px var(--wood); }
+.iv__start { display: grid; justify-items: start; gap: 12px; width: 100%; margin-top: auto; }
+.iv__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 28px; width: 100%; margin-top: auto; }
+/* A video call: Chalk on its slate, the person's picture and words on paper, and a sand bar to act from. */
+.call { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 18px var(--gap); min-height: calc(100svh - var(--nav) - var(--top) - 40px); }
+.call__slate { grid-area: 1 / 1 / 3 / 2; min-height: 0; }
+.call__slate.slab[data-face="over"] .slab__pet { justify-self: center; width: clamp(120px, min(17vw, 26svh), 250px); }
+.call__slate .slab__say { gap: 16px; }
+.slab h1.h1--call { font-size: clamp(25px, 2.35vw, 36px); line-height: 1.12; letter-spacing: -.03em; text-wrap: pretty; }
+.call .call__you { --pad: 14px; grid-area: 1 / 2; align-self: start; display: grid; gap: 10px; margin: 0; padding-block: 14px 12px; }
+.call__you > :is(video, p) { width: 100%; height: clamp(180px, 38svh, 460px); border-radius: 4px; background: var(--sheet-ink); }
+.call__you video { display: block; object-fit: cover; transform: scaleX(-1); }
+.call__you > p { display: grid; place-items: center; padding: 20px; font-size: 18px; text-align: center; color: var(--sheet); }
+.call__you figcaption { font-size: 15px; color: var(--sheet-2); }
+.call .call__words { --pad: 24px; grid-area: 2 / 2; display: grid; align-content: start; gap: 12px; padding-block: 18px 20px; margin-bottom: 24px; }
+.call__words .trace { height: 44px; color: var(--proof); }
+.call__said { max-height: 7.2em; overflow-y: auto; font-size: 18px; line-height: 1.45; }
+.call__words .allow, .call__words .bit__hint { color: var(--sheet-2); }
+.call__words .paper { --pad: 0px; padding-block: 0; background: none; box-shadow: none; }
+.call__bar { grid-area: 3 / 1 / 4 / 3; position: sticky; z-index: 4; bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px; padding: 12px 22px; border-radius: 26px; background: var(--sand); color: var(--rail-ink); box-shadow: inset 0 -5px 0 var(--wood); --focus: var(--rail-ink); }
+.call__now, .call__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-width: 0; }
+.call__now { flex: 1 1 280px; font-size: 18px; line-height: 1.35; }
+.call__now b { display: inline-block; min-width: 1ch; font: 600 26px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.call__now .is-bad { color: #9c2b1c; }
+.call__bar .voice__clock { color: inherit; }
+.call__bar .sl-btn { height: 48px; }
 .answer { --pad: 26px; display: grid; gap: 14px; width: 100%; padding-block: 24px; }
 .answer label { font-size: 17px; font-weight: 600; }
 .answer textarea { width: 100%; min-height: 150px; padding: 0; border: 0; background: none; resize: vertical; font: 400 19px/1.55 var(--font-text); color: inherit; }
@@ -418,13 +473,35 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .answer:focus-within { box-shadow: 0 0 0 3px var(--coral), 0 34px 60px -34px rgb(20 20 20 / .5); }
 .answer__count { font-size: 16px; color: var(--sheet-2); }
 .voice { display: grid; gap: 20px; width: 100%; }
-.slab .trace { height: clamp(84px, 16vh, 150px); color: var(--chalk); }
-.voice:has(> .answer):not([data-done]) .trace { height: 56px; }
+.slab .trace { height: clamp(56px, 10vh, 92px); color: var(--chalk); }
+.voice:has(> .answer) .trace { height: 48px; }
 .voice .answer textarea { min-height: 96px; }
 .voice__clock { font-size: 18px; font-variant-numeric: tabular-nums; color: var(--chalk-2); }
 .heard { min-height: 4.4em; max-width: 60ch; font-size: clamp(20px, 1.8vw, 26px); line-height: 1.45; }
 .allow { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 14px; max-width: 74ch; font-size: 16px; line-height: 1.45; color: var(--chalk-2); cursor: pointer; }
 .allow input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--coral); }
+.slab .nums { border-color: var(--chalk-hair); }
+.slab .nums dt { color: var(--chalk-2); }
+.due { min-height: 52px; font-size: 19px; }
+.due b { display: inline-block; min-width: 1ch; font: 600 30px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+@media (max-width: 980px) { /* one column */
+  .call { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; min-height: 0; }
+  .call > * { grid-area: auto; }
+  .call { position: relative; }
+  .call .call__you, .call .call__words { grid-area: auto; }
+  .call .call__words { margin: 0; }
+  .call .call__you { order: -1; }
+  .call__you > p { height: auto; font-size: 16px; }
+  /* As in any call on a phone, the person's own picture is small and in the corner. */
+  .call .call__you:has(video) { --pad: 5px; position: absolute; z-index: 5; top: 34px; right: 34px; width: clamp(96px, 28vw, 200px); padding-block: 5px; }
+  .call__you video { height: auto; aspect-ratio: 3 / 4; }
+  .call__you:has(video) figcaption { display: none; }
+  .call__slate.slab[data-face="over"] .slab__pet { justify-self: start; width: clamp(96px, 27vw, 190px); }
+  .call__slate.slab[data-face="over"] .slab__head { min-height: 0; gap: 34px; }
+  .call__bar { bottom: calc(var(--foot) + 8px); padding: 10px 14px; border-radius: 20px; }
+  .call__acts { gap: 8px 12px; }
+  .call__bar .sl-btn { padding-inline: 14px; }
+}
 .points { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 28px; width: 100%; }
 .slab .points h1 { font-size: clamp(56px, 6.4vw, 96px); letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
 .points .chk { height: clamp(44px, 5vw, 66px); }
@@ -567,6 +644,11 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   .slab h1 { font-size: clamp(33px, 10.4vw, 52px); }
   .slab :is(h1, h2).h1--mid, .slab h1.h1--iv { font-size: clamp(28px, 8.4vw, 40px); }
   .slab h1.h1--ask { font-size: clamp(26px, 7.6vw, 38px); }
+  .pick__ways { gap: 8px; }
+  .pick__ways .pick__one { min-height: 112px; padding: 10px 4px 18px; border-radius: 26px; font-size: 16px; }
+  .pick__ways .pick__one:has(:checked) { box-shadow: inset 0 -4px 0 var(--wood), inset 0 0 0 6px var(--sand), inset 0 -12px 0 var(--sand); }
+  .pick__ways svg.chk { width: 36px; height: 36px; }
+  .iv__start .sl-btn { width: 100%; }
   .paper { --pad: 24px; padding-block: 30px; }
   .paper, .roles__list, .iv__side { margin-inline: 0; }
   .roles__list, .iv__side { padding-inline: 8px; }
@@ -596,6 +678,8 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   .sign [name="code"] { font-size: 28px; }
 }
 @media (max-width: 380px) {
+  .pick__ways { gap: 6px; }
+  .pick__ways .pick__one { font-size: 14px; letter-spacing: -.035em; }
   .places a { padding: 0 4px; font-size: 14.5px; }
   .ctx__pick .ctx__value { max-width: 9ch; }
 }

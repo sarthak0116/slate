@@ -72,7 +72,7 @@ def test_end_is_idempotent_and_feeds_memory(db: Session) -> None:
     assert interviews.end(db, user_id, first.id) == ended
     [past] = interviews.ended_for_role(db, user_id, "data_analyst")
     assert past == ended.session
-    assert domain.build_feedback(past).weak_areas == ("sql",)
+    assert domain.build_feedback(past).weak_areas == ("introduction",)
 
 
 def test_list_items(db: Session) -> None:

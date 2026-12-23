@@ -224,6 +224,18 @@ def test_upgrade_creates_targets(engine: Engine) -> None:
     }
 
 
+def test_speech_calls_keep_no_words_and_are_hidden(engine: Engine) -> None:
+    assert table_columns(engine, "speech_calls") == {
+        "id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "characters": ("integer", "NO"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+    with engine.connect() as connection:
+        hidden = text("select relrowsecurity from pg_class where relname = 'speech_calls'")
+        assert connection.execute(hidden).scalar_one() is True
+
+
 def test_upgrade_adds_link_checks_and_target_labels(engine: Engine) -> None:
     assert table_columns(engine, "link_checks") == {
         "id": ("uuid", "NO"),
@@ -411,6 +423,7 @@ def test_upgrade_creates_interviews(engine: Engine) -> None:
         "resume_id": ("uuid", "YES"),
         "coach_mode": ("text", "NO"),
         "carried_weak_areas": ("ARRAY", "NO"),
+        "plan": ("jsonb", "YES"),
         "ended_at": ("timestamp with time zone", "YES"),
         "created_at": ("timestamp with time zone", "NO"),
     }

@@ -49,12 +49,12 @@ export function ContextBar() {
   );
 }
 
-const Chevron = () => (
+export const Chevron = () => (
   <svg className="ctx__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
 );
 
-/** One of the line's menus: it grows out of its button, moves by arrow keys, and closes on Escape or a press outside. */
-function useMenu() {
+/** A menu: it grows out of its button, moves by arrow keys, and closes on Escape or a press outside. */
+export function useMenu() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);

@@ -186,6 +186,8 @@ class InterviewSession(Base):
     resume_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("resumes.id", ondelete="SET NULL"))
     coach_mode: Mapped[str] = mapped_column(Text, nullable=False)
     carried_weak_areas: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    # The questions made for its job and resume. Migration 0013.
+    plan: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -226,6 +228,21 @@ class LlmCall(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SpeechCall(Base):
+    """Words turned into sound for a person, for the daily share. The words are not kept. Migration 0014."""
+
+    __tablename__ = "speech_calls"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    characters: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

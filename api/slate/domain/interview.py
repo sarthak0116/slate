@@ -14,6 +14,7 @@ from typing import Any
 
 from slate.domain.errors import DomainError
 from slate.domain.resume import Education, Experience, ParsedResume
+from slate.domain.skills import skills_in_order
 
 _DATA = json.loads((Path(__file__).parent / "data" / "interview_questions.json").read_text("utf-8"))
 _ROLE_MODIFIERS = set("intern internship junior senior trainee graduate fresher entry level".split())
@@ -36,6 +37,7 @@ class Question:
     text: str
     topic: str
     deep_dives: tuple[DeepDive, ...] = ()
+    why: str | None = None  # what in the job or the resume it rests on, in words for the person
 
 
 def _questions(raw: list[dict[str, Any]]) -> tuple[Question, ...]:
@@ -54,7 +56,13 @@ def _questions(raw: list[dict[str, Any]]) -> tuple[Question, ...]:
 _ROLE_BANKS = {key: _questions(role["questions"]) for key, role in _DATA["roles"].items()}
 _ALIASES: dict[str, str] = {alias: key for key, role in _DATA["roles"].items() for alias in role["aliases"]}
 _GENERAL = _questions(_DATA["general"])
-_ANGLES: tuple[str, ...] = tuple(_DATA["angles"])
+# A job with no bank of its own: its planned questions, then the general ones.
+GENERAL_KEY = "general"
+INTRODUCTION = Question("Please introduce yourself, the way you would in a real interview.", "introduction")
+# How often each subject is followed up on what the person said, before the interview turns to another. The
+# first subject is the introduction.
+_FOLLOW_UPS_PER_SUBJECT = (2, 3, 2)
+QUESTIONS = sum(1 + n for n in _FOLLOW_UPS_PER_SUBJECT)
 _DEEP_DIVES = {q.text: q.deep_dives for bank in (*_ROLE_BANKS.values(), _GENERAL) for q in bank}
 
 
@@ -72,14 +80,14 @@ def resolve_role(target_role: str) -> str:
 
 
 def role_questions(role_key: str) -> tuple[Question, ...]:
-    return _ROLE_BANKS[role_key]
+    return _ROLE_BANKS.get(role_key, ())
 
 
 _STOP = set(
     "what how why when where which who would could should your you the and for with from that this "
     "have had was were are been being tell describe about time think most important part also all any "
     "each every same first more very just some their them then than they there into only such these "
-    "those does did done will can not but its our".split()
+    "those does did done will can not but its our name know like really thing things".split()
 )
 _ACTION = set(
     "built build analysed analyse analyzed analyze tested test checked check measured measure compared "
@@ -103,6 +111,36 @@ _FOLLOW_UPS = {
     "evidence": "What result would show your approach worked, and how would you check it?",
     "detail": "Why did you choose that approach, and what trade-off did you accept?",
 }
+# Asked by the rules when the answer leaves no gap to point at, or the gap was already asked about.
+_PROBES: tuple[str, ...] = (
+    "Can you give me one real example, however small?",
+    "What was your own part in that, and what did you do yourself?",
+    "What was the hardest part of that, and how did you get past it?",
+    "What would you do differently if you did it again?",
+    "How would you explain that to someone who has never done it?",
+    "If you had to start on it tomorrow, what would you do first?",
+)
+_INTRODUCTION_PROBES = (
+    "What have you done with that yourself, and what came of it?",
+    "How has that prepared you for this role?",
+)
+_OPEN_PROBES = (
+    "Tell me about one thing you have worked on. What did you do yourself, and what came of it?",
+    "Which piece of your work are you proudest of, and why?",
+)
+_BACKGROUND = set(
+    "student study studying studied degree college university school graduate graduated graduating year "
+    "engineer engineering science developer analyst work worked working job intern interned internship "
+    "experience btech bsc mba".split()
+)
+_WORK = _ACTION | set(
+    "project projects internship interned made make developed wrote led organised organized won ran "
+    "launched automated trained published volunteered".split()
+)
+_REASON_TO_APPLY = set(
+    "want role position job career goal hope interested interests passionate enjoy excited looking "
+    "opportunity join".split()
+)
 
 
 @dataclass(frozen=True)
@@ -143,22 +181,81 @@ def _anchor(answer_words: list[str]) -> str | None:
     return max(content, key=lambda w: (content.count(w), -content.index(w)))
 
 
-def _deep_dive(question: str, answer_terms: set[str]) -> str | None:
-    """The first deep dive for this question that fits what the answer said."""
-    for dive in _DEEP_DIVES.get(question, ()):
+def _deep_dive(dives: Sequence[DeepDive], answer_terms: set[str]) -> str | None:
+    """The first of the question's deep dives that fits what the answer said."""
+    for dive in dives:
         if not dive.when or dive.when & answer_terms:
             return dive.ask
     return None
 
 
-def score_answer(role_key: str, question: str, answer: str, allow_follow_up: bool = True) -> AnswerReview:
+def _score_introduction(answer: str) -> AnswerReview:
+    """Score 1-5: one point, and one for each thing an introduction needs. A word check, like score_answer."""
+    words = _words(answer)
+    terms = set(words)
+    n = len(words)
+    background = bool(terms & _BACKGROUND)
+    work = bool(terms & _WORK)
+    reason = bool(terms & _REASON_TO_APPLY)
+    detailed = n >= 45
+    reasons = (
+        f"Long enough to assess ({n} words)." if n >= 8 else f"Too short to assess ({n} words, 8 needed).",
+        "Says what you study or do." if background else "Does not say what you study or do.",
+        "Names something you have done." if work else "Names no project or work of your own.",
+        "Says why you want this." if reason else "Gives no reason for wanting this role.",
+        f"Detailed ({n} words)." if detailed else "Brief: under 45 words, so there is little to ask about.",
+    )
+    improvements = [
+        tip
+        for missing, tip in (
+            (not background, "Start with who you are now: what you study or do, and where."),
+            (not work, "Name one piece of work of your own, and what came of it."),
+            (not reason, "End with why you want this role."),
+            (not detailed, "Aim for about a minute: who you are, what you have done and why you are here."),
+        )
+        if missing
+    ] or ["Keep this order: who you are, what you have done, and why you want this role."]
+    strengths = [
+        strength
+        for met, strength in (
+            (background, "Said who you are."),
+            (work, "Named work of your own."),
+            (reason, "Said why you want the role."),
+        )
+        if met and n >= 8
+    ]
+    score = 1 if n < 8 else 1 + sum((background, work, reason, detailed))
+    feedback = (
+        "The introduction is too short to assess."
+        if n < 8
+        else "The introduction says who you are, what you have done and why you want the role."
+        if score == 5
+        else "The introduction leaves out something that an interviewer listens for."
+    )
+    return AnswerReview(score, reasons, feedback, tuple(strengths), tuple(improvements), None)
+
+
+def score_answer(
+    role_key: str,
+    question: str,
+    answer: str,
+    allow_follow_up: bool = True,
+    deep_dives: Sequence[DeepDive] | None = None,
+    context: str = "",
+) -> AnswerReview:
     """Score 1-5 against a fixed rubric. A 5 needs every criterion at full strength: at least three
     question terms (or all of them), two distinct actions, a measured number and an outcome word, and
-    45+ words that state the reasoning or trade-off. It is a word check, not a judgement of depth."""
+    45+ words that state the reasoning or trade-off. It is a word check, not a judgement of depth.
+
+    context: what was said before on the subject, whose words also count as the question's. A follow-up
+    such as "And who used it?" has almost none of its own."""
+    if question == INTRODUCTION.text:
+        return _score_introduction(answer)
     words = _words(answer)
     answer_terms = set(words)
     question_terms = {w for w in _words(question) if len(w) > 2 and w not in _STOP}
-    matched = sorted(question_terms & answer_terms)
+    said_before = {w for w in _words(context) if len(w) > 2 and w not in _STOP}
+    matched = sorted(question_terms & answer_terms) or sorted(said_before & answer_terms)
     has_action = bool(answer_terms & _ACTION)
     has_number = bool(re.search(r"\b\d+(?:\.\d+)?%?", answer))
     has_evidence = bool(answer_terms & _EVIDENCE) or has_number
@@ -239,7 +336,9 @@ def score_answer(role_key: str, question: str, answer: str, allow_follow_up: boo
     follow_up = None
     if allow_follow_up and score >= 3 and has_evidence:
         # Backed up with an action and evidence, so there is no gap to point at but detail: go deeper.
-        follow_up = _deep_dive(question, answer_terms)
+        follow_up = _deep_dive(
+            _DEEP_DIVES.get(question, ()) if deep_dives is None else deep_dives, answer_terms
+        )
     if allow_follow_up and follow_up is None and gap is not None and anchor is not None:
         follow_up = f'You mentioned "{anchor}". {_FOLLOW_UPS[gap]}'
     return AnswerReview(score, reasons, feedback, tuple(strengths), tuple(improvements), follow_up)
@@ -332,6 +431,7 @@ def estimate_delivery(metrics: DeliveryMetrics, answer_words: int) -> DeliveryEs
 
 
 COACH_MODE = "deterministic_fallback"
+MIXED_COACH = "mixed"  # the model wrote some of the questions; the scoring is still the rules'
 _MODES = ("text", "voice")
 _MAX_ANSWER_CHARS = 20_000
 _MAX_CARRIED = 5
@@ -359,6 +459,11 @@ class Session:
     turns: tuple[Turn, ...]
     ended: bool = False
     coach_mode: str = COACH_MODE
+    # Questions made for this job and this resume when the interview started. They come first.
+    plan: tuple[Question, ...] = ()
+
+    def planned(self, text: str) -> Question | None:
+        return next((q for q in self.plan if q.text == text), None)
 
 
 @dataclass(frozen=True)
@@ -374,48 +479,54 @@ class Feedback:
 
 
 def _next_question(
-    role_key: str, carried: tuple[str, ...], asked: set[str], past: Sequence[str] = ()
+    role_key: str,
+    carried: tuple[str, ...],
+    asked: set[str],
+    past: Sequence[str] = (),
+    plan: tuple[Question, ...] = (),
 ) -> Question:
-    """Earlier weak areas first, then the role bank, then general questions, then varied scenarios.
-    Questions from `past` interviews (oldest first) wait until every new one is used, then the one asked
-    longest ago comes first."""
+    """The questions planned for this job first. Then earlier weak areas, then the role bank, then
+    general questions. Questions from `past` interviews (oldest first) wait until every new one is used,
+    then the one asked longest ago comes first."""
     last_asked = {text: i for i, text in enumerate(past)}
-    pool = sorted(_ROLE_BANKS[role_key] + _GENERAL, key=lambda q: last_asked.get(q.text, -1))
-    for area in carried:
-        for q in pool:
-            if q.topic == area and q.text not in asked:
+    bank = role_questions(role_key)
+    pool = sorted(plan + bank + _GENERAL, key=lambda q: last_asked.get(q.text, -1))
+    for group in ([q for q in plan if q.text not in last_asked], pool):
+        for area in carried:
+            for q in group:
+                if q.topic == area and q.text not in asked:
+                    return q
+        for q in group:
+            if q.text not in asked:
                 return q
-    for q in pool:
-        if q.text not in asked:
-            return q
-    bank = _ROLE_BANKS[role_key]
-    i = 0
-    while True:
-        base = bank[(i // len(_ANGLES)) % len(bank)]
-        cycle = i // (len(_ANGLES) * len(bank))
-        text = f"{_ANGLES[i % len(_ANGLES)]} {base.text}" + (f" (variation {cycle + 1})" if cycle else "")
-        if text not in asked:
-            return Question(text, base.topic)
-        i += 1
+    raise AssertionError("an interview has fewer subjects than there are general questions")
 
 
 def start_session(
-    target_role: str, mode: str, past_weak_areas: Sequence[str] = (), past_questions: Sequence[str] = ()
+    target_role: str,
+    mode: str,
+    past_weak_areas: Sequence[str] = (),
+    *,
+    plan: tuple[Question, ...] = (),
+    role_key: str | None = None,
+    coach_mode: str = COACH_MODE,
 ) -> Session:
     """past_weak_areas: weak areas from earlier sessions for the same role key.
-    past_questions: questions this person answered in other sessions for it, oldest first."""
-    role_key = resolve_role(target_role)
+    plan: questions made for this job and resume. role_key: the question bank, when the role is a job's
+    title rather than the name of a bank."""
+    role_key = role_key or resolve_role(target_role)
     if mode not in _MODES:
         raise InterviewError("invalid_mode", "Interview mode must be text or voice.")
     cleaned = (area.strip().lower() for area in past_weak_areas)
     carried = tuple(dict.fromkeys(area for area in cleaned if area))[:_MAX_CARRIED]
-    first = _next_question(role_key, carried, set(), past_questions)
     return Session(
         role=target_role.strip(),
         role_key=role_key,
         mode=mode,
         carried_weak_areas=carried,
-        turns=(Turn(first.text, first.topic, is_follow_up=False),),
+        turns=(Turn(INTRODUCTION.text, INTRODUCTION.topic, is_follow_up=False),),
+        coach_mode=coach_mode,
+        plan=plan,
     )
 
 
@@ -424,9 +535,48 @@ def current_turn(session: Session) -> Turn | None:
     return None if session.ended or last.answer is not None else last
 
 
+def subject(session: Session) -> tuple[Turn, ...]:
+    """The turns on the subject at hand: its question and the follow-ups so far."""
+    start = max(i for i, t in enumerate(session.turns) if not t.is_follow_up)
+    return session.turns[start:]
+
+
+def follow_up_is_next(session: Session) -> bool:
+    """Whether the answer to the pending question is followed up, rather than left for another subject."""
+    if len(session.turns) >= QUESTIONS:
+        return False
+    subjects = sum(not t.is_follow_up for t in session.turns)
+    allowed = _FOLLOW_UPS_PER_SUBJECT[min(subjects, len(_FOLLOW_UPS_PER_SUBJECT)) - 1]
+    return len(subject(session)) - 1 < allowed
+
+
+def _follow_up_by_rules(session: Session, answer: str, review: AnswerReview) -> str:
+    """A follow-up on the answer for when the model has written none. Never one asked before."""
+    asked = {t.question for t in session.turns}
+    introducing = subject(session)[0].question == INTRODUCTION.text
+    if not introducing and review.follow_up is not None and review.follow_up not in asked:
+        return review.follow_up
+    words = _words(answer)
+    skills = skills_in_order(answer)
+    anchor = skills[0] if skills else None if introducing or len(words) < 8 else _anchor(words)
+    # "That" is the skill named; with none, the introduction leaves nothing for "that" to mean.
+    probes = _PROBES if not introducing else (_INTRODUCTION_PROBES if skills else _OPEN_PROBES)
+    probe = next(p for p in probes if not any(q.endswith(p) for q in asked))
+    return probe if anchor is None else f'You mentioned "{anchor}". {probe}'
+
+
 def answer_question(
-    session: Session, text: str, delivery_metrics: object = None, past_questions: Sequence[str] = ()
+    session: Session,
+    text: str,
+    delivery_metrics: object = None,
+    past_questions: Sequence[str] = (),
+    follow_up: str | None = None,
 ) -> Session:
+    """Score the answer and put the next question, or end after the last one.
+
+    past_questions: questions this person answered in other sessions for the role, oldest first.
+    follow_up: a question the model wrote from this answer. Used only when a follow-up is next and it was
+    not asked before; otherwise the rules write one."""
     turn = current_turn(session)
     if turn is None:
         raise InterviewError("interview_ended", "This interview has ended.")
@@ -437,24 +587,51 @@ def answer_question(
         raise InterviewError("answer_too_long", f"Answers are limited to {_MAX_ANSWER_CHARS} characters.")
     metrics = delivery = None
     if delivery_metrics is not None:
-        if session.mode != "voice":
-            raise InterviewError(
-                "invalid_delivery_metrics", "Delivery metrics are only accepted in voice mode."
-            )
         metrics = parse_delivery_metrics(delivery_metrics)
         delivery = estimate_delivery(metrics, len(_words(answer)))
 
-    review = score_answer(session.role_key, turn.question, answer, allow_follow_up=not turn.is_follow_up)
+    said = subject(session)
+    planned = session.planned(said[0].question)
     asked = {t.question for t in session.turns}
-    if review.follow_up in asked:
-        review = replace(review, follow_up=None)
+    dives = planned.deep_dives if planned else _DEEP_DIVES.get(said[0].question, ())
+    followed = follow_up_is_next(session)
+    review = score_answer(
+        session.role_key,
+        turn.question,
+        answer,
+        allow_follow_up=followed,
+        deep_dives=[d for d in dives if d.ask not in asked],
+        context=" ".join(f"{t.question} {t.answer}" for t in said[:-1]),
+    )
+    if followed:
+        written = follow_up if follow_up and follow_up not in asked else None
+        review = replace(review, follow_up=written or _follow_up_by_rules(session, answer, review))
     answered = Turn(turn.question, turn.topic, turn.is_follow_up, answer, review, metrics, delivery)
+    nxt: tuple[Turn, ...] = ()
     if review.follow_up is not None:
-        nxt = Turn(review.follow_up, turn.topic, is_follow_up=True)
-    else:
-        q = _next_question(session.role_key, session.carried_weak_areas, asked, past_questions)
-        nxt = Turn(q.text, q.topic, is_follow_up=False)
-    return replace(session, turns=(*session.turns[:-1], answered, nxt))
+        nxt = (Turn(review.follow_up, turn.topic, is_follow_up=True),)
+    elif len(session.turns) < QUESTIONS:
+        q = _next_question(session.role_key, session.carried_weak_areas, asked, past_questions, session.plan)
+        nxt = (Turn(q.text, q.topic, is_follow_up=False),)
+    # One spoken answer makes it a voice interview, however it was started.
+    mode = session.mode if metrics is None else "voice"
+    return replace(session, mode=mode, turns=(*session.turns[:-1], answered, *nxt), ended=not nxt)
+
+
+def spoken_words(session: Session, position: int, part: str) -> str | None:
+    """What Chalk says aloud: a question, the same on a video call, or a review. None when it is not there."""
+    if not 0 <= position < len(session.turns):
+        return None
+    turn = session.turns[position]
+    if part == "review":
+        if turn.review is None:
+            return None
+        return (
+            f"{turn.review.score} out of 5. {turn.review.feedback} Next time: {turn.review.improvements[0]}"
+        )
+    if part == "question" or (position > 0 and turn.is_follow_up):
+        return turn.question
+    return ("Thank you. " if position else "Hello, I am Slate. Let us start. ") + turn.question
 
 
 def end_session(session: Session) -> Session:
@@ -483,6 +660,7 @@ def build_feedback(session: Session) -> Feedback:
         improvements=tuple(dict.fromkeys(improvements))[:8],
         answer_reviews=tuple(t for t, _ in reviewed),
         carried_weak_areas=carried,
+        coach_mode=session.coach_mode,
     )
 
 

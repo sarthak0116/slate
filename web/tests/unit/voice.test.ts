@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, countFillers, countWords, detectPitch, exampleFrames, measure, rms, speechSpan, traceBars, type Frame } from "@/lib/voice";
+import { clock, countFillers, countWords, detectPitch, exampleFrames, measure, rms, sendsIn, speechSpan, traceBars, type Frame } from "@/lib/voice";
 
 /** 50 ms frames: `pattern` is a string of "x" (speech) and "." (silence), one a frame. */
 const frames = (pattern: string, loud = 0.2, room = 0.002): Frame[] =>
@@ -78,4 +78,34 @@ it("the example answer reads as speech with pauses", () => {
   const span = speechSpan(exampleFrames())!;
   expect(span.pauseRatio).toBeGreaterThan(0.1);
   expect(span.pauseRatio).toBeLessThan(0.45);
+});
+
+describe("when a hands-free answer sends itself", () => {
+  const second = 20; // frames
+  const said = "x".repeat(2 * second);
+  const quiet = (s: number) => ".".repeat(s * second);
+
+  it("waits through a pause to think", () => {
+    expect(sendsIn(frames(said + quiet(3)))).toBeNull();
+  });
+
+  it("counts down after four quiet seconds, and is due after eight", () => {
+    expect(sendsIn(frames(said + quiet(5)))).toBe(3);
+    expect(sendsIn(frames(said + quiet(8)))).toBe(0);
+  });
+
+  it("stops counting when the person goes on", () => {
+    expect(sendsIn(frames(said + quiet(6) + "xx"))).toBeNull();
+  });
+
+  it("never sends before anything was said", () => {
+    expect(sendsIn(frames(quiet(20)))).toBeNull();
+    expect(sendsIn([])).toBeNull();
+  });
+
+  it("holds when told not yet, until the person has spoken again", () => {
+    const held = 7000;
+    expect(sendsIn(frames(said + quiet(9)), held)).toBeNull();
+    expect(sendsIn(frames(said + quiet(6) + said + quiet(8)), held)).toBe(0);
+  });
 });

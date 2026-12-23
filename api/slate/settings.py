@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     gemini_model: str = DEFAULT_GEMINI_MODEL
     # Resume extraction is a small task: the lite model answers in seconds where the full one queues.
     gemini_resume_model: str = "gemini-3.5-flash-lite"
+    # Chalk's natural voices, as "Name:voice ID, Name:voice ID"; the first is used until another is picked.
+    # Without both a key and a voice, the browser's own voice reads.
+    elevenlabs_api_key: SecretStr | None = None
+    elevenlabs_voices: str = ""
+    elevenlabs_model: str = "eleven_v3"
     # Adzuna India job search, read only by the refresh job. Without them Adzuna is skipped.
     adzuna_app_id: str | None = None
     adzuna_app_key: SecretStr | None = None

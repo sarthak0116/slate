@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, apiFetch } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { findNatural, useAloud, type Sound } from "@/lib/aloud";
+import { ApiError, apiBlob, apiFetch } from "@/lib/api";
 import {
   answeredTurns,
   topicName,
@@ -10,19 +12,26 @@ import {
   type InterviewFeedback,
   type InterviewSession,
   type InterviewTurn,
+  type Way,
 } from "@/lib/interview";
 import type { DeliveryMetrics } from "@/lib/voice";
-import { scoreMood } from "@/lib/chalk";
+import { scoreMood, useChalkMood } from "@/lib/chalk";
+import { useCamera } from "@/lib/useCamera";
+import type { Talk } from "@/lib/useSpokenTurn";
+import { Marked } from "../../Marks";
+import { VoicePick } from "../../voice/VoicePick";
 import { Cross, Rule, Tally, Tick } from "../Chalked";
 import { Slate } from "../Slate";
 import { InterviewSkeleton } from "./InterviewPlace";
 import { SpokenAnswer, TypedAnswer } from "./Answer";
+import { Call } from "./Call";
+import { ConfirmDelete } from "./ConfirmDelete";
 
-const RULES_NOTE = "Scored by fixed rules. They check what an answer contains, not how deep or how true it is.";
+const WAYS: [Way, string][] = [["call", "Video call"], ["voice", "Out loud"], ["text", "In writing"]];
 const JSON_POST = { method: "POST", headers: { "content-type": "application/json" } };
 
 /** One session: a question, the answer, its review, then the next question. Ended, it is the feedback. */
-export function Session({ id, token, initial }: { id: string; token: string; initial: InterviewSession | null }) {
+export function Session({ id, token, initial, call }: { id: string; token: string; initial: InterviewSession | null; call: boolean }) {
   const [session, setSession] = useState<InterviewSession | null>(initial);
   const [feedback, setFeedback] = useState<InterviewFeedback | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -31,6 +40,12 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
   // The turn whose review is on the desk; null while a question is.
   const [reviewing, setReviewing] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [talk, setTalk] = useState<Talk>({ allowed: false, handsFree: false });
+  const [picked, setPicked] = useState<Way | null>(null); // how to answer, once it is changed here
+  const camera = useCamera();
+  useEffect(() => {
+    void findNatural(token);
+  }, [token]);
   const head = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -93,14 +108,22 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
       />
     );
   }
-  if (!session || (session.ended && !feedback)) return <InterviewSkeleton />;
-  if (feedback) return <Feedback session={session} feedback={feedback} head={head} />;
+  // The last answer ends the interview, and its review is still on the desk.
+  if (!session || (session.ended && !feedback && reviewing === null)) return <InterviewSkeleton />;
+  if (feedback) return <Feedback session={session} feedback={feedback} head={head} token={token} />;
 
-  const question = session.currentQuestion!;
+  const question = session.currentQuestion;
+  const way = picked ?? (call ? "call" : session.mode);
+  const onCall = way === "call";
   const past = answeredTurns(session);
   const reviewed = reviewing === null ? null : session.turns[reviewing];
 
+  const hangUp = async () => {
+    await end();
+    camera.stop();
+  };
   const send = async (answer: string, deliveryMetrics: DeliveryMetrics | null) => {
+    if (!question) return;
     setBusy(true);
     setError(null);
     try {
@@ -109,8 +132,11 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
         body: JSON.stringify({ answer, position: question.position, deliveryMetrics }),
       });
       moved.current = true;
-      setSession(next);
-      setReviewing(question.position);
+      if (onCall && next.ended) await hangUp();
+      else {
+        setSession(next);
+        if (!onCall) setReviewing(question.position); // on a call, the scores wait until it has ended
+      }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Slate couldn't score that answer. It is still here: try again.");
       if (e instanceof ApiError && e.code === "turn_answered") setAttempt((n) => n + 1); // answered in another tab
@@ -123,7 +149,7 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
     setError(null);
     moved.current = true;
     try {
-      await end();
+      await hangUp();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Slate couldn't end the interview. Try again.");
     } finally {
@@ -132,7 +158,17 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
   };
 
   const leave = <button type="button" className="word" onClick={finish} disabled={busy}>End interview</button>;
+  const speak = (position: number, part: "question" | "call" | "review"): Sound => (voice) =>
+    apiBlob(`/v1/interview/${id}/speech`, token, { ...JSON_POST, body: JSON.stringify({ position, part, voice }) });
   const trouble = error && <p className="is-bad" role="alert">{error}</p>;
+
+  const next = () => (question ? setReviewing(null) : void finish());
+
+  if (onCall && question) {
+    return (
+      <Call role={session.role} question={question} count={session.questionCount} sound={speak(question.position, "call")} talk={talk} onTalk={setTalk} camera={camera} busy={busy} error={error} onSend={send} onEnd={finish} head={head} />
+    );
+  }
 
   if (reviewed) {
     const { score, feedback: said, improvements } = reviewed.review!;
@@ -153,6 +189,9 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
             </>
           }
         >
+          {talk.handsFree && !busy && (
+            <GoOn say={`${score} out of 5. ${said} Next time: ${improvements[0]}`} sound={speak(reviewed.position, "review")} last={!question} onNext={next} />
+          )}
           <Reasons turn={reviewed} />
           <Rule />
           <section className="bit">
@@ -162,12 +201,12 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
           </section>
           {trouble}
           <div className="slab__row">
-            <button type="button" className="sl-btn" onClick={() => setReviewing(null)} disabled={busy}>
-              {question.isFollowUp ? "Answer the follow-up" : "Next question"}
+            <button type="button" className="sl-btn" onClick={next} disabled={busy}>
+              {!question ? "See your result" : question.isFollowUp ? "Answer the follow-up" : "Next question"}
             </button>
-            {leave}
+            {question && leave}
           </div>
-          <p className="bit__hint">{RULES_NOTE}</p>
+          <p className="bit__hint">Scored by fixed rules.</p>
         </Slate>
         <div className="iv__side">
           <article className="paper told" aria-label="Your answer">
@@ -182,7 +221,7 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
     );
   }
 
-  const Answer = session.mode === "voice" ? SpokenAnswer : TypedAnswer;
+  if (!question) return <InterviewSkeleton />;
   return (
     <div className="iv iv--live" key={step}>
       <Slate
@@ -192,24 +231,84 @@ export function Session({ id, token, initial }: { id: string; token: string; ini
         say={
           <>
             <p className="iv__topic">
-              Question {question.position + 1}, {topicName(question.topic)}
+              Question {question.position + 1} of {session.questionCount}, {topicName(question.topic)}
               {question.isFollowUp && ", a follow-up"}
               {session.carriedWeakAreas.includes(question.topic) && ", a weak spot from last time"}
+              {question.why && `. ${question.why}`}
             </p>
             <h1 className="h1--ask" ref={head} tabIndex={-1}>{question.question}</h1>
           </>
         }
       >
-        <Answer key={question.position} busy={busy} onSend={send} />
+        {way === "voice" ? (
+          <SpokenAnswer key={question.position} busy={busy} onSend={send} question={question.question} sound={speak(question.position, "question")} talk={talk} onTalk={setTalk} />
+        ) : (
+          <TypedAnswer key={question.position} busy={busy} onSend={send} />
+        )}
         {trouble}
-        {leave}
+        <div className="iv__foot" data-still>
+          <div className="words" role="group" aria-label="How to answer">
+            {WAYS.map(([w, label]) => (
+              <button key={w} type="button" className="word" aria-pressed={w === way} onClick={() => setPicked(w)} disabled={busy}>
+                {w === way ? <Marked by="circle">{label}</Marked> : label}
+              </button>
+            ))}
+          </div>
+          {leave}
+        </div>
       </Slate>
       {past.length > 0 && (
-        <section className="iv__side" aria-labelledby="sofar-h">
-          <h2 id="sofar-h">So far</h2>
+        <div className="iv__side">
+          <h2>So far</h2>
           <Turns turns={past} />
-        </section>
+        </div>
       )}
+    </div>
+  );
+}
+
+const STAY_S = 6;
+
+/** Hands-free: the review is read aloud, then the next question comes by itself unless the person stays. */
+function GoOn({ say, sound, last, onNext }: { say: string; sound: Sound; last: boolean; onNext: () => void }) {
+  const aloud = useAloud();
+  const { reader } = aloud;
+  const [after, setLeft] = useState<number | null>(null);
+  const left = after ?? (reader ? null : 2 * STAY_S); // with nobody reading, longer to read it
+  const [stay, setStay] = useState(false);
+  useChalkMood(aloud.speaking ? "speaking" : null);
+
+  const read = useEffectEvent(() => aloud.say(say, () => setLeft(STAY_S), sound));
+  useEffect(() => {
+    if (!reader) return;
+    const breath = setTimeout(read, 400);
+    return () => clearTimeout(breath);
+  }, [reader]);
+
+  const next = useEffectEvent(onNext);
+  useEffect(() => {
+    if (left === null || stay) return;
+    const timer = setTimeout(() => (left > 1 ? setLeft(left - 1) : next()), 1000);
+    return () => clearTimeout(timer);
+  }, [left, stay]);
+
+  if (stay) return null;
+  return (
+    <div className="slab__row due" role="status">
+      <p>
+        {left === null ? (last ? "Your result comes after this." : "The next question comes after this.") : <>{last ? "Your result" : "Next question"} in <b aria-hidden="true">{left}</b><span className="sr-only">a few seconds</span></>}
+      </p>
+      <button
+        type="button"
+        className="sl-btn sl-btn--line"
+        onClick={() => {
+          aloud.hush();
+          setStay(true);
+        }}
+      >
+        Stay here
+      </button>
+      <VoicePick aloud={aloud} />
     </div>
   );
 }
@@ -267,11 +366,14 @@ function Turns({ turns }: { turns: InterviewTurn[] }) {
   );
 }
 
-function Feedback({ session, feedback: f, head }: {
+function Feedback({ session, feedback: f, head, token }: {
   session: InterviewSession;
   feedback: InterviewFeedback;
   head: React.RefObject<HTMLHeadingElement | null>;
+  token: string;
 }) {
+  const router = useRouter();
+  const [asking, setAsking] = useState(false);
   const none = f.reviews.length === 0;
   const points = (title: string, items: string[]) =>
     items.length > 0 && (
@@ -308,13 +410,22 @@ function Feedback({ session, feedback: f, head }: {
             <ul className="words said">{f.weakAreas.map((w) => <li key={w}>{topicName(w)}</li>)}</ul>
           </section>
         )}
-        {!none && points("Work on", f.improvements)}
+        {!none && points("Work on", f.improvements.filter((i) => !i.startsWith("Keep practising")))}
         {!none && points("What worked", f.strengths)}
-        <div className="slab__row">
-          <Link className="sl-btn" href="/app/interview">Practise again</Link>
-          <Link className="word" href="/app/interview">All sessions</Link>
-        </div>
-        {!none && <p className="bit__hint">{RULES_NOTE}</p>}
+        {asking ? (
+          <ConfirmDelete id={session.id} token={token} onKeep={() => setAsking(false)} onDeleted={() => router.replace("/app/interview")} />
+        ) : (
+          <div className="slab__row">
+            <Link className="sl-btn" href="/app/interview">Practise again</Link>
+            <button type="button" className="word" onClick={() => setAsking(true)}>Delete session</button>
+          </div>
+        )}
+        {!none && (
+          <p className="bit__hint">
+            Scored by fixed rules. They check what an answer contains, not how deep or how true it is.
+            {session.coachMode === "mixed" && " Google’s Gemini wrote some of the questions."}
+          </p>
+        )}
       </Slate>
       {!none && (
         <section className="iv__side" aria-labelledby="answers-h">

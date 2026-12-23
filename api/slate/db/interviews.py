@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
@@ -50,6 +51,16 @@ def create(
         resume_id=resume_id,
         coach_mode=interview.coach_mode,
         carried_weak_areas=list(interview.carried_weak_areas),
+        plan=[
+            {
+                "text": q.text,
+                "topic": q.topic,
+                "why": q.why,
+                "deep_dives": [{"ask": d.ask, "when": sorted(d.when)} for d in q.deep_dives],
+            }
+            for q in interview.plan
+        ]
+        or None,
     )
     session.add(row)
     session.flush()
@@ -134,11 +145,11 @@ def list_for_user(session: Session, user_id: uuid.UUID) -> list[InterviewListIte
 def record_answer(
     session: Session, user_id: uuid.UUID, interview_id: uuid.UUID, answered: domain.Session
 ) -> StoredInterview:
-    """Store the result of domain.answer_question: the newly answered turn and the next pending one.
+    """Store the result of domain.answer_question: the newly answered turn, and the next one or the end.
 
     Only a pending turn is written, so an answered turn is never overwritten. Call lock_user first.
     """
-    position = len(answered.turns) - 2
+    position = len(answered.turns) - (1 if answered.ended else 2)
     turn = answered.turns[position]
     assert turn.review is not None
     owned = select(InterviewSession.id).where(
@@ -157,7 +168,12 @@ def record_answer(
     assert isinstance(result, CursorResult)
     if result.rowcount != 1:
         raise TurnNotPending()
-    session.add(_turn_row(interview_id, position + 1, answered.turns[-1]))
+    values: dict[str, Any] = {"mode": answered.mode, "coach_mode": answered.coach_mode}
+    if answered.ended:
+        values["ended_at"] = func.now()
+    else:
+        session.add(_turn_row(interview_id, position + 1, answered.turns[-1]))
+    session.execute(update(InterviewSession).where(InterviewSession.id.in_(owned)).values(values))
     session.flush()
     stored = get(session, user_id, interview_id)
     assert stored is not None
@@ -176,6 +192,16 @@ def end(session: Session, user_id: uuid.UUID, interview_id: uuid.UUID) -> Stored
         .values(ended_at=func.now())
     )
     return get(session, user_id, interview_id)
+
+
+def delete(session: Session, user_id: uuid.UUID, interview_id: uuid.UUID) -> bool:
+    """Delete the interview with its answers and scores. False when the person has no such interview."""
+    result = session.execute(
+        sql_delete(InterviewSession)
+        .where(InterviewSession.id == interview_id, InterviewSession.user_id == user_id)
+        .returning(InterviewSession.id)
+    )
+    return result.first() is not None
 
 
 def _answer_values(turn: domain.Turn) -> dict[str, Any]:
@@ -230,10 +256,16 @@ def _load(session: Session, rows: Sequence[InterviewSession]) -> list[StoredInte
                 turns=tuple(turns[row.id]),
                 ended=row.ended_at is not None,
                 coach_mode=row.coach_mode,
+                plan=tuple(_planned(q) for q in row.plan or ()),
             ),
         )
         for row in rows
     ]
+
+
+def _planned(data: dict[str, Any]) -> domain.Question:
+    dives = tuple(domain.DeepDive(d["ask"], frozenset(d["when"])) for d in data["deep_dives"])
+    return domain.Question(data["text"], data["topic"], dives, data["why"])
 
 
 def _turn(row: InterviewTurn) -> domain.Turn:

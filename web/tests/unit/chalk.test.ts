@@ -3,8 +3,8 @@ import { actorFor, matchMood, readStyle, scoreMood, type Mood } from "@/lib/chal
 
 describe("actorFor", () => {
   it("keeps the mixed style gentle with bad news", () => {
-    const moods: Mood[] = ["idle", "reading", "backed", "missing", "listening", "waiting"];
-    expect(moods.map((m) => actorFor("mix", m))).toEqual(["playful", "playful", "playful", "calm", "calm", "calm"]);
+    const moods: Mood[] = ["idle", "reading", "backed", "missing", "listening", "waiting", "speaking"];
+    expect(moods.map((m) => actorFor("mix", m))).toEqual(["playful", "playful", "playful", "calm", "calm", "calm", "calm"]);
   });
   it("lets a picked style act every mood", () => {
     expect(actorFor("cheeky", "missing")).toBe("cheeky");

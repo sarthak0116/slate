@@ -17,6 +17,7 @@ const Eye = ({ x, y, r = 6.5 }: { x: number; y: number; r?: number }) => <circle
 const Shut = ({ x, y, up = false }: { x: number; y: number; up?: boolean }) => <Line d={`M${x - 7} ${y}q7 ${up ? -8 : 6} 14 0`} w={4.2} />;
 const Bars = () =>
   [5, 10, 13, 9, 5].map((h, i) => <rect key={i} className="chalk__bar" x={37.5 + i * 10} y={74 - h} width={5} height={2 * h} rx={2.5} fill="var(--chalk)" />);
+const Mouth = ({ x = 60, y, rx, ry }: { x?: number; y: number; rx: number; ry: number }) => <ellipse className="chalk__mouth" cx={x} cy={y} rx={rx} ry={ry} fill="var(--chalk)" />;
 const Scan = ({ children }: { children: ReactNode }) => <g className="chalk__scan">{children}</g>;
 
 export const FACES: Record<Actor, Record<Mood, ReactNode>> = {
@@ -26,6 +27,7 @@ export const FACES: Record<Actor, Record<Mood, ReactNode>> = {
     backed: <><Eye x={43} y={46} /><Eye x={77} y={46} /><Line d="M49 70l8 9 16-18" w={6.5} /></>,
     missing: <><Line d="M38 43l10-3M82 43l-10-3" w={3.6} /><Eye x={44} y={55} /><Eye x={76} y={55} /><Line d="M51 76h18" coral /></>,
     listening: <><Eye x={44} y={44} /><Eye x={76} y={44} /><Bars /></>,
+    speaking: <><Eye x={44} y={50} /><Eye x={76} y={50} /><Mouth y={74} rx={10} ry={8} /></>,
     waiting: <><Shut x={44} y={56} /><Shut x={76} y={56} /><Line d="M54 74q6 4 12 0" w={4} /></>,
     happy: <><Shut x={44} y={54} up /><Shut x={76} y={54} up /><Line d="M46 69q14 17 28 0" w={5} /></>,
     held: <><Eye x={44} y={50} r={8} /><Eye x={76} y={50} r={8} /><circle cx={60} cy={75} r={4.5} fill="var(--chalk)" /></>,
@@ -36,6 +38,7 @@ export const FACES: Record<Actor, Record<Mood, ReactNode>> = {
     backed: <><Shut x={43} y={48} up /><Shut x={77} y={48} up /><Line d="M46 69l10 11 20-23" w={7.5} /></>,
     missing: <><Line d="M36 38l10-4M84 38l-10-4" w={3.6} /><Eye x={43} y={52} r={8.5} /><Eye x={77} y={52} r={8.5} /><ellipse cx={60} cy={77} rx={6} ry={8} fill="none" stroke="var(--coral)" strokeWidth={4.5} /></>,
     listening: <><Shut x={43} y={45} up /><Shut x={77} y={45} up /><Bars /></>,
+    speaking: <><Eye x={43} y={48} r={8} /><Eye x={77} y={48} r={8} /><Mouth y={74} rx={13} ry={10} /></>,
     waiting: <><Eye x={43} y={50} r={8} /><Eye x={77} y={50} r={8} /><Line d="M47 75q4-6 8 0t8 0t8 0" w={4} /></>,
     happy: <><Shut x={43} y={50} up /><Shut x={77} y={50} up /><path d="M42 64h36q-3 22-18 22t-18-22z" fill="var(--chalk)" /><Line d="M28 62l4-5M34 63l4-5M82 63l4-5M88 62l4-5" w={2.6} /></>,
     held: <><Line d="M37 33l9-4M83 33l-9-4" w={3.6} /><Eye x={43} y={50} r={10} /><Eye x={77} y={50} r={10} /><ellipse cx={60} cy={77} rx={6} ry={7.5} fill="var(--chalk)" /></>,
@@ -46,6 +49,7 @@ export const FACES: Record<Actor, Record<Mood, ReactNode>> = {
     backed: <><Eye x={43} y={47} /><Line d="M70 47h14" w={4.6} /><Line d="M47 70l9 9 19-19" w={6.8} /></>,
     missing: <><Line d="M36 45h16" w={3.8} /><Line d="M69 38q8-6 15-1" w={3.8} /><Eye x={50} y={54} r={6} /><Eye x={83} y={54} r={6} /><Line d="M50 77q10-7 21-1" w={4.8} coral /></>,
     listening: <><Line d="M69 34q8-5 15-1" w={3.6} /><Eye x={44} y={46} /><Eye x={76} y={45} /><Bars /></>,
+    speaking: <><Line d="M69 37q8-6 15-1" w={3.8} /><Eye x={44} y={51} /><Eye x={76} y={50} /><Mouth x={63} y={74} rx={11} ry={8} /></>,
     waiting: <><Line d="M37 52h14M69 52h14" w={5} /><Line d="M50 74h17" w={4.6} /></>,
     happy: <><Shut x={43} y={51} up /><Eye x={77} y={50} r={7.5} /><Line d="M69 36q8-6 15-1" w={3.8} /><path d="M46 66l31-4q1 21-14 22-13 1-17-18z" fill="var(--chalk)" /></>,
     held: <><Line d="M37 40l11 3" w={3.8} /><Eye x={43} y={53} r={7} /><Eye x={77} y={49} r={9.5} /><Line d="M50 76q5-5 10 0t10 0" w={4.4} /></>,
@@ -67,7 +71,18 @@ export function moveBars(bars: NodeListOf<SVGElement>, frames: Said["frames"]): 
   return () => gsap.ticker.remove(hear);
 }
 
-/** Plays a mood once, then holds it. Only reading and listening go on, because the work they show goes on. */
+/** A mouth opening and closing, unevenly as speech does, for as long as Slate is reading aloud. */
+export function moveMouth(mouth: NodeListOf<SVGElement>): () => void {
+  if (!mouth.length) return () => {};
+  const talk = gsap.fromTo(
+    mouth,
+    { scaleY: 0.25, transformOrigin: "50% 50%" },
+    { keyframes: { scaleY: [0.25, 1, 0.5, 0.9, 0.2, 0.75, 0.35, 1.1, 0.25], scaleX: [1, 0.86, 1, 0.9, 1.06, 0.92, 1, 0.82, 1], easeEach: "sine.inOut" }, duration: 1.25, repeat: -1, ease: "none" },
+  );
+  return () => talk.kill();
+}
+
+/** Plays a mood once, then holds it. Only reading, listening and speaking go on, because the work they show goes on. */
 function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["frames"]): () => void {
   const $ = (name: string) => svg.querySelectorAll<SVGElement>(`.chalk__${name}`);
   const [all, head, stick, face, shadow, foot] = ["all", "head", "stick", "face", "shadow", "foot"].map((n) => $(n)[0]);
@@ -115,6 +130,7 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
       },
       missing: () => lean(8, 0.9),
       listening: () => lean(-6, 0.8),
+      speaking: () => lean(3, 0.6),
       waiting: () => tl.to(all, { scaleY: 0.975, duration: 1.7, repeat: 3, yoyo: true, ease: "sine.inOut" }, at),
       happy: () => sway(3, 0.3, 4),
       held: dangle,
@@ -134,6 +150,7 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
       missing: () =>
         tl.to(all, { x: -8, rotation: -7, duration: 0.16, ease: "power3.out" }, at).to(all, { x: 0, rotation: 0, duration: 0.6, ease: "power2.inOut" }, at + 0.66),
       listening: () => tl.to(all, { y: -4, duration: 0.3, repeat: -1, yoyo: true, ease: "sine.out" }, at),
+      speaking: () => tl.to(all, { y: -3, duration: 0.42, repeat: -1, yoyo: true, ease: "sine.inOut" }, at),
       waiting: () => {
         tl.to(face, { keyframes: { x: [0, -7, -7, 7, 7, 0], easeEach: "power2.inOut" }, duration: 1.8 }, at);
         hop(9, 2);
@@ -153,6 +170,7 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
         tl.to(all, { x: -4, duration: 0.6, ease: "power2.out" }, at);
       },
       listening: () => lean(9, 0.5, { ease: "power3.out" }),
+      speaking: () => lean(-5, 0.5, { ease: "power3.out" }),
       waiting: () => {
         lean(4, 0.5);
         tl.to(foot, { rotation: -20, duration: 0.13, repeat: 13, yoyo: true, repeatDelay: 0.16 }, at);
@@ -173,10 +191,12 @@ function perform(svg: SVGSVGElement, actor: Actor, mood: Mood, frames: Said["fra
   if (mood === "reading") tl.fromTo($("scan"), { x: -4, y: 3 }, { x: 5, y: 3, duration: actor === "calm" ? 1.1 : 0.6, repeat: -1, yoyo: true, ease: "sine.inOut" }, 0);
 
   const hush = moveBars($("bar"), frames);
+  const close = moveMouth($("mouth"));
   return () => {
     tl.kill();
     blink?.kill();
     hush();
+    close();
   };
 }
 

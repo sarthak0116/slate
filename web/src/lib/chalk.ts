@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useSyncExternalStore, type RefObject } from "react";
 import type { Frame } from "./voice";
 
-/** Chalk is Slate's mascot and its icon. The first six moods are always something Slate is really doing. The last two
+/** Chalk is Slate's mascot and its icon. The first seven moods are always something Slate is really doing. The last two
  *  answer the person's own hand (lib/pet.ts): happy when Chalk is pressed, held while it is dragged. */
-export type Mood = "idle" | "reading" | "backed" | "missing" | "listening" | "waiting" | "happy" | "held";
+export type Mood = "idle" | "reading" | "backed" | "missing" | "listening" | "speaking" | "waiting" | "happy" | "held";
 export type Actor = "calm" | "playful" | "cheeky";
 export type Style = "mix" | Actor;
 
@@ -19,7 +19,7 @@ export const STYLES: { id: Style; name: string; line: string }[] = [
 /** Who acts a mood. Mixed keeps the jokes away from bad news and from moments that need quiet. */
 export function actorFor(style: Style, mood: Mood): Actor {
   if (style !== "mix") return style;
-  return mood === "missing" || mood === "listening" || mood === "waiting" ? "calm" : "playful";
+  return mood === "missing" || mood === "listening" || mood === "speaking" || mood === "waiting" ? "calm" : "playful";
 }
 
 export const readStyle = (raw: string | null): Style => STYLES.find((s) => s.id === raw)?.id ?? "mix";

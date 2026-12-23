@@ -69,6 +69,19 @@ export function measure(frames: Frame[], words: string): DeliveryMetrics | null 
   };
 }
 
+const HUSH_MS = 4000; // a pause to think is shorter than this
+const SEND_MS = 4000; // and then there is this long to go on, or to say not yet
+
+/** Hands-free: whole seconds until the answer is sent, 0 when it is due, null while the person is still talking, has said
+ *  nothing, or has not spoken since `held` (when they said not yet, in ms from the start). */
+export function sendsIn(frames: Frame[], held = -1): number | null {
+  const line = speechThreshold(frames);
+  const spoke = frames.findLast((f) => f.level > line);
+  if (!spoke || spoke.at <= held) return null;
+  const left = HUSH_MS + SEND_MS - (frames[frames.length - 1].at - spoke.at);
+  return left > SEND_MS ? null : Math.max(0, Math.ceil(left / 1000));
+}
+
 export function rms(samples: Float32Array): number {
   let sum = 0;
   for (const s of samples) sum += s * s;

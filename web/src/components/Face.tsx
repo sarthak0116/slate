@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import type { Actor, Mood, Said } from "@/lib/chalk";
-import { FACES, moveBars } from "./Chalk";
+import { FACES, moveBars, moveMouth } from "./Chalk";
 
 /** Chalk's face alone, as large as the board it is drawn on. The same drawings as Chalk.tsx. */
 export const Face = forwardRef<SVGSVGElement, { actor: Actor; mood: Mood; still: boolean; frames?: Said["frames"]; className?: string }>(function Face({ actor, mood, still, frames, className = "" }, ref) {
@@ -23,8 +23,10 @@ export const Face = forwardRef<SVGSVGElement, { actor: Actor; mood: Mood; still:
       if (mood === "reading") gsap.fromTo(".chalk__scan", { x: -5, y: 2 }, { x: 5, y: 2, duration: 0.55, repeat: -1, yoyo: true, ease: "sine.inOut" });
     }, face);
     const hush = moveBars(face.current!.querySelectorAll(".chalk__bar"), frames);
+    const close = moveMouth(face.current!.querySelectorAll(".chalk__mouth"));
     return () => {
       hush();
+      close();
       ctx.revert();
     };
   }, [actor, mood, still, frames]);

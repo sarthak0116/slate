@@ -131,9 +131,9 @@ Slate's mascot and icon: a school writing slate in a sand-wood frame with a face
 
 - **On every page.** In the app and on sign-in the board is Chalk, with its face on it. On the landing page it is the first screen, then the figure beside each section.
 - **It can be pressed and pulled.** A press, or Enter, makes it happy: it jumps, beams and throws up a little chalk dust. A pull gives easily at first and never past 130px (`REACH`); let go, and it springs back, happy. In the app the whole slate comes along. On a touch screen a vertical swipe still scrolls the page.
-- **A mood is always true.** It shows what Slate is doing or has found: reading, backed (a tick), missing (coral), listening, waiting or idle. It jumps by itself for real good news, such as an approved draft, and when a visitor opens one of the landing page's questions. The page always says the same in words.
+- **A mood is always true.** It shows what Slate is doing or has found: reading, backed (a tick), missing (coral), listening, speaking (its mouth moves while a question is read aloud), waiting or idle. It jumps by itself for real good news, such as an approved draft, and when a visitor opens one of the landing page's questions. The page always says the same in words.
 - **Four styles,** picked in the account menu and kept per browser: Mixed (the default: playful with good news, gentle with bad), Calm, Playful and Cheeky.
-- **Quiet otherwise.** A mood is acted once, then held; only reading and listening go on. It blinks, its eyes follow the pointer, and after 45 seconds with nobody there it dozes.
+- **Quiet otherwise.** A mood is acted once, then held; only reading, listening and speaking go on. It blinks, its eyes follow the pointer, and after 45 seconds with nobody there it dozes.
 - **Nothing may cut it.** Its rays and jumps need room: check the board's edge, the headline under it and the rail over it.
 
 ## The Landing Page
@@ -176,7 +176,7 @@ The places:
 2. **Resume.** The paper, and Slate's read: the score, the fixes by what each is worth, the skills. Picking a skill marks its line. Reviewing skills strikes them out in chalk.
 3. **Roles.** A list with the skills you have as tally strokes. The slate says how many roles you already have every skill for, then the role you open: each skill with the line that proves it. A job you paste goes on a sheet of paper.
 4. **Drafts.** Each draft is a sheet with a tab, the newest open. Lines that moved up say so. Pick a line to have it reworded: words you did not write are circled in coral. Approving is what unlocks "Save as PDF".
-5. **Interview.** The question is on the slate, your answer on paper, in writing or out loud. The score is in tally strokes, with each rule met or not, and one thing to try next. The page says that scores follow fixed rules.
+5. **Interview.** To begin, there is one menu for the role in sand wood, three small slates for how to answer, of which the picked one has the wooden frame and a chalk line under its name, and one button to start. Chalk's voice is a small menu during the interview, beside the other controls, and opens upwards. Then one question at a time on the slate, with only what the step needs: a button to start speaking, then the words as they are heard, then the paper to check and send. How to answer and the way out share the last line. The score is in tally strokes, with each rule met or not, and one thing to try next. The page says that scores follow fixed rules. On a video call, Chalk fills the slate with the question under it, your camera and your words are on paper beside it, and a sand bar holds the clock, what is happening now and the way out. On a phone your camera is a small print in the corner of the slate. No score shows until the call ends.
 
 **Sign-in** is the slate with one sheet of paper on it: Google, or an email and then its code. "Continue as guest" is on the board, never behind a tab.
 
