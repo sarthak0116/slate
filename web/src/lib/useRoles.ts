@@ -21,6 +21,8 @@ export type RolesState =
   | {
       state: "ready";
       cards: RoleCard[];
+      /** The cards are those of the last search, until this one is answered. */
+      searching: boolean;
       /** Fetch again (after adding or revising a job). */
       reload: () => Promise<void>;
       token: string;
@@ -72,9 +74,10 @@ export function useRoles(query: string, location: string): RolesState {
   if (pinned.state === "error") return { state: "error", retry: pinned.retry };
   if (!userId || !token || !loaded) return { state: "loading" };
   const tag = { userId, resumeId, query, location };
-  if (!isCurrent(loaded.tag, tag)) return { state: "loading" };
+  const searching = !isCurrent(loaded.tag, tag);
+  if (searching && ("failed" in loaded || !isCurrent({ ...loaded.tag, query, location }, tag))) return { state: "loading" };
   if ("failed" in loaded) return { state: "error", retry: () => void load(tag, token) };
-  return { state: "ready", cards: loaded.cards, reload: () => load(tag, token), token, userId, resumeId };
+  return { state: "ready", cards: loaded.cards, searching, reload: () => load(tag, token), token, userId, resumeId };
 }
 
 export type RoadmapBody = {

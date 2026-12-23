@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { GUEST_STATE } from "./guest";
 
 // Runs against whatever listings the API has: run `uv run python -m slate.feeds` against its database
 // first (real listings, no samples). Assertions check behaviour, not particular companies; the job the
@@ -150,4 +151,19 @@ test("roles: a pasted job with nothing Slate can check says so instead of a verd
   await main.getByRole("button", { name: "Check my chances" }).click();
   await expect(main.getByText("Slate couldn't find requirements it can check in this posting.")).toBeVisible(SLOW);
   await expect(main.getByText("Strong fit", { exact: true })).toBeHidden();
+});
+
+test.describe("a guest who is here already", () => {
+  test.use({ storageState: GUEST_STATE });
+
+  test("roles: the search keeps its place while its results load", async ({ page }) => {
+    await page.goto("/app/roles");
+    const search = page.getByRole("textbox", { name: "Role, skill or company" });
+    await search.click(SLOW);
+    await page.keyboard.type("data");
+    await page.waitForResponse((r) => r.url().includes("/v1/jobs?query=data&") && r.request().method() === "GET", SLOW);
+    await expect(search).toBeFocused();
+    await page.keyboard.type(" analyst");
+    await expect(search).toHaveValue("data analyst");
+  });
 });
