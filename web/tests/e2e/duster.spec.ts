@@ -68,3 +68,38 @@ test("on a tall window the slate can be drawn on down to its foot", async ({ pag
   await expect(page.locator("[data-begun]")).toBeAttached({ timeout: 15_000 });
   expect(await gap()).toBeLessThan(2);
 });
+
+test("chalk lands under the pointer after the window has changed its height, or its width further down the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.locator("[data-begun]")).toBeAttached({ timeout: 15_000 });
+  const board = page.locator("canvas.draw");
+  /** Draws a short line and says whether there is chalk where the pointer went. */
+  const chalkAt = async (x: number, y: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y, { steps: 5 });
+    await page.mouse.up();
+    return board.evaluate((el: HTMLCanvasElement, at) => {
+      const r = el.getBoundingClientRect();
+      const [sx, sy] = [el.width / r.width, el.height / r.height];
+      return el.getContext("2d")!.getImageData((at.x + 20 - r.left) * sx, (at.y - r.top) * sy, 1, 1).data[3] > 0;
+    }, { x, y });
+  };
+  await expect(page.getByText("You can draw on it.")).toBeVisible({ timeout: 15_000 });
+
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await expect.poll(() => board.evaluate((el) => el.clientHeight)).toBeLessThan(640);
+  expect(await chalkAt(900, 560), "after the window got lower").toBe(true);
+  expect(await board.evaluate((el: HTMLCanvasElement) => Math.abs(el.height / el.clientHeight - el.width / el.clientWidth)), "a line is as thick across as down").toBeLessThan(0.02);
+
+  await page.evaluate(() => scrollTo(0, innerHeight * 1.5));
+  await expect.poll(() => board.evaluate((el) => el.clientWidth)).toBeLessThan(400);
+  await page.setViewportSize({ width: 1200, height: 640 });
+  await page.waitForTimeout(400); // the page is laid out again a moment after
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(() => board.evaluate((el) => el.clientWidth)).toBeGreaterThan(1000);
+  await expect(page.getByText("You can draw on it.")).toBeVisible();
+  expect(await chalkAt(880, 540), "after the window changed while the slate was small").toBe(true);
+  expect(await board.evaluate((el: HTMLCanvasElement) => el.width / el.clientWidth), "the chalk is sharp").toBeGreaterThan(0.95);
+});

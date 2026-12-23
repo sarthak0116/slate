@@ -26,18 +26,19 @@ export function Draw() {
     const ctx = el.getContext("2d")!;
     const dpr = Math.min(2, devicePixelRatio);
     let last: { x: number; y: number } | null = null;
-    let wide = 0;
     const size = () => {
-      if (Math.abs(el.clientWidth - wide) < 2) return; // while the slate shrinks, what is drawn stays
-      wide = el.clientWidth;
-      el.width = el.clientWidth * dpr;
-      el.height = el.clientHeight * dpr;
+      const [w, h] = [Math.round(el.clientWidth * dpr), Math.round(el.clientHeight * dpr)];
+      if (el.width !== w || el.height !== h) [el.width, el.height] = [w, h];
+    };
+    // The slate takes its new size a moment after the window does, so it is measured when a line is begun.
+    const resized = () => {
+      ctx.clearRect(0, 0, el.width, el.height);
       ink.current = null;
       setDrawn(false);
     };
     const at = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
-      return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr };
+      return { x: ((e.clientX - r.left) * el.width) / r.width, y: ((e.clientY - r.top) * el.height) / r.height };
     };
     const line = (a: { x: number; y: number }, b: { x: number; y: number }) => {
       ctx.strokeStyle = getComputedStyle(el).color;
@@ -58,6 +59,7 @@ export function Draw() {
     };
     const down = (e: PointerEvent) => {
       if (e.pointerType === "touch" || e.button) return;
+      if (!ink.current) size(); // never under a drawing: it would go
       el.setPointerCapture(e.pointerId);
       last = at(e);
       line(last, last);
@@ -73,14 +75,13 @@ export function Draw() {
         last = next;
       }
     };
-    size();
-    addEventListener("resize", size);
+    addEventListener("resize", resized);
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
     return () => {
-      removeEventListener("resize", size);
+      removeEventListener("resize", resized);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
