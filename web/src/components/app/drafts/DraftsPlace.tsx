@@ -35,7 +35,8 @@ function useDrafts(userId: string | null, token: string | null) {
     let live = true;
     apiFetch<DraftDto[]>("/v1/drafts", token).then(
       (list) => live && merge(userId, list, true),
-      () => live && setHeld({ userId, failed: true }),
+      // The sign-in is renewed while a draft is open, which asks again: what is loaded stays if that fails.
+      () => live && setHeld((was) => (was?.userId === userId && "list" in was && was.loaded ? was : { userId, failed: true })),
     );
     return () => {
       live = false;
