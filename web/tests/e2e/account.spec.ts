@@ -124,6 +124,7 @@ test.describe("a guest upgrading", () => {
     await menu.getByRole("button", { name: "Email me a code" }).click();
     await expect(menu.getByText("We email the code to student@example.com.")).toBeVisible();
     expect(updates).toBe(1);
+    await expect(menu.getByLabel("6-digit code"), "ready to type the code").toBeFocused();
 
     await menu.getByLabel("6-digit code").fill("12a");
     await menu.getByRole("button", { name: "Confirm" }).click();

@@ -69,9 +69,13 @@ export function AccountMenu() {
   const panel = useRef<HTMLElement>(null);
   const mounted = useGrow(open, panel, trigger);
 
+  // Only as it opens, and not when the code field in it has the focus already.
+  useEffect(() => {
+    if (open && !panel.current?.contains(document.activeElement)) panel.current?.focus();
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    panel.current?.focus();
     const down = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
