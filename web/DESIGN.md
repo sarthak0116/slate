@@ -2,409 +2,193 @@
 name: Slate
 description: Placement prep app for students that only claims what the resume proves.
 colors:
-  putty-blue: "#c3d7e5"
-  putty-blue-surface: "#d0e0eb"
-  ink: "#141414"
-  slate-muted: "#4a5068"
-  deep-teal: "#0f5257"
-  deep-teal-ink: "#ffffff"
-  inverse-surface: "#1e1f20"
-  inverse-muted: "#808b94"
-  sand-ground: "#d9ccb7"
-  sand-surface: "#e9e0d2"
-  sand-ink: "#2a2622"
-  sand-muted: "#5a534a"
-  sand-accent: "#a8794a"
-  proof-red: "#b23a3a"
-  resume-paper: "#f8fafc"
-  green-black: "#161c1a"
-  green-black-surface: "#1f2725"
-  green-black-band: "#0e1211"
-  green-black-raised: "#283230"
-  bone: "#e3e2da"
-  lichen-muted: "#8e948d"
-  lichen-light: "#a3a9a2"
-  sage: "#9fc7b8"
-  coral: "#e08a7e"
-  bone-paper: "#dfe3dc"
+  board: "#1c4a47"
+  board-dark: "#1f5552"
+  chalk: "#f7f2e6"
+  chalk-soft: "#b9cdc6"
+  sand: "#e9d6b8"
+  sand-dark: "#bca27b"
+  wood: "#cfa671"
+  wood-dark: "#94744b"
+  rail-ink: "#17302f"
+  sheet: "#f8fafc"
+  sheet-dark: "#dfe3dc"
+  sheet-ink: "#141414"
+  sheet-muted: "#4a5068"
+  ground: "#c3d7e5"
+  ground-dark: "#161c1a"
+  on-ground: "#141414"
+  on-ground-dark: "#e3e2da"
+  proof: "#0f5257"
+  proof-dark: "#9fd3bf"
+  red: "#a32a2a"
+  coral: "#f2a091"
 typography:
   display:
     fontFamily: "Funnel Display, system-ui, sans-serif"
-    fontSize: "calc(0.98 * clamp(40px, 3.048vw + 28.11px, 72px))"
-    fontWeight: 400
-    lineHeight: 1.02
-    letterSpacing: "-0.04em"
-  headline:
-    fontFamily: "Funnel Display, system-ui, sans-serif"
-    fontSize: "clamp(30px, 1.72vw + 23.3px, 48px)"
-    fontWeight: 400
-    lineHeight: 1.1
-    letterSpacing: "-0.03em"
-  title:
-    fontFamily: "Funnel Display, system-ui, sans-serif"
-    fontSize: "28px"
-    fontWeight: 400
-    lineHeight: 1.2
-    letterSpacing: "-0.03em"
-  stat:
-    fontFamily: "Funnel Display, system-ui, sans-serif"
-    fontSize: "clamp(28px, .952vw + 24.29px, 38px)"
-    fontWeight: 400
-    lineHeight: 1
-    letterSpacing: "-0.03em"
-    fontFeature: "tnum"
-  wordmark:
-    fontFamily: "Funnel Display, system-ui, sans-serif"
-    fontSize: "clamp(64px, 14.5vw, 216px)"
-    fontWeight: 400
-    lineHeight: 1.12
+    fontSize: "clamp(40px, 5.2vw, 78px)"
+    fontWeight: 600
+    lineHeight: 0.99
     letterSpacing: "-0.045em"
-  card-title:
-    fontFamily: "Funnel Sans, system-ui, sans-serif"
-    fontSize: "20px"
-    fontWeight: 500
-    lineHeight: 1.3
-    letterSpacing: "-0.01em"
+  heading:
+    fontFamily: "Funnel Display, system-ui, sans-serif"
+    fontSize: "25px"
+    fontWeight: 600
+    lineHeight: 1.15
+    letterSpacing: "-0.03em"
   lead:
     fontFamily: "Funnel Sans, system-ui, sans-serif"
-    fontSize: "20px"
+    fontSize: "clamp(17px, 1.45vw, 21px)"
     fontWeight: 400
-    lineHeight: 1.5
-  body:
+    lineHeight: 1.42
+  button:
     fontFamily: "Funnel Sans, system-ui, sans-serif"
-    fontSize: "16px"
-    fontWeight: 400
-    lineHeight: 1.55
-  small:
-    fontFamily: "Funnel Sans, system-ui, sans-serif"
-    fontSize: "14px"
-    fontWeight: 400
-    lineHeight: 1.5
-  label:
-    fontFamily: "Funnel Sans, system-ui, sans-serif"
-    fontSize: "13px"
-    fontWeight: 500
-    lineHeight: 1.4
-    letterSpacing: "0.01em"
+    fontSize: "17px"
+    fontWeight: 600
+    lineHeight: 1
 rounded:
-  sm: "10px"
-  md: "16px"
-  lg: "24px"
-  pill: "999px"
-spacing:
-  s-1: "4px"
-  s-2: "8px"
-  s-3: "12px"
-  s-4: "16px"
-  s-5: "24px"
-  s-6: "32px"
-  s-7: "48px"
-  s-8: "64px"
-  s-9: "96px"
-  s-10: "128px"
-  gutter: "24px"
-  margin: "80px"
-  nav: "72px"
-  section-top: "120px"
-  section-bottom: "72px"
+  button: "16px"
+  menu: "34px"
+  board: "62px"
+  slate: "84px"
 components:
   button-primary:
-    backgroundColor: "{colors.deep-teal}"
-    textColor: "{colors.deep-teal-ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.pill}"
+    backgroundColor: "{colors.chalk}"
+    textColor: "{colors.rail-ink}"
+    typography: "{typography.button}"
+    rounded: "{rounded.button}"
     padding: "0 24px"
-    height: "44px"
-  button-primary-hover:
-    backgroundColor: "color-mix(in oklab, #0f5257 84%, #c3d7e5)"
-  button-primary-dark:
-    backgroundColor: "{colors.sage}"
-    textColor: "{colors.green-black}"
-    rounded: "{rounded.pill}"
-    height: "44px"
-  button-secondary:
-    backgroundColor: "{colors.putty-blue}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.pill}"
+    height: "52px"
+  button-ink:
+    backgroundColor: "{colors.rail-ink}"
+    textColor: "{colors.chalk}"
+    typography: "{typography.button}"
+    rounded: "{rounded.button}"
     padding: "0 24px"
-    height: "44px"
-  radio-pills:
-    backgroundColor: "{colors.putty-blue-surface}"
-    rounded: "14px"
-    padding: "4px"
-  radio-pills-thumb:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.putty-blue}"
-    rounded: "{rounded.sm}"
-    height: "44px"
-  skill-chip-have:
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "0 12px"
-    height: "32px"
-  skill-chip-missing:
-    textColor: "{colors.slate-muted}"
-    rounded: "{rounded.sm}"
-    padding: "0 12px"
-    height: "32px"
-  input:
-    backgroundColor: "{colors.putty-blue}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "0 16px"
-    height: "48px"
-  card:
-    backgroundColor: "{colors.putty-blue-surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    padding: "24px"
-  app-window:
-    backgroundColor: "{colors.putty-blue-surface}"
-    rounded: "{rounded.lg}"
-    padding: "32px 48px"
-  auth-card:
-    backgroundColor: "{colors.putty-blue-surface}"
-    rounded: "{rounded.lg}"
-    padding: "48px"
-    width: "440px"
-  nav:
-    backgroundColor: "{colors.putty-blue}"
-    textColor: "{colors.ink}"
+    height: "52px"
+  rail:
+    backgroundColor: "{colors.sand}"
+    textColor: "{colors.rail-ink}"
     height: "72px"
+  slate:
+    backgroundColor: "{colors.board}"
+    textColor: "{colors.chalk}"
+    rounded: "{rounded.slate}"
+  paper:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.sheet-ink}"
 ---
 
 # Design System: Slate
 
 ## Overview
 
-**Creative North Star: "The Glass Over the Page"**
+**Creative North Star: "Slate is a slate."**
 
-Slate's world is a resume on a desk under glass. Paper is the subject, glass is the instrument that reads it, and two signal colours give the verdict: teal for what the resume backs, red for what it does not. The page refuses to claim; it shows the product doing the work in three live WebGL scenes: a paper resume circled by six glass cards, a scan that lifts skills off their lines into a role constellation, and a lens that judges claims in a draft. Everything around the scenes stays quiet so the scenes carry the argument.
+Chalk, the mascot, is a school writing slate, and it is on every page: the first screen of the landing page is its board, sign-in is written on it, and in the app it says the one thing that matters on each place. The owner approved the landing page in this direction on 2026-12-23 from a running design, and the app the same day from Figma screens.
 
-The base is the taste-skill kit (vendored in `public/assets/`, never edited): a 12-column grid inside one 1280px wrap, one section per screen, a fixed opaque header with one hairline, solid buttons on the round radius set, the kit's lit sand panels and a closing slab on the lit ground. Slate's own layer (`src/app/theme.css`) only sets the palette, the Funnel pair, the two proof signals, and the visuals that show the product: the app window, radio pills, skill chips, the lens readout, leaning promise cards and the sign-in card.
+Three materials carry everything, and each has one meaning:
 
-Two themes ship as one system. Light is "swap-pastels": a cool putty-blue ground, near-black ink, deep teal action. Dark is "green-black-bone": a green-black ground, bone ink, sage action. The theme is chosen before first paint (saved choice, else the system setting), and a switch cross-fades colours once in 360ms while nothing moves. Motion everywhere is critically damped: springs settle without overshoot, only transform and opacity animate, and reduced motion leaves every scene at rest on its finished still.
+- **The board** is what Slate says, in chalk.
+- **Paper** is what is yours, in ink: a resume, a draft, a pasted job, your answer. It stays light in both themes.
+- **Sand wood** is for finding your way: the rail, its menus, the ledge on a phone, and the bar that ties what you picked to the board.
 
-**Key Characteristics:**
-- Paper, glass and light as the only materials; no gradients on UI chrome, no decorative blobs.
-- Teal (sage in dark) means "backed by the resume"; red (coral in dark) means "not on it". Nothing else uses those meanings.
-- One display face at weight 400 with tight negative tracking; one text face for everything people read.
-- Fully round controls (999px pills) against softly rounded containers (10 / 16 / 24px).
-- Flat at rest; shadow only where an object physically lifts (the app window, a leaning card).
-- Every WebGL scene has a captured still that shows first and stays if WebGL or a shader fails.
+Code: `src/app/slate.css` holds what the landing page, sign-in and the app share (palette, buttons, chalk marks, rail, Chalk as something to press). `src/app/app.css` has the app and sign-in, `src/app/landing.css` the landing page. The taste-skill kit in `public/assets/` is vendored and never edited; from it these pages keep the reset, the squircle corners and the height of the header.
 
 ## Colors
 
-A cool, low-chroma ground with one saturated action colour per theme and a two-colour proof signal that lives only inside product visuals.
+Tokens are on `.lp` and `.sl` in `slate.css`, one set a theme.
 
-### Primary
-- **Deep Teal** (light theme action and proof): every primary button, the fit bar fill, the input focus ring, the "backed" dot and tint on skill chips, the lens "backed" verdict, the brand mark. Paired with white text (`deep-teal-ink`).
-- **Sage** (dark theme action and proof): the same roles as Deep Teal in dark, with green-black text on it. Also the glass tint of the hero cards and the scan's link lines and role node in dark.
-
-### Secondary
-- **Lit Sand** (`sand-ground`, `sand-surface`, `sand-ink`, `sand-muted`, `sand-accent`): the kit's lit ground, picked with `data-ground="sand"`. Fills the panels inside the promise cards and the closing footer slab in light theme. In dark theme the same roles are re-pointed to `green-black-surface`, `green-black-raised`, `bone`, `lichen-light` and `sage`, so the lit ground becomes a raised green-black plate.
-
-### Tertiary
-- **Proof Red** (light) / **Coral** (dark): the "not on your resume" signal only. Dashed missing-skill ghosts in the scan, the lens's red highlight and verdict dot, the struck-through row on the first promise card. Never a button, never a heading, never decoration.
-
-### Neutral
-- **Putty Blue**: the light page ground, the nav, inputs and secondary buttons. Also the scan's link lines and skill tile text in light.
-- **Putty Blue Surface**: light cards, the app window, the radio pill track, the sign-in card, the lens stage.
-- **Ink**: light body text, headings, the radio pill thumb, the pause disc. It is also the inverse band's ground in light theme.
-- **Slate Muted**: secondary text, field hints, "From:" source lines in the evidence list.
-- **Inverse Surface** and **Inverse Muted**: the scan band (`ground-inverse`) in light theme, whose ink and action both become Putty Blue.
-- **Green-Black**, **Green-Black Surface**, **Green-Black Band**: dark page ground, dark surfaces, and the deeper dark scan band.
-- **Bone** and **Lichen Muted**: dark theme ink and secondary text.
-- **Resume Paper** (light) / **Bone Paper** (dark): the paper sheets drawn in all three WebGL scenes. Paper stays light in both themes and keeps Ink and Slate Muted text on it.
-
-Lines are never their own colour: hairlines are ink mixed into transparent (11% for `--line`, 20% for `--line-strong`; 14% / 28% on the lit ground).
-
-### Named Rules
-**The Two Verdicts Rule.** Teal or sage means backed by the resume and red or coral means not on it. These meanings are reserved for proof. A third state ("waiting") is an ink outline ring, never a new hue.
-
-**The One Action Rule.** Each theme has one action colour, and every primary button uses it, in the nav, the hero, the sign-in card and the footer slab alike.
-
-**The Paper Stays Paper Rule.** The resume and the draft are light paper in both themes. Dark mode darkens the room, not the page being read.
+- **The Two Verdicts Rule.** Teal (light green on dark grounds) means backed by the resume. Red on paper and coral on the board mean not on it, wrong, or not in your own words. Neither is ever decoration. The coral focus ring on the board is the one exception.
+- **The Paper Stays Paper Rule.** Dark mode darkens the room, not the page being read.
+- **Grounds are flat and still.** No glow, gradient, texture or canvas behind anything. The owner turned down every moving background.
+- Lines are ink or chalk mixed into transparent, never a colour of their own.
 
 ## Typography
 
-**Display Font:** Funnel Display (with system-ui, sans-serif)
-**Body Font:** Funnel Sans (with system-ui, sans-serif)
+Funnel Display at 600 for headings, scores and the name; Funnel Sans for everything read as a sentence, and for controls. Headings are tracked -0.03em to -0.045em and written in sentence case as plain statements. No uppercase labels, and no facts strung together with middle dots.
 
-**Character:** One family, two cuts. The display cut at regular weight with tight tracking gives headings a calm, engineered voice; the text cut carries everything a student reads, labels and controls included. Both are loaded with `next/font` and fed into the WebGL canvas textures, so the paper inside the scenes is set in the page's own faces.
+## Shapes and depth
 
-### Hierarchy
-- **Display** (400, 70px at 1440 down to 39px at 390, line-height 1.02, -0.04em): the hero h1 only.
-- **Headline** (400, 48px at 1440 down to 30px at 390, 1.1, -0.03em): one h2 per section, sentence case, written as a plain statement.
-- **Title** (400, 28px from 1024, 24px below, 1.2, -0.03em): h3 in the display face; FAQ questions and card titles use the text face instead (see card-title and lead).
-- **Stat** (400, 38px to 28px, 1, tabular figures): the fit figure ("3 of 4 skills"). Always a step under the headline.
-- **Wordmark** (400, up to 216px, -0.045em): the name "Slate" set across the wrap in the closing slab. Line-height is opened to 1.12 so the face's ascenders are not clipped.
-- **Card title** (Funnel Sans 500, 20px from 1024, 18px below, 1.3, -0.01em): promise card titles and FAQ questions.
-- **Lead** (400, 20px from 1024, 18px below, 1.5): section sub-lines; the hero lead runs 17px to 20px at max 42ch.
-- **Body** (400, 16px, 1.55): all running text, 52 to 64ch.
-- **Small** (400, 14px, 1.5): evidence sources, chips, radio labels, scan state, hints.
-- **Label** (500, 13px, 0.01em): product UI labels inside the app window and canvas paper.
+Corners are squircles (`corner-shape: squircle`), true circles apart. The slate's frame is 84px round on a wide screen, 68px under 1240px and 46px on a phone, and its board always follows it. Buttons are 16px with a 4px edge under them that goes down when pressed. Paper and menus have one soft contact shadow; nothing else has any.
 
-The nav logo is the display face at 500, 22px, -0.02em; nav words are the text face at 500, 15px.
+Chalk marks (`Marks.tsx`, `Chalked.tsx`) are one round-ended stroke each: a strike, a circle, an underline, ticks, crosses and tally strokes. A circle means chosen; an underline ties a word to the resume. Names such as `.tabs`, `.app`, `.ink`, `.form` and `.field` belong to the kit; do not reuse them.
 
-### Named Rules
-**The Regular Weight Rule.** Display text is weight 400 everywhere. Hierarchy comes from size and tracking, never from bold.
+## Motion
 
-**The Reading Face Rule.** Anything a person reads as a sentence, and every card title, uses Funnel Sans. Funnel Display is for headings, the stat, the wordmark and the logo.
+Motion is strong, and it is always an object doing its job. GSAP runs it.
 
-## Layout
+- **The slate travels.** Between places it goes from where it stood to where it stands next and changes size on the way. When what it says changes, it grows or shrinks to fit.
+- **The chalk writes.** The stick leaves its ledge and writes each new headline line by line; marks are then drawn, and the rest rises in. Only what changed is written again.
+- **Paper is handled.** Sheets drop in, moved lines fly to their new place, a wrong code shakes the sheet, and a new step turns it over.
+- **Menus and dialogs** follow `src/lib/grow.ts`: they grow out of what opened them in 240ms on `cubic-bezier(.2, .8, .2, 1)` and shrink back in 120ms on `cubic-bezier(.4, 0, 1, 1)`.
+- **Reduced motion** shows everything finished and in place. Chalk still changes its face.
+- Do not animate with CSS transforms an element that `usePet` moves: GSAP leaves `translate: none` on it. Wrap it, as `Perched` does.
 
-One `.wrap`, 1280px wide, with an 80px margin at 1024 and up, 48px from 640 to 1023, 24px on a phone. A 12-column grid with a 24px gutter (12px on a phone). The header is fixed at 72px (56px on a phone; the app's slim bar is 64px, see App); every section is padded 120px above and 72px below (96 / 48 on a phone) and is exactly one screen tall, or two where it needs room (`--h: 2`): the scan section on desktop, and the fit and promise sections on an upright tablet. The heading-to-content gap is 48px (32px on a phone). Spacing comes from the kit's 4/8 scale (4 to 128px).
+## Chalk
 
-Page order: product hero (h1 in columns 1 to 7, lead and two buttons in columns 9 to 12, then a full-wrap WebGL stage); the fit window; the scan band; the lens; the FAQ; the three promise cards on the surface ground; the closing slab.
+Slate's mascot and icon: a school writing slate in a sand-wood frame with a face drawn in chalk. `Face.tsx` draws the face, `Chalk.tsx` the whole figure with its feet and its stick, `Pet.tsx` makes either one something to press, and `src/lib/pet.ts` is the hand on it. The icon (`src/app/icon.svg`, `ChalkMark`) is its face on `#1f5552`, one drawing for both themes.
 
-- **Hero stage:** the canvas sits absolutely inside the stage so it never paints under the buttons; a 32px pause disc sits 12px from its bottom-right corner.
-- **Scan band:** inverse ground, two screens tall; the stage sticks for one screen of scroll (`position: sticky`, 100svh) while scroll drives the scene. Below 768px the pin releases and the band shows the finished still in one screen.
-- **Lens:** copy and readout in columns 1 to 5, the lens stage in columns 6 to 12 (min 420px tall).
-- **FAQ:** two columns at 1024 and up when the viewport is 860px tall or less, so all five answers stay open on one screen.
-- **Promise cards:** three cards, four columns each.
-- **Sign-in:** one 440px card centred in the viewport, with the full-width "Continue as guest" button 16px under it (see App, Sign-in).
+- **On every page.** In the app and on sign-in the board is Chalk, with its face on it. On the landing page it is the first screen, then the figure beside each section.
+- **It can be pressed and pulled.** A press, or Enter, makes it happy: it jumps, beams and throws up a little chalk dust. A pull gives easily at first and never past 130px (`REACH`); let go, and it springs back, happy. In the app the whole slate comes along. On a touch screen a vertical swipe still scrolls the page.
+- **A mood is always true.** It shows what Slate is doing or has found: reading, backed (a tick), missing (coral), listening, speaking (its mouth moves while a question is read aloud), waiting or idle. It jumps by itself for real good news, such as an approved draft, and when a visitor opens one of the landing page's questions. The page always says the same in words.
+- **Four styles,** picked in the account menu and kept per browser: Mixed (the default: playful with good news, gentle with bad), Calm, Playful and Cheeky.
+- **Quiet otherwise.** A mood is acted once, then held; only reading, listening and speaking go on. It blinks, its eyes follow the pointer, and after 45 seconds with nobody there it dozes.
+- **Nothing may cut it.** Its rays and jumps need room: check the board's edge, the headline under it and the rail over it.
 
-Breakpoints: 640, 768, 1024, 1280.
+## The Landing Page
 
-## Elevation & Depth
+**Direction: "The page is Chalk"** (approved by the owner on 2026-12-23 from a running design). The first screen is the mascot's slate, close up: a sand-wood frame, a deep teal board, a face drawn in chalk. Code: `src/components/landing/*`, `src/app/landing.css`, `src/lib/line.ts`. It does not use the kit's sections, buttons or script.
 
-Hybrid. UI chrome is flat: the landing header has one hairline and no shadow or blur (the app's slim bar has none), cards have a 1px hairline and no shadow at rest, and the inverse band and lit ground create depth by tone. Real depth lives in two places: the WebGL scenes, lit by a soft studio of light panels (no HDR download) with physically based glass and paper, and the few HTML objects that lift off the page. Their shadows are ink-tinted and pulled in with a negative spread so they read as contact shadows, not halos.
+- **Grounds are flat and still.** No glow, gradient, texture or WebGL behind anything. What moves is an object doing its job: the slate, the chalk, the stamp, a skill going to its place.
+- **Colour:** board `#1c4a47` in light and `#1f5552` in dark, chalk `#f7f2e6`, wood `#e9d6b8` (`#bca27b` in dark). Between the boards the grounds take turns: putty blue and sand in light, green-black and its surface in dark. Coral on the board, and red or coral on paper, mark what is wrong or missing, as everywhere.
+- **Type:** the Funnel pair, but the display face at weight 600 and up to 108px, tracked -0.035em to -0.055em.
+- **Chalk marks (`Marks.tsx`):** a strike, a circle and an underline, each one round-ended stroke that stretches with its words.
+- **The rail** is the slate's top frame and stays as the header: name, four words, theme, sign-in, "Start with your resume". Below 1100px the words fold into a full-screen menu.
 
-### Shadow Vocabulary
-- **Window rest** (`box-shadow: 0 24px 48px -28px color-mix(in oklab, var(--ink) 45%, transparent)`): the fit window's frame, and the resume sheet lying on the app's desk (see App, Home). Both are objects resting on the page, not chrome.
-- **Lean shadow** (`box-shadow: calc(var(--ry) * -0.9) calc(8px + var(--rx) * 0.9) calc(24px + var(--lift) * 20px) -12px color-mix(in oklab, var(--ink) 22%, transparent)`): promise cards; the shadow moves opposite the lean so the light source stays put.
-- **Mini float** (`box-shadow: 0 10px 24px -16px color-mix(in oklab, var(--ink) 40%, transparent)`): a small piece of product UI floated over a surface, including the app's open menus (the account menu and the context lists), which leave the page while open.
-- **Focus glow** (`box-shadow: 0 0 0 3px color-mix(in oklab, var(--action) 25%, transparent)`): text inputs on focus, with the border turning to the action colour.
+The page in order:
 
-### Named Rules
-**The Flat Chrome Rule.** Navigation, cards, buttons and sections carry no shadow at rest. A shadow means an object has physically left the page.
+1. **The slate.** The headline is written by the stick of chalk. A visitor's own resume line is checked in the browser by fixed rules (`checkLine`, the resume score's weak openings, numbers and skills, plus the words a rewording may not add) and sent nowhere. The face shows the verdict; the words always say it too. A mouse or pen can draw on the board.
+2. **Fit.** Scrolling shrinks the slate until it is Chalk, standing by a resume. Its chalk underlines each skill, and each skill flies into the picked job's list. What is not on the resume is outlined in red and says so. The stage is pinned for 3.3 screens.
+3. **Drafts.** A rubber stamp will not come down on a letter with a claim the resume can't back.
+4. **Interview.** Chalk asks a question and the visitor's voice is drawn under it.
+5. **Promises.** Three things Slate won't do, struck off.
+6. **Questions,** then **the slate again,** with its wood as the footer.
 
-**The Fixed Light Rule.** A moving object's shadow moves opposite its tilt. The light never travels with the object.
+Rules for changing it:
 
-## Shapes
-
-The round radius set (`data-radius="round"`): 10px for small controls (chips, inputs, the radio thumb) and the app's HTML resume sheet and its outline, 16px for inset panels, the lens readout and the app's index tabs and menus, 24px for cards, the app window, the lens stage and the sign-in card, and 999px for every button, the theme switch and the pause disc. A radio pill track is its thumb's radius plus its 4px padding (14px), so the curves stay concentric. Dots are 6 to 8px circles. Borders are 1px hairlines; a dashed border means "missing": a skill the resume does not show, or, in the app, a thing that is not there yet (the Dashed Outline Rule). Both mean absent; the dash stays in ink, and only red or coral adds the "not on the resume" verdict. The brand mark is the kit's four-shape "dots" mark in the accent colour.
-
-## Components
-
-### Buttons
-Solid and calm: one filled primary, one outlined secondary, both full pills.
-- **Shape:** fully round (999px), 44px tall, 24px side padding, Funnel Sans 500 16px (15px in the nav).
-- **Primary:** the action colour with its ink (Deep Teal with white; Sage with green-black in dark). The same in the nav, hero, sign-in card and footer slab.
-- **Secondary:** the ground colour with ink text and a 20% ink hairline.
-- **Hover / Focus:** the primary mixes 16% toward the ground; the secondary mixes 8% toward the ink. With a fine pointer, buttons rise 1px on hover and press 1px down with a 1.5% shrink. Transitions run 150ms in and 120ms out on the kit ease. Focus is a 2px action-colour outline offset 2px.
-- **Start with your resume:** the hero's primary button, like every "Start with your resume" link, starts a guest session and opens Resume (`/start`), with no sign-in form in the way.
-
-### Radio Pills (signature)
-A single-choice group of real buttons (`role="radio"`) on a surface track. An ink thumb travels to the chosen option on a critically damped spring (`linear()` curve, 520ms, no overshoot); the chosen label turns to the ground colour. Arrow keys move the choice. Options are 44px tall at 14px weight 500. Used for the role picker (fit window and scan). Sign-in no longer uses them: one email-code flow both signs in and creates an account (see App, Sign-in).
-
-### Skill Chips
-- **Style:** 32px tall, 10px radius, 14px text, a 6px dot before the name.
-- **Backed:** 14% proof-colour tint, 45% proof-colour border, proof-colour dot.
-- **Missing:** dashed hairline border, muted text, the word "missing" in the label.
-
-### Cards / Containers
-- **Corner Style:** 24px.
-- **Background:** the surface colour on the base ground; on the surface ground (promise section) cards take the base colour.
-- **Shadow Strategy:** none at rest (Flat Chrome Rule); promise cards gain the lean shadow under a fine pointer.
-- **Border:** 1px hairline.
-- **Internal Padding:** 24px from 640 up, 16px on a phone. A card holds at most one inset panel; the panel takes the lit ground.
-
-### App Window (signature)
-The product drawn in HTML on the kit's frame: a 24px-radius surface split 5/7 into an evidence side (each skill with the resume line it came from, rows ruled by hairlines) and a main column (radio pills, the stat figure, an 8px pill fit bar that fills with the action colour via `scaleX` in 640ms, the one-line reason, then skill chips). Stacks to one column below 1024; on a phone the evidence list shows three rows.
-
-### Inputs / Fields
-- **Style:** 48px tall, 10px radius, 20% ink hairline, ground-colour fill, Funnel Sans 16px; label 14px weight 500 above, hint 14px muted below.
-- **Focus:** border turns to the action colour plus a 3px focus glow at 25%.
-- **Error:** the hint line is replaced by the error sentence and the field is marked `aria-invalid`; a status line on a 12% accent tint counts the fields to fix. Fields validate on submit, never as the person types.
-
-### Navigation
-The landing page's bar; the app behind sign-in uses the Slim Bar instead, which has no hairline (see App). The kit's centred bar (`nav--centre`): logo left, four words centred (Fit, Skills, Drafts, Questions), then the theme switch, a "Sign in" text link and the primary button on the right. Fixed, opaque, ground-coloured, one hairline below, never hidden on scroll. Words are 15px weight 500 with no pill or fill; a 2px line draws under the word from the left on hover and focus. The theme switch is a 44px round outlined button with a 1.6px-stroke sun or moon. Below 1024 the words fold into a sheet behind a two-line toggle and only the primary button stays in the bar.
-
-### WebGL Stage (signature)
-Each scene sits in its own stage box with one canvas (DPR 1 to 1.75), renders only while within 200px of the viewport, and shows its captured light or dark still (`public/still-*.jpg`) until the first frames draw with every shader runnable; the still cross-fades out in 400ms, or stays for good if WebGL or a shader fails. Scenes read the page palette and fonts from CSS at runtime and re-read on theme change.
-- **Hero:** a paper resume with six glass cards (transmission 1, IOR 1.35, roughness 0.18, thickness 0.35) on a tilted ring; the rig and each card lean toward the pointer on damped springs with no momentum. A pause disc (32px, ink on ground) stops it; reduced motion starts paused.
-- **Scan:** scroll sets a target and the scene follows on a damped spring, so speed reads the same at any scroll rate; a light reads each line, found skills lift off as clear-coated tiles and link to a role node; missing skills appear as dashed proof-red ghosts.
-- **Lens:** a clear-coated glass lens trails the pointer (or steps claim to claim with arrow keys) over a draft; backed claims tint with the proof colour, unbacked ones with red, and a live readout beside it names the verdict.
-
-### Promise Cards (signature)
-Three cards that lean toward the pointer: each axis is a critically damped spring (stiffness 170), up to 12deg on Y and 10deg on X, with a soft-light sheen following the pointer and the inset panel floated 36px forward so it parts from the card. Each panel shows a small slice of Slate's own UI proving the promise. Coarse pointers and reduced motion get flat, still cards.
-
-### Closing Slab
-The kit's statement footer with the close word: the h2, a lead line and the primary button in a split head, then "Slate" set across the wrap in the display face, then the link columns and legal line. It sits on the lit ground (sand in light, raised green-black in dark).
+- GSAP only. The shrinking slate animates its size, not only its transform, so its corners and frame keep their thickness; it held 60 frames a second at phone size with the processor slowed four times when it was built. Check again after adding to the pinned stage.
+- With reduced motion, or under 580px of height, nothing is pinned: the first two screens follow each other, finished.
+- The words of the first screen must stay on the board from 360 by 640 up, for a line of any allowed length. `tests/e2e/landing.spec.ts` measures it.
+- Every claim on the page is something Slate does. The resume and the letter are examples and belong to a made-up student.
 
 ## App
 
-**Direction: "The Desk"** (picked by the owner on 2026-12-09 from three mockups). The app behind sign-in is the landing's app window grown to full size: one surface laid on the ground like a desk, the resume paper in the middle of Home and the agents around it, as in the hero scene. Everything outside the desk is only the name and the account. The app uses the same palette, Funnel pair, radii, buttons, fields and proof colours as the landing page. It adds no new colour and no new type size: card titles use card-title (20px from 1024, 18px below), page and first-visit titles use Title and Headline. Reference screenshots of every screen, light and dark, at 1440 and 390, are kept in `.superpowers/sdd/2026-12-08-app-shell-and-sign-in/c-*.png` (git-ignored).
+**Direction:** approved by the owner on 2026-12-23 from Figma screens (file "Slate app"). One slate on every place, saying one thing, beside what is yours. The guest's first screen, the waiting states and the messages when something fails were designed in code.
 
-### Slim Bar
-The bar above the desk holds the name on the left (`.nav__logo` with `.mark[data-mark="dots"]`) and, on the right, the theme switch (`.theme-switch`, the `ThemeSwitch` component) and the account button. It is 64px tall (56px on a phone), ground-coloured, with no hairline and no place words: the desk's own edge gives the line. On a phone the theme switch moves into the account menu and the account button shows only its face.
-- **Account button (new):** a 44px pill with a 1px `--line-strong` border on the ground colour. It holds a 32px round face with the person's initial, then the name and a 12px chevron. A guest's face is a dashed ring with "G" and the name reads "Guest". The menu holds "Create an account" (for a guest: email code or Google, same user id), the theme switch on a phone, and "Sign out".
-- **Menus (new, `.menu`):** the account menu and the context lists open as one kind of panel: `--bg` fill, 1px `--line-strong` border, `--r-md` corners, 8px padding, and the Mini float shadow while open (an open menu has left the page, so the Flat Chrome Rule allows it). Rows are 44px tall, Funnel Sans 15px, with `--r-sm` corners and a `--surface` fill on hover and focus. The account menu is 260px wide and lines up with its button's right edge; a context list is at least as wide as its trigger (280px to 360px) and lines up with its left edge.
+- **The rail** (72px, 56px on a phone) is the slate's top frame: the name, the five places with a drawn line under the current one, the pinned resume, the role aimed at, the theme and the account. What opens from it is a piece of the same sand.
+- **The bar.** What you pick on a list or a paper turns into a sand bar that reaches the slate, which then talks about it.
+- **Under 980px** there is one column, and the places move to a sand ledge at the bottom. A role opens on the slate in place of the list; a picked draft line brings the slate up from the bottom.
 
-### Desk
-One surface per place, inside the `.wrap`: `--surface` fill, 1px `--line` border, `--r-lg` corners, 32px gap to the bottom of the viewport. It is at least as tall as the viewport under the tabs. Cards on the desk take the ground colour (`--bg`), as cards on the surface ground already do.
-- **Index tabs (new):** the five places (Home, Resume, Roles, Drafts, Interview) sit on the desk's top edge, starting 24px in from its left corner. Each tab is 44px tall with 20px side padding, Funnel Sans 500 15px, in `--muted`. The current tab (`aria-current="page"`) is filled with `--surface`, with a `--line` hairline on its top and sides and `--r-md` top corners. A 2px surface strip covers the desk's border under it, so the tab and the desk read as one sheet. Its text is ink. Other tabs have no fill and no underline; hover turns their text to ink.
-- **Context line (new):** the desk's first row, 56px tall with a `--line` hairline under it and 32px side padding. "Resume" in muted, the pinned version in 500 (in the form "v3 (12 Dec)") and a chevron; a 1px by 20px `--line-strong` rule; then "Aiming at", the pinned role in 500 (in the form "Data Analyst, Acme") and a chevron. Each pair is a button that opens a menu (`.menu`) to choose from. With nothing to choose it reads "No resume yet" or "No role yet" in muted 400, with no chevron, and is plain text, not a button.
-- **Pinned:** the slim bar, the tabs and the context line stay at the top while the desk's content scrolls under them.
+The places:
 
-### Phone (below 640px)
-The desk runs edge to edge under the slim bar, with only its top corners rounded and no side or bottom border.
-- **Context row:** the context line collapses to one tappable 52px row. It shows the two values without their labels, joined by a 3px muted dot, cut with an ellipsis when long, and ends in one chevron. Tapping it opens a sheet with both choices. The sheet follows the landing's nav sheet: fixed from under the slim bar to the bottom of the screen (covering the tab bar), ground-coloured, no shadow, with the choices in two groups headed "Resume" and "Aiming at" and rows 56px tall ruled by `--line`.
-- **Bottom tab bar (new):** fixed to the bottom, 60px plus the safe area, ground-coloured, with a `--line` hairline on top. It holds the five places as words only (13px, 500, muted), with no icons. The current place hangs from the bar's top edge like the index tab turned upside down: `--surface` fill, a hairline on its sides and bottom, `--r-md` bottom corners, ink text. The desk's content keeps 120px of padding at the bottom to clear the bar.
+1. **Home.** The slate says the next step and holds the only big button. Beside it lies the pinned resume with a slip behind it for each result Slate has. A slip appears only when there is a real value for it; pointing at one marks the words it rests on. Before a resume: "Start with your resume", with the drop sheet right there.
+2. **Resume.** The paper, and Slate's read: the score, the fixes by what each is worth, the skills. Picking a skill marks its line. Reviewing skills strikes them out in chalk.
+3. **Roles.** A list with the skills you have as tally strokes. The slate says how many roles you already have every skill for, then the role you open: each skill with the line that proves it. A job you paste goes on a sheet of paper.
+4. **Drafts.** Each draft is a sheet with a tab, the newest open. Lines that moved up say so. Pick a line to have it reworded: words you did not write are circled in coral. Approving is what unlocks "Save as PDF".
+5. **Interview.** To begin, there is one menu for the role in sand wood, three small slates for how to answer, of which the picked one has the wooden frame and a chalk line under its name, and one button to start. Chalk's voice is a small menu during the interview, beside the other controls, and opens upwards. Then one question at a time on the slate, with only what the step needs: a button to start speaking, then the words as they are heard, then the paper to check and send. How to answer and the way out share the last line. The score is in tally strokes, with each rule met or not, and one thing to try next. The page says that scores follow fixed rules. On a video call, Chalk fills the slate with the question under it, your camera and your words are on paper beside it, and a sand bar holds the clock, what is happening now and the way out. On a phone your camera is a small print in the corner of the slate. No score shows until the call ends.
 
-### Home
-Three columns inside the desk (padding 40px 32px 48px): `minmax(0, 1fr) 380px minmax(0, 1fr)` with a 40px gap. In this step no agent exists and no resume can be read yet, so Home only ever shows the first-visit state below. The paper and the cards arrive with the steps that build their agents.
-- **The paper (new, `.sheet`):** the pinned resume drawn in HTML in the middle column, 3:4, on the paper colour (Resume Paper in light, Bone Paper in dark; the Paper Stays Paper Rule). It has `--r-sm` (10px) corners and the Window rest shadow, because the sheet lies on the desk. A small label at the top right names the version (Label, 13px). The name is set in the display face at Title size (28px), then the resume's own lines in Funnel Sans at Label size (13px) with ink and Slate Muted, section heads ruled by a hairline. Skills Slate found keep a 14% proof-colour tint on the words they came from, as on a backed skill chip. It shows the parsed text only (text-only rendering), never an invented line.
-- **The agents:** six slots in the hero's order. The left column holds Waiting for you, Reading your resume and Matching, top to bottom; the right column holds Claim check, Mock interview and Roadmap. A card appears only once its agent ships and the API has a real value for it; each agent's step defines its card copy then. Until then its slot stays empty: no placeholder, no greyed card, no sample numbers. The hero's `CARDS` values ("5 skills found", "Data Analyst: 3 of 4" and the rest) are the landing's example and are never shown in the app. "Waiting for you" is always first, and it holds Home's only primary button.
-- **First visit:** there is no paper yet, so the middle column holds the sheet's outline: a 1px dashed `--line-strong` border at 3:4, `--r-sm` corners, no fill. Inside it, the waiting ring and "Waiting for you", the title "Start with your resume" (Title size: the outline is not an agent card, so it does not use card-title), one line ("Upload a PDF or paste the text. Slate reads it and ties each skill to the line it came from.") and the primary button to Resume. The side columns stay empty. Under the three columns, on the first visit only, one centred small muted line (it sits outside the slots and is not a card): "The other agents start once Slate has read your resume: matching, claim checks, mock interviews and the roadmap." It goes once Slate has read a resume.
-- **Phone:** one column with a 12px gap. "Waiting for you" comes first, then the paper as a 132px strip (the top of the sheet: label, name, contact line), then the other cards in the same order. On a first visit the dashed outline drops its 3:4 ratio and wraps the card's words.
+**Sign-in** is the slate with one sheet of paper on it: Google, or an email and then its code. "Continue as guest" is on the board, never behind a tab.
 
-### Agent Card (new, `.agent`)
-`--bg` fill on the desk, 1px `--line` border, `--r-lg` corners, padding 20px 24px, an 8px gap. It has four parts, all filled from the API: the dot; the status label, the agent's name for what it is doing, in 14px 500 muted after the dot; the title, the agent's one real result in card-title (Funnel Sans 500, 20px from 1024, 18px below), the same on "Waiting for you"; and the body, one sentence in 14px muted saying where the result came from or what happens next. No number or name appears unless the API returned it. The whole card links to its place. Hover darkens the border to `--line-strong`. There is no lift and no shadow (the Flat Chrome Rule).
-- **Status dots:** the dot follows the card's own result. `--sl-proved` fill means the result is backed by the resume; `--sl-missing` fill means something is not on it. An ink ring (`box-shadow: inset 0 0 0 1.5px var(--ink)`, no fill) means waiting on the person ("Waiting for you", and "Not built yet" on place pages). A solid `--ink` dot means neutral work with no verdict. The hero's `CARDS` gives "Waiting for you" a proved dot; the app uses the ring, per the Two Verdicts Rule.
+Rules:
 
-### Lock (new, `.lock`)
-An account-only action stays in view for a guest and says why it cannot be used. The action's name, a colon, then "Create an account to use this", in 14px muted, after a 14px padlock drawn with a 1.5px stroke. Example: "Export: Create an account to use this". The line is a button that opens "Create an account" in the account menu. Where the action is a button, it may instead stay as a secondary button at 55% opacity with `aria-disabled="true"` and the lock line beside it. Locks are never red and never hidden.
-
-### Place States
-- **Not built yet:** in the desk, a 380px column with the dashed outline of the place's main object (Resume: the sheet, with "No resume yet" centred in muted), then the words. The words are the place name as the h1 (Headline size), the ink ring with "Not built yet", one paragraph saying plainly what will live here and that it is not built yet, with no promise of when, and a secondary "Back to Home" button. A place with no single object (Roles, Drafts, Interview) drops the outline and lets the words run in the content column. There are no fake controls and no disabled upload area. On a phone the outline becomes a short dashed box above the words.
-- **Empty (built, nothing yet):** the same pattern. The dashed outline shows where the thing will appear, one sentence says how to start, and the one action is the primary button.
-
-### Sign-in
-The existing `.auth` page and `.auth-card` (440px, `--surface`, `--r-lg`, 48px padding; 32px 24px on a phone) under the slim bar. The bar shows the name and the theme switch, with no account button. The card holds the h1 "Sign in to Slate", the line "No passwords. We email you a 6-digit code.", "Continue with Google" (`.btn--secondary`, full width), the `.or` rule "or with email", the Email `.field`, the primary "Email me a code", and the status line (`.form__status`, `role="status"`). Next comes the 6-digit code step. While Google is not configured in Supabase, pressing "Continue with Google" leaves the page in place and the status line says "Google sign-in is not set up yet". The sign-in / create-account radio pills go: one code flow does both.
-- **Guest (new, `.auth__guest`):** under the card, 16px below it, a full-width `.btn--secondary` "Continue as guest", with the hint "Use Slate now without an account. Add an email or Google later and keep everything." under it (`.field__hint`). It is always visible, never behind a tab.
-
-### New Pieces for the Builder
-Add these to `src/app/theme.css` (or app-only styles beside it), using the existing tokens: the slim bar and account button with its menu, `.desk`, the index tabs, the context line with its phone row and sheet, the phone bottom tab bar, the Home three-column layout, `.sheet` (the HTML paper) and its dashed outline, `.agent` with its four dots, `.menu`, `.lock`, and `.auth__guest`. Reuse as they are: `.nav__logo`, `.mark`, `.theme-switch`, `.btn--primary`, `.btn--secondary`, `.field`, `.or`, `.form__status`, `.auth`, `.auth-card`, `--sl-proved`, `--sl-missing`, `--line`, `--line-strong` and the radius set.
-
-### Named Rules
-**The Desk Rule.** Every place is one surface on the ground, with the places as tabs on its edge. Outside the desk there is only the name and the account: no sidebar, no rail of icons, no stat tiles.
-
-**The Dashed Outline Rule.** What is not there yet is drawn as a dashed outline of where it will be, never as a greyed or sample copy of the real thing.
-
-**The Visible Lock Rule.** A guest sees every account-only action, with its lock and "Create an account to use this". Nothing is hidden to make the app look smaller.
-
-**The One Waiting Rule.** "Waiting for you" is the first card and holds Home's only primary button. Every other card is a link to its place.
+- **The One Slate Rule.** One slate a place. It never goes directly under `<main>`: the kit pads `main > section`.
+- **The Visible Lock Rule.** A guest sees every account-only action with "Create an account to use this". Nothing is hidden to make the app look smaller.
+- **No sample values.** A number, a name or a claim is on the screen only if the API returned it. What is not there yet is said in words.
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** use Deep Teal (light) or Sage (dark) for every primary button and for "backed by the resume", and Proof Red or Coral only for "not on the resume".
-- **Do** keep display type at weight 400 with -0.03em tracking (-0.04em on the hero h1).
-- **Do** use 999px pills for buttons and 10 / 16 / 24px for chips, panels and cards.
-- **Do** keep chrome flat and use the documented ink-tinted contact shadows only on objects that physically lift.
-- **Do** move things on critically damped springs: no overshoot, transform and opacity only, a resting state under reduced motion.
-- **Do** give every WebGL scene a captured still in both themes, shown first and kept when WebGL fails.
-- **Do** keep the resume and draft paper light in both themes, with Ink and Slate Muted text on it.
-- **Do** take grid, spacing, type sizes, buttons and cards from the kit in `public/assets/`, and put Slate's own rules in `src/app/theme.css`.
-
-### Don't:
-- **Don't** use teal, sage, red or coral as decoration, for headings, or for any state other than the two verdicts.
-- **Don't** bold display text or set reading text in the display face.
-- **Don't** add shadows, blur or a floating pill to the header, cards or buttons at rest.
-- **Don't** animate layout properties or use bouncy, overshooting easing.
-- **Don't** edit the vendored kit files or add a second grid, spacing scale, type scale, button or card style beside them.
-- **Don't** show stats, logo walls, testimonials or usage numbers; Slate has none, and the scenes carry the proof instead.
+- **Do** put new words from Slate on the board and the person's own words on paper.
+- **Do** check every screen at 320, 390, 768, 1024 and 1440, in both themes, for anything cut or covered.
+- **Don't** add a second slate, a sidebar, cards in a grid, pill-shaped controls, icons for places, or coloured stripes.
+- **Don't** show stats, logo walls, testimonials or usage numbers. Slate has none; the landing page lets people try it instead.

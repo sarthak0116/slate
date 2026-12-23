@@ -1,33 +1,37 @@
-"""Job matching, location filtering, freshness and search. Pure functions, no I/O except the sample loader.
+"""Job matching, location filtering, freshness and search. Pure functions, no I/O.
 
 Freshness vocabulary:
     active            seen in the latest complete refresh and not past the stale cutoff
     stale             still listed, but not updated for more than STALE_AFTER_DAYS (an age warning only)
     no_longer_listed  absent after a successful complete refresh of its source; never "expired",
                       because the posting may have been filled, paused, renamed or briefly removed
-    unknown           the last refresh failed or was partial, so there is no evidence either way
+    unknown           the last refresh failed or was partial, so there is no evidence either way; an
+                      Adzuna listing not seen for more than ADZUNA_UNKNOWN_AFTER_DAYS is unknown too
     closed            the source confirmed it closed, or a source-stated deadline has provably passed
 
 Location limits: "Remote, US", "Remote - US" and "Remote (US)" are not treated as equal, and no
 place database is used, so a region and a city cannot be told apart.
 """
 
-import json
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from importlib.resources import files
 from typing import Literal
 
 from slate.domain.errors import DomainError
-from slate.domain.skills import normalize
+from slate.domain.skills import SOFT_SKILLS, normalize
 
 Freshness = Literal["active", "stale", "no_longer_listed", "unknown", "closed"]
 # What the latest refresh of the listing's source reported for it.
 Observation = Literal["present", "missing_after_complete_refresh", "fetch_failed", "source_closed"]
 
 STALE_AFTER_DAYS = 30
+# A student cannot apply to these, so search leaves them out.
+HIDDEN: frozenset[Freshness] = frozenset({"closed", "no_longer_listed"})
+MAX_RESULTS = 500
+# An Adzuna search is not a complete list, so absence proves nothing; only age turns it unknown.
+ADZUNA_UNKNOWN_AFTER_DAYS = 3
 
 _LOCATION_ALIASES = {
     "bangalore": "bengaluru",
@@ -55,11 +59,18 @@ class Listing:
     skills: tuple[str, ...]
     updated_at: datetime | None = None
     observed: Observation = "present"
+    level: Literal["intern", "entry"] = "entry"
+    # Display name of where it came from, e.g. "Stripe careers page" or "Adzuna".
+    source_name: str = ""
+    posted_at: datetime | None = None
+    last_seen_at: datetime | None = None
 
 
 @dataclass(frozen=True)
 class Match:
     match_score: float
+    # For ordering only, never shown: see _fit_rank.
+    fit_rank: float
     matched_skills: tuple[str, ...]
     missing_skills: tuple[str, ...]
     reason: str
@@ -75,10 +86,14 @@ class JobCard:
     deadline: str | None
     url: str
     match_score: float
+    fit_rank: float
     matched_skills: tuple[str, ...]
     missing_skills: tuple[str, ...]
     reason: str
     freshness: Freshness
+    level: Literal["intern", "entry"] = "entry"
+    source_name: str = ""
+    posted_at: datetime | None = None
 
 
 def match(resume_skills: Iterable[str], listing: Listing) -> Match:
@@ -98,7 +113,20 @@ def match(resume_skills: Iterable[str], listing: Listing) -> Match:
         (matched if key in have else missing).append(skill.strip())
     total = len(matched) + len(missing)
     score = round(len(matched) / total, 2) if total else 0.0
-    return Match(score, tuple(matched), tuple(missing), _reason(matched, missing))
+    return Match(
+        score, _fit_rank(matched, missing), tuple(matched), tuple(missing), _reason(matched, missing)
+    )
+
+
+def _fit_rank(matched: Sequence[str], missing: Sequence[str]) -> float:
+    """The share of skills matched, held back while there is little to go on: having 2 of 3 ranks above
+    having the only 1 a listing names. Soft skills count for a tenth of a tool."""
+
+    def weigh(skills: Sequence[str]) -> float:
+        return sum(0.1 if normalize(s) in SOFT_SKILLS else 1.0 for s in skills)
+
+    have = weigh(matched)
+    return round(have / (have + weigh(missing) + 2), 4)
 
 
 def _reason(matched: Sequence[str], missing: Sequence[str]) -> str:
@@ -175,6 +203,10 @@ def freshness(listing: Listing, now: datetime) -> Freshness:
         return "unknown"
     if listing.observed == "missing_after_complete_refresh":
         return "no_longer_listed"
+    seen = listing.last_seen_at
+    if listing.source == "adzuna" and seen is not None and seen.tzinfo is not None:
+        if (now - seen).total_seconds() / 86400 > ADZUNA_UNKNOWN_AFTER_DAYS:
+            return "unknown"
     # A naive updated_at has no knowable age, so it stays active like a missing one.
     updated = listing.updated_at
     if updated is not None and updated.tzinfo is not None:
@@ -189,6 +221,9 @@ def search_jobs(
     resume_skills: Iterable[str],
     listings: Iterable[Listing],
     now: datetime | None = None,
+    *,
+    newest_first: bool = False,
+    limit: int = MAX_RESULTS,
 ) -> tuple[JobCard, ...]:
     """Listings whose title or a skill contains `query` as whole words and that name the first place in
     `location`, best match first. Ties break on (source, source_id), so the order never depends on
@@ -206,6 +241,9 @@ def search_jobs(
             continue
         if place and place[0] not in location_candidates(item.location):
             continue
+        state = freshness(item, now)
+        if state in HIDDEN:
+            continue
         m = match(resume_skills, item)
         cards.append(
             JobCard(
@@ -217,28 +255,19 @@ def search_jobs(
                 deadline=item.deadline,
                 url=item.url,
                 match_score=m.match_score,
+                fit_rank=m.fit_rank,
                 matched_skills=m.matched_skills,
                 missing_skills=m.missing_skills,
                 reason=m.reason,
-                freshness=freshness(item, now),
+                freshness=state,
+                level=item.level,
+                source_name=item.source_name,
+                posted_at=item.posted_at,
             )
         )
-    return tuple(sorted(cards, key=lambda c: (-c.match_score, c.source, c.source_id)))
-
-
-def load_sample_listings() -> tuple[Listing, ...]:
-    """The curated sample listings the database is seeded from."""
-    data = json.loads(files("slate.domain").joinpath("data/sample_jobs.json").read_text(encoding="utf-8"))
-    return tuple(
-        Listing(
-            source=row["source"],
-            source_id=row["sourceId"],
-            title=row["title"],
-            company=row["company"],
-            location=row["location"],
-            deadline=row["deadline"],
-            url=row["url"],
-            skills=tuple(row["skills"]),
-        )
-        for row in data["listings"]
-    )
+    if newest_first:
+        # Newest first, undated last; ties on (source, source_id) so the order never depends on input.
+        cards.sort(key=lambda c: (c.source, c.source_id))
+        cards.sort(key=lambda c: c.posted_at.timestamp() if c.posted_at else float("-inf"), reverse=True)
+        return tuple(cards[:limit])
+    return tuple(sorted(cards, key=lambda c: (-c.fit_rank, c.source, c.source_id))[:limit])

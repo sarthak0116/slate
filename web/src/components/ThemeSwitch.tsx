@@ -3,21 +3,40 @@
 import { useDarkTheme } from "./gl/theme";
 
 /** Light and dark, remembered per browser. The first paint already has the right theme (layout boot). */
-export function ThemeSwitch() {
+function useTheme(): [boolean, () => void] {
   const dark = useDarkTheme();
-
   const flip = () => {
     const next = !dark;
     const d = document.documentElement;
-    d.classList.add("theme-fading");
-    d.dataset.theme = next ? "dark" : "light";
-    d.dataset.tone = next ? "dark" : "light";
+    const paint = () => {
+      d.dataset.theme = next ? "dark" : "light";
+      d.dataset.tone = next ? "dark" : "light";
+    };
     try {
       localStorage.setItem("slate-theme", next ? "dark" : "light");
     } catch {}
-    window.setTimeout(() => d.classList.remove("theme-fading"), 420);
+    if (!document.startViewTransition) return paint();
+    // The whole page in its new colours fades in over the old one (theme.css).
+    d.classList.add("theme-fading");
+    const done = () => d.classList.remove("theme-fading");
+    document.startViewTransition(paint).finished.then(done, done);
   };
+  return [dark, flip];
+}
 
+/** The same choice as a line of settings. */
+export function ThemeToggle() {
+  const [dark, flip] = useTheme();
+  return (
+    <button type="button" className="toggle" role="switch" aria-checked={dark} onClick={flip}>
+      Dark theme
+      <i aria-hidden="true" />
+    </button>
+  );
+}
+
+export function ThemeSwitch() {
+  const [dark, flip] = useTheme();
   const label = dark ? "Switch to light mode" : "Switch to dark mode";
   return (
     <button type="button" className="theme-switch" onClick={flip} aria-label={label} title={label}>

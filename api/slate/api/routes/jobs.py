@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Engine
@@ -24,10 +24,16 @@ class JobCard(ApiModel):
     url: str
     # The match fields are null when no resumeId is given: nothing was matched.
     match_score: float | None
+    # Orders roles by fit; not a number to show.
+    fit_rank: float | None
     matched_skills: list[str] | None
     missing_skills: list[str] | None
     reason: str | None
     freshness: Freshness
+    level: Literal["intern", "entry"]
+    # Where it came from, e.g. "Stripe careers page" or "Adzuna".
+    source_name: str
+    posted_at: datetime | None
 
 
 @router.get("/jobs", response_model=list[JobCard])
@@ -47,7 +53,14 @@ def search(
             skills = [e.skill for e in resume.parsed.skills]
         stored = jobs.list_listings(session)
     ids = {(s.listing.source, s.listing.source_id): s.id for s in stored}
-    cards = search_jobs(query, location, skills, [s.listing for s in stored], datetime.now(UTC))
+    cards = search_jobs(
+        query,
+        location,
+        skills,
+        [s.listing for s in stored],
+        datetime.now(UTC),
+        newest_first=resume_id is None,
+    )
     matched = resume_id is not None
     return [
         JobCard(
@@ -58,10 +71,14 @@ def search(
             deadline=c.deadline,
             url=c.url,
             match_score=c.match_score if matched else None,
+            fit_rank=c.fit_rank if matched else None,
             matched_skills=list(c.matched_skills) if matched else None,
             missing_skills=list(c.missing_skills) if matched else None,
             reason=c.reason if matched else None,
             freshness=c.freshness,
+            level=c.level,
+            source_name=c.source_name,
+            posted_at=c.posted_at,
         )
         for c in cards
     ]

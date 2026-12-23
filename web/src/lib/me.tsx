@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { Trouble } from "@/components/app/Trouble";
 import { ApiError, apiFetch } from "./api";
 import { createBrowserSupabase } from "./supabase/client";
 
@@ -92,14 +93,7 @@ export function MeGate({ children }: { children: React.ReactNode }) {
   const me = useMe();
   return (
     <>
-      {me.state === "error" && (
-        <div className="desk__state" role="alert">
-          <p>Slate can&apos;t reach its server right now.</p>
-          <button type="button" className="btn btn--secondary" onClick={me.retry}>
-            Try again
-          </button>
-        </div>
-      )}
+      {me.state === "error" && <Trouble onRetry={me.retry}>Slate can&apos;t reach its server right now.</Trouble>}
       <div hidden={me.state === "error"}>{children}</div>
     </>
   );

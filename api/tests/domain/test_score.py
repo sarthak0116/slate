@@ -100,3 +100,22 @@ def test_dates_ignore_description_sentences_under_a_role() -> None:
     points, _, detail = check(text, "dates")
     assert points == 10
     assert detail.startswith("1 of 1 roles")
+
+
+def test_a_very_short_resume_never_scores_as_good() -> None:
+    score = score_resume(GOOD, parse_text(GOOD))  # under 150 words, and every other check passes
+    assert score.total == 69
+    # The cap is charged to the length check, so the checks still add up to the total.
+    assert sum(c.points for c in score.checks) == 69
+
+
+def test_the_cap_ends_once_the_resume_is_long_enough() -> None:
+    longer = GOOD + "\n".join("• Improved 3 reports with the analytics team" for _ in range(20))
+    assert 150 <= len(longer.split()) < 250
+    assert score_resume(longer, parse_text(longer)).total == 95
+
+
+def test_the_cap_leaves_a_low_score_alone() -> None:
+    text = "Rohan Mehta\nrohan@example.com"
+    score = score_resume(text, parse_text(text))
+    assert score.total < 69 and check(text, "length")[0] == 0

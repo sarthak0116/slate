@@ -9,11 +9,11 @@ from slate.domain.jobs import (
     JobsError,
     Listing,
     freshness,
-    load_sample_listings,
     location_candidates,
     match,
     search_jobs,
 )
+from tests.listings import sample_listings
 
 NOW = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
 SKILLS = ["python", "git", "excel", "communication"]
@@ -354,28 +354,53 @@ def test_sorted_by_score_then_identity() -> None:
     ]
 
 
+def test_more_evidence_ranks_above_a_perfect_match_on_one_skill() -> None:
+    listings = (
+        listing(["sql"], source_id="one_of_one"),
+        listing(["sql", "python", "tableau"], source_id="two_of_three"),
+        listing(["sql", "docker"], source_id="one_of_two"),
+        listing(["docker"], source_id="none"),
+    )
+    cards = search_jobs("", "", ["sql", "python"], listings, now=NOW)
+    assert ids(cards) == ["two_of_three", "one_of_one", "one_of_two", "none"]
+
+
+def test_soft_skills_count_for_less_than_tools() -> None:
+    listings = (
+        listing(["communication", "teamwork", "leadership"], source_id="soft"),
+        listing(["sql", "docker"], source_id="tool"),
+    )
+    skills = ["communication", "teamwork", "leadership", "sql"]
+    assert ids(search_jobs("", "", skills, listings, now=NOW)) == ["tool", "soft"]
+
+
+def test_nothing_matched_ranks_zero() -> None:
+    assert match([], listing(["python"])).fit_rank == 0.0
+    assert match(["python"], listing([])).fit_rank == 0.0
+
+
 def test_same_input_same_output_regardless_of_listing_order() -> None:
     first = search_jobs("", "", SKILLS, FAKE, now=NOW)
     assert first == search_jobs("", "", SKILLS, FAKE, now=NOW)
     assert first == search_jobs("", "", SKILLS, tuple(reversed(FAKE)), now=NOW)
 
 
-def test_closed_listings_are_not_dropped() -> None:
-    closed = (listing(deadline=(NOW - timedelta(days=2)).isoformat()),)
-    cards = search_jobs("", "", [], closed, now=NOW)
-    assert [c.freshness for c in cards] == ["closed"]
+def test_closed_and_no_longer_listed_are_hidden() -> None:
+    closed = listing(deadline=(NOW - timedelta(days=2)).isoformat())
+    gone = listing(source_id="gone", observed="missing_after_complete_refresh")
+    assert search_jobs("", "", [], (closed, gone), now=NOW) == ()
 
 
 def test_now_defaults_to_current_time() -> None:
     assert search_jobs("", "", [], (listing(deadline="9999-12-31"),))[0].freshness == "active"
-    assert search_jobs("", "", [], (PAST_DEADLINE,))[0].freshness == "closed"
+    assert search_jobs("", "", [], (PAST_DEADLINE,)) == ()
 
 
 # Sample data
 
 
 def test_sample_listings_have_unique_stable_identity() -> None:
-    listings = load_sample_listings()
+    listings = sample_listings()
     keys = [(item.source, item.source_id) for item in listings]
     assert len(keys) == 5
     assert len(set(keys)) == len(keys)
@@ -383,18 +408,31 @@ def test_sample_listings_have_unique_stable_identity() -> None:
 
 
 def test_sample_search_breakdown_and_filters() -> None:
-    cards = search_jobs("", "", SKILLS, load_sample_listings(), now=NOW)
+    cards = search_jobs("", "", SKILLS, sample_listings(), now=NOW)
     card = next(c for c in cards if c.source_id == "job_001")
     assert card.match_score == 0.5
     assert (card.matched_skills, card.missing_skills) == (("python", "excel"), ("sql", "statistics"))
-    assert ids(search_jobs("", "indore", SKILLS, load_sample_listings(), now=NOW)) == ["job_001", "job_004"]
+    assert ids(search_jobs("", "indore", SKILLS, sample_listings(), now=NOW)) == ["job_001", "job_004"]
 
 
 def test_sample_listings_are_active() -> None:
-    assert {c.freshness for c in search_jobs("", "", [], load_sample_listings(), now=NOW)} == {"active"}
+    assert {c.freshness for c in search_jobs("", "", [], sample_listings(), now=NOW)} == {"active"}
 
 
 def test_sample_listings_are_active_today() -> None:
     # The demo runs on these listings, so none may show closed in the current demo period.
     today = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
-    assert {c.freshness for c in search_jobs("", "", [], load_sample_listings(), now=today)} == {"active"}
+    assert {c.freshness for c in search_jobs("", "", [], sample_listings(), now=today)} == {"active"}
+
+
+def test_adzuna_unseen_over_3_days_is_unknown() -> None:
+    item = listing(source="adzuna", last_seen_at=NOW - timedelta(days=4))
+    assert freshness(item, NOW) == "unknown"
+
+
+def test_adzuna_seen_within_3_days_is_active() -> None:
+    assert freshness(listing(source="adzuna", last_seen_at=NOW - timedelta(days=2)), NOW) == "active"
+
+
+def test_board_unseen_is_not_unknown_by_age_alone() -> None:
+    assert freshness(listing(source="lever:cred", last_seen_at=NOW - timedelta(days=4)), NOW) == "active"

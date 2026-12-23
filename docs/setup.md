@@ -110,6 +110,16 @@ Under Authentication:
 3. Email codes need a custom SMTP sender, such as Resend. The built-in sender is too limited. Then edit the Magic Link email template so its body contains `{{ .Token }}`; otherwise the email carries a link and no code. A guest upgrading by email uses the Change Email Address template, so it must contain `{{ .Token }}` too (its default has only `{{ .ConfirmationURL }}`).
 4. Optional, Google: create a Google OAuth client and add `http://localhost:3000/auth/callback` as a redirect URL there and in Supabase's URL configuration.
 
+### CAPTCHA for guests and email codes
+
+Optional in development, wanted in production, so bots can't create endless guests. It uses Cloudflare Turnstile.
+
+1. In the Cloudflare dashboard, create a Turnstile widget for the site's domain.
+2. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` to its site key in the web app's environment, then build and deploy.
+3. Only then, in Supabase under Authentication > Bot and Abuse Protection, turn on CAPTCHA protection, choose Turnstile and paste the secret key. Turned on first, it refuses every guest and email code until the site key is live.
+
+To try it locally, use Cloudflare's test site key `1x00000000000000000000AA`, which always passes. If Supabase's CAPTCHA protection is on, its secret must then be the test secret `1x0000000000000000000000000000000AA`, on slate-dev only. Without a site key the app shows no CAPTCHA.
+
 ### Run and test
 
 From `web/`:

@@ -1,3 +1,4 @@
+import json
 import uuid
 from collections.abc import Iterator
 from typing import Any
@@ -14,6 +15,7 @@ from slate.domain.claims import HONEST_LIMITS
 from slate.domain.drafts import content_sha256
 from slate.llm.client import FakeLLM, LLMUnavailable
 from tests.domain.test_drafts import CLEAN_REPLY
+from tests.queries import counted
 from tests.test_auth import bearer, make_settings
 from tests.test_jobs_api import ASHA, BEN, GUEST, job_ids
 
@@ -117,6 +119,9 @@ def test_template_draft_from_a_target(client: TestClient) -> None:
         "status": "draft",
         "claimsChecked": ["excel", "git", "python"],
         "skillGaps": ["sql"],
+        "focusSkills": ["python"],
+        "forTitle": "Data Analyst",
+        "forOrganization": "ExampleCo",
         "violations": [],
         "requiresApproval": True,
         "honestLimits": HONEST_LIMITS,
@@ -492,6 +497,9 @@ def test_openapi_uses_camel_case(client: TestClient) -> None:
         "status",
         "claimsChecked",
         "skillGaps",
+        "focusSkills",
+        "forTitle",
+        "forOrganization",
         "violations",
         "requiresApproval",
         "honestLimits",
@@ -499,7 +507,111 @@ def test_openapi_uses_camel_case(client: TestClient) -> None:
     }
     assert set(schemas["CreateDraft"]["properties"]) == {"resumeId", "targetId", "jobId", "mode"}
     assert set(schemas["EditDraft"]["properties"]) == {"tailoredResume", "coverNote"}
+    assert set(schemas["Rewording"]["properties"]) == {"line", "suggestion", "newWords"}
     assert set(schemas["ApprovalRequest"]["properties"]) == {"draftId", "decision"}
     assert schemas["ApprovalRequest"]["properties"]["decision"]["enum"] == ["approve", "reject"]
     assert {"rawText", "rawSha256", "sourceUrl", "rootId"} <= set(schemas["Target"]["properties"])
-    assert "rawText" not in schemas["TargetListItem"]["properties"]
+    assert "rawText" not in schemas["TargetListEntry"]["properties"]
+
+
+# Rearranged drafts and rewording
+
+
+def test_rearranged_draft_keeps_the_resumes_lines_with_the_jobs_skills_first(client: TestClient) -> None:
+    draft = new_draft(client, mode="rearranged")
+    assert (draft["mode"], draft["status"], draft["violations"]) == ("rearranged", "draft", [])
+    assert draft["focusSkills"] == ["python"]
+    assert draft["tailoredResume"].splitlines() == [
+        "Asha Verma",
+        "B.Tech Computer Science, IIITM Gwalior, 2027",
+        "Intern at ExampleCo (3 months)",
+        "",
+        "Skills: Python, Git, Excel",
+    ]
+    assert "Python" in draft["coverNote"]
+
+
+def test_rearranged_draft_can_be_approved_and_exported(client: TestClient) -> None:
+    draft = new_draft(client, mode="rearranged")
+    ok(decide(client, draft["id"], "approve"), 200)
+    assert export(client, draft["id"]).status_code == 200
+
+
+def reword(client: TestClient, draft_id: str, line: str, headers: dict[str, str] = ASHA) -> Any:
+    return client.post(f"/v1/drafts/{draft_id}/reword", json={"line": line}, headers=headers)
+
+
+def test_reword_suggests_new_wording_and_changes_nothing(app: FastAPI, client: TestClient) -> None:
+    draft = new_draft(client, mode="rearranged")
+    fake = with_llm(app, {"line": "Interned at ExampleCo for 3 months"})
+    found = ok(reword(client, draft["id"], "Intern at ExampleCo (3 months)"), 200)
+    assert found == {
+        "line": "Intern at ExampleCo (3 months)",
+        "suggestion": "Interned at ExampleCo for 3 months",
+        "newWords": [],
+    }
+    assert len(fake.prompts) == 1
+    # A suggestion is not an edit: the draft is unchanged until the person accepts it.
+    assert client.get(f"/v1/drafts/{draft['id']}", headers=ASHA).json() == draft
+
+
+def test_reword_of_a_line_not_in_the_draft_makes_no_model_call(app: FastAPI, client: TestClient) -> None:
+    draft = new_draft(client, mode="rearranged")
+    fake = with_llm(app)
+    error(reword(client, draft["id"], "Led a team of 40"), 422, "line_not_in_draft")
+    assert fake.prompts == []
+
+
+def test_reword_that_adds_a_fact_is_refused(app: FastAPI, client: TestClient) -> None:
+    draft = new_draft(client, mode="rearranged")
+    with_llm(app, {"line": "Intern at ExampleCo for 12 months"})
+    error(reword(client, draft["id"], "Intern at ExampleCo (3 months)"), 422, "rewording_unsafe")
+
+
+def test_reword_without_a_model_is_unavailable(client: TestClient) -> None:
+    draft = new_draft(client, mode="rearranged")
+    error(reword(client, draft["id"], "Asha Verma"), 422, "ai_unavailable")
+
+
+def test_reword_counts_against_the_daily_limit(app: FastAPI, client: TestClient) -> None:
+    draft = new_draft(client, GUEST, mode="rearranged")
+    with_llm(app, *[{"line": "Asha Verma"}] * 4)
+    for _ in range(3):
+        ok(reword(client, draft["id"], "Asha Verma", GUEST), 200)
+    error(reword(client, draft["id"], "Asha Verma", GUEST), 429, "rewording_limit")
+
+
+def test_reword_of_another_users_draft_is_404(app: FastAPI, client: TestClient) -> None:
+    draft = new_draft(client, mode="rearranged")
+    with_llm(app, {"line": "Asha Verma"})
+    error(reword(client, draft["id"], "Asha Verma", BEN), 404, "not_found")
+
+
+def test_more_drafts_take_no_more_queries(client: TestClient, engine: Engine) -> None:
+    resume_id = new_draft(client)["resumeId"]
+    job = list(job_ids(engine).values())
+    ok(
+        client.post(
+            "/v1/drafts", json={"resumeId": resume_id, "jobId": job[0], "mode": "template"}, headers=ASHA
+        )
+    )
+    with counted() as few:
+        assert client.get("/v1/drafts", headers=ASHA).is_success
+    new_draft(client)
+    ok(
+        client.post(
+            "/v1/drafts", json={"resumeId": resume_id, "jobId": job[1], "mode": "template"}, headers=ASHA
+        )
+    )
+    with counted() as many:
+        listed = client.get("/v1/drafts", headers=ASHA).json()
+    assert len(listed) == 4 and len(many) == len(few)
+
+
+def test_an_edit_the_database_cannot_hold_is_refused(client: TestClient) -> None:
+    draft = new_draft(client)
+    headers = ASHA | {"Content-Type": "application/json"}
+    for bad in ("\x00", "\ud83d"):
+        body = json.dumps({"tailoredResume": draft["tailoredResume"], "coverNote": f"Hello {bad}"})
+        r = client.post(f"/v1/drafts/{draft['id']}/edit", content=body, headers=headers)
+        error(r, 422, "draft_unreadable")

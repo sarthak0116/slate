@@ -1,0 +1,169 @@
+/** What Home's slate and slips say. Each is made only from what the API returned: no value, no slip. */
+
+import type { DraftDto } from "./drafts";
+import type { InterviewListItem } from "./interview";
+import { SOFT_SKILLS, mostMissing, shownScore, sortCards, type RoleCard } from "./roles";
+
+/** The role the person is aiming at, kept in the browser like the pinned resume. */
+export type Aim = { kind: RoleCard["kind"]; id: string; title: string; company: string };
+
+export type Dot = "wait" | "proved" | "missing" | "ink";
+
+export type AgentCard = {
+  id: "waiting" | "reading" | "matching" | "claims" | "interview" | "roadmap";
+  dot: Dot;
+  label: string;
+  title: string;
+  body: string;
+  href: string;
+  action?: string;
+  /** Skills this card's result rests on: what it points to on the paper. */
+  skills?: string[];
+};
+
+export const aimKey = (userId: string) => `slate:aim:${userId}`;
+
+export function readAim(raw: string | null): Aim | null {
+  try {
+    const a = JSON.parse(raw ?? "null");
+    const ok = a && (a.kind === "listing" || a.kind === "pasted") && [a.id, a.title, a.company].every((v) => typeof v === "string");
+    return ok ? { kind: a.kind, id: a.id, title: a.title, company: a.company } : null;
+  } catch {
+    return null;
+  }
+}
+
+export const aimLabel = (a: Pick<Aim, "title" | "company">) => [a.title, a.company].filter(Boolean).join(", ");
+
+export const draftHref = (a: Pick<Aim, "kind" | "id">) =>
+  `/app/drafts?${a.kind === "listing" ? "job" : "target"}=${encodeURIComponent(a.id)}`;
+
+const list = (words: string[]) =>
+  words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+
+const draftFor = (drafts: DraftDto[], aim: Aim) =>
+  drafts.find((d) => (aim.kind === "listing" ? d.jobId : d.targetId) === aim.id);
+
+/** The way to an application, and how far along it the person is: the index of the step that is next. */
+export const STEPS = ["Resume", "Role", "Draft", "Approve", "Practise"] as const;
+
+export function nextStep(aim: Aim | null, drafts: DraftDto[]): number {
+  if (!aim) return 1;
+  const draft = draftFor(drafts, aim);
+  return !draft ? 2 : draft.status === "draft" ? 3 : 4;
+}
+
+/** The one thing that needs the person: a role, then a draft for it, then its approval, then practice. */
+export function waiting(aim: Aim | null, drafts: DraftDto[], guest: boolean): AgentCard {
+  const base = { id: "waiting", dot: "wait", label: "Waiting for you" } as const;
+  if (!aim) {
+    return {
+      ...base,
+      title: "Pick a role to aim at",
+      body: "Open a role you like and press “Aim at this role”. Your matches, drafts and practice then follow it.",
+      href: "/app/roles",
+      action: "Open Roles",
+    };
+  }
+  const draft = draftFor(drafts, aim);
+  if (!draft) {
+    return {
+      ...base,
+      title: `Draft your resume for ${aim.title}`,
+      body: "Your own lines, rearranged so what this job asks for comes first.",
+      href: draftHref(aim),
+      action: "Make the draft",
+    };
+  }
+  if (draft.status === "draft") {
+    return {
+      ...base,
+      title: guest ? `Read your draft for ${aim.title}` : `Approve your draft for ${aim.title}`,
+      body: guest ? "Check each line. Approving it needs an account." : "Nothing can be saved as PDF until you approve this version.",
+      href: `/app/drafts?id=${draft.id}`,
+      action: "Open the draft",
+    };
+  }
+  return {
+    ...base,
+    title: `Practise for ${aim.title}`,
+    body: "Answer interview questions out loud or in writing, and see what to fix.",
+    href: "/app/interview",
+    action: "Open Interview",
+  };
+}
+
+export function reading(skills: string[]): AgentCard {
+  return {
+    id: "reading",
+    dot: skills.length > 0 ? "proved" : "ink",
+    label: "Resume",
+    title: `${skills.length} ${skills.length === 1 ? "skill" : "skills"} found`,
+    body: "Marked where your resume shows them",
+    href: "/app/resume",
+    skills,
+  };
+}
+
+/** The aimed role, or the best fit when there is none. */
+export function matching(cards: RoleCard[], aim: Aim | null): AgentCard | null {
+  const aimed = aim ? cards.find((c) => c.kind === aim.kind && c.id === aim.id) : undefined;
+  const role = aimed ?? sortCards(cards, "fit")[0];
+  if (!role || shownScore(role) === null) return null;
+  const total = role.matched.length + role.missing.length;
+  return {
+    id: "matching",
+    dot: role.missing.length > 0 ? "missing" : "proved",
+    label: "Roles",
+    title: `${role.matched.length} of ${total} skills`,
+    body: !aimed ? `Your best fit: ${role.title}` : role.missing.length > 0 ? `Missing ${list(role.missing.slice(0, 3))}` : "Your resume shows every one",
+    href: "/app/roles",
+    skills: role.matched,
+  };
+}
+
+export function claims(drafts: DraftDto[]): AgentCard | null {
+  const d = drafts[0];
+  if (!d) return null;
+  const n = d.violations.length;
+  return {
+    id: "claims",
+    dot: n > 0 ? "missing" : "proved",
+    label: "Drafts",
+    title: n > 0 ? `${n} ${n === 1 ? "line" : "lines"} stopped` : "Nothing stopped",
+    body: "In your newest draft",
+    href: `/app/drafts?id=${d.id}`,
+    skills: d.focusSkills,
+  };
+}
+
+export function practice(sessions: InterviewListItem[]): AgentCard | null {
+  const s = sessions.find((x) => x.averageScore !== null);
+  if (!s) return null;
+  return {
+    id: "interview",
+    dot: "ink",
+    label: "Interview",
+    title: `${s.averageScore!.toFixed(1)} of 5`,
+    body: `${s.role}, ${s.ended ? "your last session" : "still open"}`,
+    href: `/app/interview?id=${s.id}`,
+  };
+}
+
+/** The next skill to learn: the aimed role's first gap, or the one the most roles in view ask for.
+ *  A tool comes before a soft skill. */
+export function nextSkill(cards: RoleCard[], aim: Aim | null): AgentCard | null {
+  const aimed = aim ? cards.find((c) => c.kind === aim.kind && c.id === aim.id) : undefined;
+  const counts = mostMissing(cards, Infinity);
+  const gaps = aimed ? counts.filter((c) => aimed.missing.some((m) => m.trim().toLowerCase() === c.skill.toLowerCase())) : counts;
+  const wanted = gaps.find((c) => !SOFT_SKILLS.has(c.skill.toLowerCase())) ?? gaps[0];
+  if (!wanted) return null;
+  return {
+    id: "roadmap",
+    dot: "missing",
+    label: "Learn next",
+    title: wanted.skill,
+    body: `${wanted.count} of ${cards.length} roles ask for it`,
+    href: "/app/roles",
+  };
+}

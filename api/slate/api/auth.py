@@ -14,6 +14,7 @@ from slate.db.engine import make_engine, session_scope
 from slate.db.models import User
 from slate.llm.client import LLMClient, make_llm_client
 from slate.settings import Settings
+from slate.speech import Speaker, make_speaker
 
 
 @dataclass(frozen=True)
@@ -131,6 +132,16 @@ def get_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
 def get_resume_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
     """The model for resume extraction, kept apart from drafting's so each can be swapped alone."""
     return make_llm_client(settings, settings.gemini_resume_model)
+
+
+def get_follow_up_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
+    """The model for the next interview question. The person is waiting, so the rules soon take over."""
+    return make_llm_client(settings, settings.gemini_resume_model, timeout=6)
+
+
+def get_speaker(settings: Settings = Depends(get_settings)) -> Speaker | None:
+    """None when Chalk has no natural voice. Tests override this dependency with a FakeSpeaker."""
+    return make_speaker(settings)
 
 
 def get_jwks(request: Request, settings: Settings = Depends(get_settings)) -> JwksSource | None:

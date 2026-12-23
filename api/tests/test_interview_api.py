@@ -8,7 +8,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from slate.api.app import create_app
-from slate.domain.interview import role_questions
+from slate.api.auth import get_follow_up_llm, get_resume_llm
+from slate.db import llm_calls
+from slate.domain.interview import INTRODUCTION, role_questions
+from slate.llm.client import FakeLLM, LLMUnavailable
 from tests.domain.test_interview_session import SQL_GAP, VOICE
 from tests.test_auth import make_settings
 from tests.test_jobs_api import ASHA, BEN, GUEST, create_resume
@@ -47,6 +50,16 @@ def start(
     return data
 
 
+INTRO = "I am a computer science student in Pune, and I built a sales dashboard. I want this job."
+
+
+def past_introduction(client: TestClient, interview_id: str) -> dict[str, Any]:
+    """The interview with its first subject after the introduction pending."""
+    for _ in range(3):
+        session = answered(client, interview_id, INTRO)
+    return session
+
+
 def answer(
     client: TestClient, interview_id: str, body: dict[str, Any], headers: dict[str, str] = ASHA
 ) -> Any:
@@ -76,7 +89,6 @@ def test_start(client: TestClient) -> None:
     assert r.status_code == 201, r.text
     assert r.headers["cache-control"] == "no-store"
     data = r.json()
-    first = role_questions("data_analyst")[0]
     assert data == {
         "id": data["id"],
         "role": "Data Analyst",
@@ -85,50 +97,56 @@ def test_start(client: TestClient) -> None:
         "coachMode": "deterministic_fallback",
         "carriedWeakAreas": [],
         "ended": False,
+        "questionCount": 10,
         "turns": [
             {
                 "position": 0,
-                "question": first.text,
-                "topic": "sql",
+                "question": INTRODUCTION.text,
+                "topic": "introduction",
                 "isFollowUp": False,
+                "why": None,
                 "answer": None,
                 "review": None,
                 "deliveryMetrics": None,
                 "delivery": None,
             }
         ],
-        "currentQuestion": {"position": 0, "question": first.text, "topic": "sql", "isFollowUp": False},
+        "currentQuestion": {
+            "position": 0,
+            "question": INTRODUCTION.text,
+            "topic": "introduction",
+            "isFollowUp": False,
+            "why": None,
+        },
     }
     uuid.UUID(data["id"])
 
 
 def test_full_flow(client: TestClient) -> None:
-    session = start(client)
-    interview_id = session["id"]
+    interview_id = start(client)["id"]
+    session = past_introduction(client, interview_id)
+    assert session["currentQuestion"] == {
+        "position": 3,
+        "question": role_questions("data_analyst")[0].text,
+        "topic": "sql",
+        "isFollowUp": False,
+        "why": None,
+    }
 
-    session = answered(client, interview_id, SQL_GAP, position=0)
-    first = session["turns"][0]
-    assert first["answer"] == SQL_GAP
-    review = first["review"]
+    session = answered(client, interview_id, SQL_GAP, position=3)
+    turn = session["turns"][3]
+    assert turn["answer"] == SQL_GAP
+    review = turn["review"]
     assert review["score"] == 2
     assert set(review) == {"score", "reasons", "feedback", "strengths", "improvements", "followUp"}
     assert review["reasons"] and review["feedback"] and review["improvements"]
     assert review["followUp"].startswith('You mentioned "')
     assert session["currentQuestion"] == {
-        "position": 1,
+        "position": 4,
         "question": review["followUp"],
         "topic": "sql",
         "isFollowUp": True,
-    }
-
-    follow_up_answer = SQL_GAP + " I would check again."
-    session = answered(client, interview_id, follow_up_answer, position=1)
-    assert session["turns"][1]["review"]["followUp"] is None
-    assert session["currentQuestion"] == {
-        "position": 2,
-        "question": role_questions("data_analyst")[1].text,
-        "topic": "data quality",
-        "isFollowUp": False,
+        "why": None,
     }
     assert client.get(f"/v1/interview/{interview_id}", headers=ASHA).json() == session
 
@@ -142,18 +160,16 @@ def test_full_flow(client: TestClient) -> None:
     feedback = data["feedback"]
     assert feedback["coachMode"] == "deterministic_fallback"
     assert feedback["carriedWeakAreas"] == []
-    assert feedback["weakAreas"] == ["sql"]
-    assert feedback["summary"].startswith("2 answer(s) recorded")
-    assert feedback["averageScore"] == pytest.approx(
-        (review["score"] + session["turns"][1]["review"]["score"]) / 2
-    )
+    assert feedback["weakAreas"] == ["introduction", "sql"]
+    assert feedback["summary"].startswith("4 answer(s) recorded")
+    scores = [t["review"]["score"] for t in session["turns"][:4]]
+    assert feedback["averageScore"] == pytest.approx(sum(scores) / 4, abs=0.051)
     assert feedback["strengths"] and feedback["improvements"]
-    assert [t["answer"] for t in feedback["reviews"]] == [SQL_GAP, follow_up_answer]
-    assert feedback["reviews"] == session["turns"][:2]
+    assert feedback["reviews"] == session["turns"][:4]
 
     # Ending again changes nothing.
     assert end(client, interview_id) == data
-    r = answer(client, interview_id, {"answer": "one more", "position": 2})
+    r = answer(client, interview_id, {"answer": "one more", "position": 4})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "interview_ended"
     assert client.get(f"/v1/interview/{interview_id}", headers=ASHA).json() == data["session"]
@@ -239,11 +255,13 @@ def test_voice_metrics(client: TestClient) -> None:
     assert session["turns"][1]["delivery"] is None
 
 
-def test_voice_metrics_rejected_in_text_mode(client: TestClient) -> None:
+def test_an_interview_started_in_writing_can_go_on_out_loud(client: TestClient) -> None:
     session = start(client, mode="text")
-    r = answer(client, session["id"], {"answer": SQL_GAP, "position": 0, "deliveryMetrics": VOICE})
-    assert r.status_code == 422
-    assert r.json()["error"]["code"] == "invalid_delivery_metrics"
+    assert answered(client, session["id"], SQL_GAP)["mode"] == "text"
+    spoken = answered(client, session["id"], SQL_GAP + " I would check again.", deliveryMetrics=VOICE)
+    assert spoken["mode"] == "voice"
+    assert spoken["turns"][1]["deliveryMetrics"]["wordsPerMinute"] == 132.0
+    assert client.get(f"/v1/interview/{session['id']}", headers=ASHA).json()["mode"] == "voice"
 
 
 VALID_REST = '"pauseRatio": 0.2, "volumeVariation": 0.2, "pitchRange": 80'
@@ -278,27 +296,42 @@ def test_invalid_voice_metrics(client: TestClient, raw: str) -> None:
 
 def test_weak_areas_carry_into_the_next_session_for_the_role(client: TestClient) -> None:
     first = start(client)
+    past_introduction(client, first["id"])
     answered(client, first["id"], "short")
     # An open session's weak areas do not carry yet.
     assert start(client)["carriedWeakAreas"] == []
-    assert end(client, first["id"])["feedback"]["weakAreas"] == ["sql"]
+    assert end(client, first["id"])["feedback"]["weakAreas"] == ["introduction", "sql"]
 
     second = start(client, role="data analyst intern")
     assert second["roleKey"] == "data_analyst"
-    assert second["carriedWeakAreas"] == ["sql"]
-    assert second["currentQuestion"]["topic"] == "sql"
+    assert second["carriedWeakAreas"] == ["introduction", "sql"]
+    assert past_introduction(client, second["id"])["currentQuestion"]["topic"] == "sql"
     assert start(client, role="HR")["carriedWeakAreas"] == []
     assert start(client, headers=BEN)["carriedWeakAreas"] == []
 
     # The newest ended session comes first.
     answered(client, second["id"], DETAILED)
-    answered(client, second["id"], TRADE_OFF)
-    session = answered(client, second["id"], "short")
-    assert session["turns"][2]["topic"] == "data quality"
+    for _ in range(3):
+        session = answered(client, second["id"], TRADE_OFF)
+    assert session["currentQuestion"]["topic"] == "data quality"
+    answered(client, second["id"], "short")
     ended = end(client, second["id"])
-    assert ended["feedback"]["weakAreas"] == ["data quality"]
-    assert ended["feedback"]["carriedWeakAreas"] == ["sql"]
-    assert start(client)["carriedWeakAreas"] == ["data quality", "sql"]
+    assert ended["feedback"]["weakAreas"] == ["introduction", "data quality"]
+    assert ended["feedback"]["carriedWeakAreas"] == ["introduction", "sql"]
+    assert start(client)["carriedWeakAreas"] == ["introduction", "data quality", "sql"]
+
+
+def test_a_new_interview_asks_what_this_person_has_not_had_yet(client: TestClient) -> None:
+    bank = [q.text for q in role_questions("data_analyst")]
+    first = start(client)
+    past_introduction(client, first["id"])
+    answered(client, first["id"], "short")
+
+    # An open interview counts too, and only this person's own.
+    second = past_introduction(client, start(client)["id"])
+    assert second["currentQuestion"]["question"] == bank[1]
+    other = past_introduction(client, start(client, role="Backend Developer")["id"])
+    assert other["currentQuestion"]["question"] == role_questions("backend_developer")[0].text
 
 
 def test_start_with_a_resume(client: TestClient, engine: Engine) -> None:
@@ -356,7 +389,7 @@ def test_list_newest_first(client: TestClient) -> None:
     assert client.get("/v1/interview", headers=ASHA).json() == []
     first = start(client)
     answered(client, first["id"], "short")
-    answered(client, first["id"], SQL_GAP)
+    answered(client, first["id"], "short")
     end(client, first["id"])
     second = start(client, role="HR", mode="voice")
     r = client.get("/v1/interview", headers=ASHA)
@@ -365,7 +398,7 @@ def test_list_newest_first(client: TestClient) -> None:
     items = r.json()
     assert [{k: v for k, v in i.items() if k != "createdAt"} for i in items] == [
         {"id": second["id"], "role": "HR", "mode": "voice", "ended": False, "averageScore": None},
-        {"id": first["id"], "role": "Data Analyst", "mode": "text", "ended": True, "averageScore": 1.5},
+        {"id": first["id"], "role": "Data Analyst", "mode": "text", "ended": True, "averageScore": 1.0},
     ]
     assert items[0]["createdAt"] > items[1]["createdAt"]
 
@@ -427,7 +460,13 @@ def test_malformed_id(client: TestClient, path: str) -> None:
 def test_openapi_is_camel_case(client: TestClient) -> None:
     spec = client.get("/openapi.json").json()
     schemas = spec["components"]["schemas"]
-    assert set(schemas["StartInterview"]["properties"]) == {"targetRole", "mode", "resumeId"}
+    assert set(schemas["StartInterview"]["properties"]) == {
+        "targetRole",
+        "mode",
+        "resumeId",
+        "jobId",
+        "targetId",
+    }
     assert set(schemas["AnswerInterview"]["properties"]) == {"answer", "deliveryMetrics", "position"}
     assert schemas["AnswerInterview"]["required"] == ["answer", "position"]
     assert set(schemas["InterviewSession"]["properties"]) == {
@@ -438,6 +477,7 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
         "coachMode",
         "carriedWeakAreas",
         "ended",
+        "questionCount",
         "turns",
         "currentQuestion",
     }
@@ -446,12 +486,19 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
         "question",
         "topic",
         "isFollowUp",
+        "why",
         "answer",
         "review",
         "deliveryMetrics",
         "delivery",
     }
-    assert set(schemas["InterviewQuestion"]["properties"]) == {"position", "question", "topic", "isFollowUp"}
+    assert set(schemas["InterviewQuestion"]["properties"]) == {
+        "position",
+        "question",
+        "topic",
+        "isFollowUp",
+        "why",
+    }
     assert set(schemas["AnswerReview"]["properties"]) == {
         "score",
         "reasons",
@@ -496,3 +543,160 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
         ("/v1/interview/{interview_id}/end", "post"),
     ]:
         assert "schema" in paths[path][method]["responses"]["200"]["content"]["application/json"]
+
+
+POSTING = "Requirements\n- Strong SQL\n- Tableau\n- Investigate unusual payment patterns with the risk team\n"
+
+
+def create_target(client: TestClient, headers: dict[str, str], title: str = "Fraud Analytics Intern") -> str:
+    body = {"title": title, "organization": "Zeta Pay", "rawText": POSTING}
+    r = client.post("/v1/targets", json=body, headers=headers)
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def start_for(client: TestClient, headers: dict[str, str] = ASHA, **body: Any) -> Any:
+    return client.post(
+        "/v1/interview/mock", json={"targetRole": "Data Analyst", "mode": "text", **body}, headers=headers
+    )
+
+
+def test_an_interview_for_a_pasted_job_asks_about_that_job(client: TestClient) -> None:
+    r = start_for(client, targetId=create_target(client, ASHA))
+    assert r.status_code == 201, r.text
+    session = r.json()
+    assert (session["role"], session["roleKey"]) == ("Fraud Analytics Intern", "data_analyst")
+    while session["currentQuestion"]:
+        session = answered(client, session["id"], "short")
+    whys = [t["why"] for t in session["turns"] if not t["isFollowUp"]]
+    assert whys[0] is None and whys[1] == "The job lists SQL." and whys[2]
+    again = client.get(f"/v1/interview/{session['id']}", headers=ASHA).json()
+    assert again == session, "kept with the interview"
+
+
+def test_an_interview_for_a_listed_job(client: TestClient, engine: Engine) -> None:
+    with engine.connect() as connection:
+        job_id, title = connection.execute(
+            text("select id, title from jobs order by source_id limit 1")
+        ).one()
+    session = start_for(client, jobId=str(job_id)).json()
+    assert session["role"] == title
+    session = past_introduction(client, session["id"])
+    assert session["currentQuestion"]["why"].startswith("The job lists ")
+
+
+def test_a_job_with_no_question_bank_can_still_be_practised(client: TestClient) -> None:
+    target = create_target(client, ASHA, "Product Design Intern")
+    session = start_for(client, targetRole="Product Design Intern", targetId=target).json()
+    assert (session["role"], session["roleKey"]) == ("Product Design Intern", "general")
+
+
+def test_jobs_are_checked(client: TestClient) -> None:
+    target = create_target(client, ASHA)
+    assert start_for(client, BEN, targetId=target).status_code == 404, "someone else's"
+    assert start_for(client, jobId=str(uuid.uuid4())).status_code == 404
+    assert start_for(client, jobId=str(uuid.uuid4()), targetId=target).status_code == 422, "one job at a time"
+
+
+def test_the_model_writes_the_questions_when_it_can(migrated_url: str, engine: Engine) -> None:
+    app = create_app(make_settings(migrated_url))
+    questions = [
+        {
+            "question": f"How would you look into payment pattern {n}?",
+            "topic": "fraud",
+            "source": "job",
+            "basis": "unusual payment patterns",
+            "followUp": "And then?",
+        }
+        for n in range(3)
+    ]
+    down = LLMUnavailable("down")
+    fake = FakeLLM([{"questions": questions}, *[down] * 20])
+    app.dependency_overrides[get_resume_llm] = lambda: fake
+    client = TestClient(app)
+    target = create_target(TestClient(create_app(make_settings(migrated_url))), ASHA)  # with no model
+    session = start_for(client, targetId=target).json()
+    assert session["coachMode"] == "mixed"
+    session = past_introduction(client, session["id"])
+    assert session["currentQuestion"]["question"] == "How would you look into payment pattern 0?"
+    assert session["currentQuestion"]["why"] == "The posting says “unusual payment patterns”."
+    fallback = start_for(client, targetId=target).json()
+    assert fallback["coachMode"] == "deterministic_fallback"
+    with engine.connect() as connection:
+        used = connection.execute(
+            text("select count(*) from llm_calls where purpose = 'interview_questions'")
+        )
+        assert used.scalar_one() == 2
+
+
+def test_a_person_can_delete_their_own_interview_for_good(client: TestClient, engine: Engine) -> None:
+    gone, kept = start(client)["id"], start(client)["id"]
+    answered(client, gone, SQL_GAP)
+    client.post(f"/v1/interview/{gone}/end", headers=ASHA)
+    assert client.delete(f"/v1/interview/{gone}", headers=BEN).status_code == 404
+    assert client.delete(f"/v1/interview/{gone}", headers=GUEST).status_code == 403
+    r = client.delete(f"/v1/interview/{gone}", headers=ASHA)
+    assert r.status_code == 204 and r.content == b""
+    assert client.get(f"/v1/interview/{gone}", headers=ASHA).status_code == 404
+    assert client.delete(f"/v1/interview/{gone}", headers=ASHA).status_code == 404
+    assert [s["id"] for s in client.get("/v1/interview", headers=ASHA).json()] == [kept]
+    with engine.connect() as connection:
+        left = text("select count(*) from interview_turns where session_id = :id")
+        assert connection.execute(left, {"id": gone}).scalar_one() == 0
+    assert start(client)["carriedWeakAreas"] == [], "a deleted weak spot does not come back"
+
+
+def test_the_next_question_is_written_from_the_answer(migrated_url: str, engine: Engine) -> None:
+    app = create_app(make_settings(migrated_url))
+    written = {"basis": "sales dashboard", "question": "Who used that dashboard, and for what?"}
+    fake = FakeLLM([written])
+    app.dependency_overrides[get_resume_llm] = lambda: None
+    app.dependency_overrides[get_follow_up_llm] = lambda: fake
+    client = TestClient(app)
+    session = start(client)
+    assert session["coachMode"] == "deterministic_fallback"
+    session = answered(client, session["id"], INTRO)
+    assert session["currentQuestion"]["question"] == written["question"]
+    assert session["currentQuestion"]["isFollowUp"] is True
+    assert session["coachMode"] == "mixed"
+    asked = len(fake.prompts)
+    assert answer(client, session["id"], {"answer": " ", "position": 1}).status_code == 422
+    assert answer(client, session["id"], {"answer": "late", "position": 0}).status_code == 409
+    assert len(fake.prompts) == asked, "nothing is asked of the model for an answer that is refused"
+    session = answered(client, session["id"], INTRO)  # the model is down: the rules write one
+    assert session["currentQuestion"]["isFollowUp"] is True
+    asked = len(fake.prompts)
+    assert answered(client, session["id"], INTRO)["currentQuestion"]["isFollowUp"] is False
+    assert len(fake.prompts) == asked, "a new subject needs no model"
+    with engine.connect() as connection:
+        used = connection.execute(
+            text("select count(*) from llm_calls where purpose = 'interview_follow_up'")
+        )
+        assert used.scalar_one() == 2
+
+
+def test_past_the_daily_share_the_rules_write_the_follow_ups(
+    migrated_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(llm_calls, "FOLLOW_UPS_PER_DAY", 0)
+    app = create_app(make_settings(migrated_url))
+    fake = FakeLLM([])
+    app.dependency_overrides[get_resume_llm] = lambda: None
+    app.dependency_overrides[get_follow_up_llm] = lambda: fake
+    client = TestClient(app)
+    session = start(client)
+    asked = len(fake.prompts)
+    assert answered(client, session["id"], INTRO)["currentQuestion"]["isFollowUp"] is True
+    assert len(fake.prompts) == asked
+
+
+def test_it_ends_by_itself_after_ten_answers(client: TestClient) -> None:
+    session = start(client)
+    for _ in range(10):
+        session = answered(client, session["id"], INTRO)
+    assert session["ended"] is True and session["currentQuestion"] is None
+    assert len(session["turns"]) == session["questionCount"] == 10
+    assert client.get("/v1/interview", headers=ASHA).json()[0]["ended"] is True
+    r = answer(client, session["id"], {"answer": "one more", "position": 10})
+    assert r.json()["error"]["code"] == "interview_ended"
+    assert len(end(client, session["id"])["feedback"]["reviews"]) == 10

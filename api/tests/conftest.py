@@ -34,6 +34,12 @@ def migrated_url() -> Iterator[str]:
     url = require_test_database_url()
     config = alembic_config(url)
     command.upgrade(config, "head")
+    # The old curated samples, as test data: migration 0010 removed them from real databases.
+    from tests.listings import insert_listings, sample_listings
+
+    engine = make_engine(url)
+    insert_listings(engine, sample_listings())
+    engine.dispose()
     yield url
     command.downgrade(config, "base")
 

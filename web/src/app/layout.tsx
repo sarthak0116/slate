@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Funnel_Display, Funnel_Sans } from "next/font/google";
-import { KitScripts } from "@/components/KitScripts";
 import "./theme.css";
+import "./chalk.css";
+import "./slate.css";
 
 const display = Funnel_Display({ variable: "--font-funnel-display", subsets: ["latin"] });
 const text = Funnel_Sans({ variable: "--font-funnel-sans", subsets: ["latin"] });
@@ -29,8 +30,8 @@ export const viewport: Viewport = {
   ],
 };
 
-// Theme before first paint: saved choice, else the system setting. The kit's entrance guard follows.
-const boot = `(function(){try{var t=localStorage.getItem('slate-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}var d=document.documentElement;d.dataset.theme=t;d.dataset.tone=t}catch(e){}})();document.documentElement.classList.add('m-enter');setTimeout(function(){document.documentElement.classList.add('m-enter-done')},700);`;
+// Theme before first paint: saved choice, else the system setting.
+const boot = `(function(){try{var t=localStorage.getItem('slate-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}var d=document.documentElement;d.dataset.theme=t;d.dataset.tone=t}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -56,8 +57,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         {children}
-        {/* taste-skill kit behaviour (nav sheet, hero entrance, hover layer). It edits the DOM, so it starts after hydration. */}
-        <KitScripts />
       </body>
     </html>
   );

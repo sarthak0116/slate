@@ -28,19 +28,16 @@ for (const viewport of SIZES) {
 
     test("every Start with your resume and Create account link on the landing page goes to /start", async ({ page }) => {
       await page.goto("/");
-      // Hidden ones too (the nav's button folds away on a phone): nav, hero, closing slab, footer.
+      // The rail and the end of the page. A checked line adds a third, tested with the checker.
       const links = await page.locator("a").filter({ hasText: /Start with your resume|Create account/ }).all();
-      expect(links).toHaveLength(4);
+      expect(links).toHaveLength(2);
       for (const link of links) await expect(link).toHaveAttribute("href", "/start");
       await expect(page.getByRole("link", { name: "Sign in", exact: true }).first()).toHaveAttribute("href", "/signin");
     });
 
-    test("the hero's Start with your resume opens Resume as a new guest", async ({ page }) => {
+    test("the rail's Start with your resume opens Resume as a new guest", async ({ page }) => {
       await page.goto("/");
-      await page
-        .getByRole("region", { name: "Placement prep app for students" })
-        .getByRole("link", { name: "Start with your resume" })
-        .click();
+      await page.getByRole("banner").getByRole("link", { name: "Start with your resume" }).click();
       await expect(page).toHaveURL(/\/app\/resume$/);
       const menu = await openAccountMenu(page);
       await expect(menu.getByText("Guest", { exact: true })).toBeVisible();

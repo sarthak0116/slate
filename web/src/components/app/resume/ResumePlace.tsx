@@ -2,29 +2,39 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { startTransition, useEffect, useState, ViewTransition } from "react";
+import { useEffect, useState } from "react";
+import type { Mood } from "@/lib/chalk";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
-import { nextVersion, revealOrder, sourceLines, type Resume, type ResumeListItem } from "@/lib/resume";
-import { shortDate } from "../ContextBar";
+import { nextVersion, sourceLines, type Resume, type ResumeListItem } from "@/lib/resume";
+import { Rule, Scribble } from "../Chalked";
+import { Blank } from "../Sheet";
+import { Slate } from "../Slate";
+import { Trouble } from "../Trouble";
 import { NewResume } from "./NewResume";
 import { Paper } from "./Paper";
 import { Review } from "./Review";
-import { SkillChips } from "./SkillChips";
+import { Score } from "./Score";
+import { Skills } from "./Skills";
 import { useReveal } from "./useReveal";
-import { Verdict } from "./Verdict";
+import { Checks, Ideas, Summary } from "./Verdict";
 
 /** The Resume place: the form when there is nothing to show (or a new one was asked for), else the pinned version. */
 export function ResumePlace() {
   const me = useMe();
   const pinned = usePinnedResume();
   const router = useRouter();
-  const asksNew = useSearchParams().get("new") === "1";
-  // The version just read: it gets one reading pass and its summary types out. Later visits show it still.
-  const [justRead, setJustRead] = useState<string | null>(null);
+  const params = useSearchParams();
+  const asksNew = params.get("new") === "1";
+  // The version just read, here or on Home: it gets one reading pass and its summary types out. Later visits show it still.
+  const [justRead, setJustRead] = useState<string | null>(params.get("read"));
+  useEffect(() => {
+    if (location.search.startsWith("?read=")) history.replaceState(null, "", location.pathname); // so that a reload does not read it again
+  }, []);
 
   if (pinned.state === "loading" || me.state !== "ready") return <ResumeSkeleton />;
-  if (pinned.state === "error") return <Retry onRetry={pinned.retry} />;
+  if (pinned.state === "error") return <Trouble onRetry={pinned.retry}>Slate can&apos;t load your resume right now.</Trouble>;
+  if (justRead && !pinned.list.some((r) => r.id === justRead) && !asksNew && pinned.cache.get(pinned.userId, justRead)) return <ResumeSkeleton />; // on its way into the list
 
   // The form keeps saying "Reading…" until the new version is in the list and pinned.
   const created = async (resume: Resume) => {
@@ -46,20 +56,19 @@ export function ResumePlace() {
   }
 
   return (
-    <ViewTransition key={`${pinned.userId}:${pinned.pinnedId}`} enter="version-in" exit="version-out" update="version-in" default="none">
-      <ResumeView
-        resumeId={pinned.pinnedId}
-        fresh={justRead === pinned.pinnedId}
-        initial={pinned.cache.get(pinned.userId, pinned.pinnedId) ?? null}
-        fetchResume={pinned.fetchResume}
-        list={pinned.list}
-        token={pinned.token}
-        onReviewed={(saved) => {
-          pinned.cache.put(pinned.userId, saved);
-          return pinned.refresh(saved.id);
-        }}
-      />
-    </ViewTransition>
+    <ResumeView
+      key={`${pinned.userId}:${pinned.pinnedId}`}
+      resumeId={pinned.pinnedId}
+      fresh={justRead === pinned.pinnedId}
+      initial={pinned.cache.get(pinned.userId, pinned.pinnedId) ?? null}
+      fetchResume={pinned.fetchResume}
+      list={pinned.list}
+      token={pinned.token}
+      onReviewed={(saved) => {
+        pinned.cache.put(pinned.userId, saved);
+        return pinned.refresh(saved.id);
+      }}
+    />
   );
 }
 
@@ -86,13 +95,13 @@ function ResumeView({
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [typed, setTyped] = useState(!fresh); // the summary has finished typing
 
   useEffect(() => {
     if (resume?.id === resumeId) return; // already have it (cached, or a create or review returned it)
     let live = true; // an answer that lands after this view moved on is dropped
     fetchResume(resumeId).then(
-      // A transition, so the placeholder gives way with the version's rise-in rather than a jump.
-      (r) => live && startTransition(() => setResume(r)),
+      (r) => live && setResume(r),
       () => live && setFailed(true),
     );
     return () => {
@@ -105,38 +114,39 @@ function ResumeView({
   const lines = resume ? sourceLines(resume.sourceText) : [];
   const reveal = useReveal(fresh && resume !== null, lines.length);
 
-  if (failed)
+  if (failed) {
     return (
-      <Retry
+      <Trouble
         onRetry={() => {
           setFailed(false);
           setAttempt((n) => n + 1);
         }}
-      />
+      >
+        Slate can&apos;t load your resume right now.
+      </Trouble>
     );
+  }
 
   if (!resume) return <ResumeSkeleton />;
 
-  const lineSet = (items: { line: number | null }[]) =>
-    new Set(items.flatMap((s) => (s.line !== null && s.line < lines.length ? [s.line] : [])));
-  const pick = [...resume.skills, ...resume.uncertainSkills].find((s) => s.skill === selected);
-  // During the reading pass a skill shows once the scan reaches its line (skills with no line at the end).
-  const shown = reveal.done
-    ? undefined
-    : new Set(
-        revealOrder(resume).filter((skill) => {
-          const line = [...resume.skills, ...resume.uncertainSkills].find((s) => s.skill === skill)?.line;
-          return line !== null && line !== undefined && line <= reveal.at;
-        }),
-      );
+  const all = [...resume.skills, ...resume.uncertainSkills];
+  const pick = all.find((s) => s.skill === selected);
+  // Chalk reads along, then shows whether the skill picked is backed by a line.
+  const uncertain = resume.uncertainSkills.some((s) => s.skill === selected);
+  const mood: Mood = !reveal.done ? "reading" : pick ? (uncertain ? "missing" : "backed") : fresh && resume.skills.length > 0 ? "backed" : "idle";
+  const select = (skill: string) => setSelected(skill === selected ? null : skill);
 
   return (
     <div className="resume">
       <Paper
         lines={lines}
-        proved={lineSet(resume.skills)}
-        uncertain={lineSet(resume.uncertainSkills)}
-        selectedLine={pick?.line ?? null}
+        skills={resume.skills.map((s) => s.skill)}
+        unsure={resume.uncertainSkills.map((s) => s.skill)}
+        selectedLine={pick?.line != null && pick.line < lines.length ? pick.line : null}
+        onPick={(word) => {
+          const skill = all.find((s) => s.skill.toLowerCase() === word)?.skill;
+          if (skill) select(skill);
+        }}
         scanAt={reveal.at}
       />
       {reviewing ? (
@@ -148,58 +158,45 @@ function ResumeView({
           onSaved={onReviewed}
         />
       ) : (
-        <div className={fresh ? "resume__side resume__side--arrive" : "resume__side"}>
-          <h1 className="t-h2">{resume.name ?? "Your resume"}</h1>
-          <p className="muted">
-            v{resume.version} · {resume.skills.length} {resume.skills.length === 1 ? "skill" : "skills"} ·{" "}
-            {shortDate(resume.createdAt)}
-          </p>
-          <Verdict resume={resume} reading={!reveal.done} type={fresh} />
-          <SkillChips resume={resume} lines={lines} shown={shown} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
-          <History resume={resume} />
-          <div className="btn-row">
-            <button type="button" className="btn btn--primary" onClick={() => setReviewing(true)}>
-              Review skills
-            </button>
-            <Link className="btn btn--secondary" href="/app/resume?new=1">
-              Upload a new resume
-            </Link>
-          </div>
-        </div>
+        <Slate
+          className="slab--follow"
+          face="beside"
+          mood={mood}
+          write={reveal.done ? "read" : "reading"}
+          aria-label="Slate's read"
+          aria-busy={!reveal.done}
+          say={<Score total={resume.score.total} count={fresh} />}
+        >
+          <Summary resume={resume} reading={!reveal.done} type={fresh} onDone={() => setTyped(true)} />
+          {reveal.done && (
+            <>
+              <Checks resume={resume} />
+              <div className="slab__row">
+                <button type="button" className="sl-btn" onClick={() => setReviewing(true)}>
+                  Review skills
+                </button>
+                <Link className="sl-btn sl-btn--line" href="/app/resume?new=1">
+                  Upload a new resume
+                </Link>
+              </div>
+              <Rule />
+              <Skills resume={resume} lines={lines} selected={selected} onSelect={select} />
+              {(typed || !resume.insight?.summary) && <Ideas tips={resume.insight?.tips ?? []} />}
+              <History resume={resume} />
+            </>
+          )}
+        </Slate>
       )}
     </div>
   );
 }
 
-function Retry({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="desk__state" role="alert">
-      <p>Slate can&apos;t load your resume right now.</p>
-      <button type="button" className="btn btn--secondary" onClick={onRetry}>
-        Try again
-      </button>
-    </div>
-  );
-}
-
-/** The page's shape while it loads: the paper and the chips, as quiet placeholders. */
+/** The page's shape while it loads: blank paper, and Slate at work. */
 function ResumeSkeleton() {
   return (
     <div className="resume" aria-busy="true" aria-label="Loading your resume">
-      <div className="paper skel-paper" aria-hidden="true">
-        {[62, 44, 0, 78, 0, 36, 70, 84, 58].map((w, i) => (
-          <span key={i} className="skel skel--line" style={{ width: `${w}%`, opacity: w ? undefined : 0 }} />
-        ))}
-      </div>
-      <div className="resume__side" aria-hidden="true">
-        <span className="skel skel--title" />
-        <span className="skel skel--meta" />
-        <div className="chips__list">
-          {[56, 72, 48, 64].map((w, i) => (
-            <span key={i} className="skel skel--chip" style={{ width: w }} />
-          ))}
-        </div>
-      </div>
+      <div className="paper resume__paper" aria-hidden="true"><Blank /></div>
+      <Slate mood="reading" write="loading" face="beside" say={<Scribble />} />
     </div>
   );
 }
@@ -211,28 +208,22 @@ function History({ resume }: { resume: Resume }) {
     {
       id: "education-h",
       title: "Education",
-      rows: resume.education.map((e) => [e.degree, e.institute, e.year?.toString() ?? null]),
+      rows: resume.education.map((e) => [e.degree, e.institute, e.year && !e.institute.includes(`${e.year}`) ? `${e.year}` : null]),
     },
     { id: "experience-h", title: "Experience", rows: resume.experience.map((e) => [e.title, e.org, months(e.months)]) },
   ].filter((g) => g.rows.length > 0);
   if (groups.length === 0) return null;
-  return (
-    <>
-      {groups.map((g) => (
-        <section key={g.id} className="history" aria-labelledby={g.id}>
-          <h2 id={g.id} className="chips__h">
-            {g.title}
-          </h2>
-          <ul className="history__list">
-            {g.rows.map((row, i) => (
-              <li key={i}>
-                <span className="history__main">{row[0]}</span>
-                <span className="muted"> · {row.slice(1).filter(Boolean).join(" · ")}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </>
-  );
+  return groups.map((g) => (
+    <section key={g.id} className="bit" aria-labelledby={g.id}>
+      <h2 id={g.id}>{g.title}</h2>
+      <ul className="history">
+        {g.rows.map((row, i) => (
+          <li key={i}>
+            <b>{row[0]}</b>
+            {row.slice(1).filter(Boolean).map((r) => `, ${r}`)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
 }

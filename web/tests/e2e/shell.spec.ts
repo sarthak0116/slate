@@ -49,7 +49,7 @@ for (const viewport of SIZES) {
       await page.goto("/start");
       await expect(page).toHaveURL(/\/app\/resume$/);
 
-      // The places sit on the desk's edge at 1440 and in the bottom tab bar on a phone.
+      // The places are on the rail at 1440 and on the ledge at the bottom on a phone.
       const nav = places(page);
       await expect(nav).toBeVisible();
       const box = await nav.boundingBox();
@@ -69,49 +69,43 @@ for (const viewport of SIZES) {
 
       await page.goto("/app");
       await expect(page.getByRole("heading", { name: "Start with your resume" })).toBeVisible();
-      await expect(page.getByText("Waiting for you")).toBeVisible();
-      await expect(page.getByRole("link", { name: "Open Resume" })).toHaveAttribute("href", "/app/resume");
-      await expect(page.locator(".agent")).toHaveCount(0);
-      await expect(
-        page.getByText(
-          "The other agents start once Slate has read your resume: matching, claim checks, mock interviews and the roadmap.",
-        ),
-      ).toBeVisible();
+      await expect(page.locator(".drop__input"), "a resume can be added right here").toBeAttached();
+      await expect(page.locator("[data-agent]"), "nothing to report yet").toHaveCount(0);
 
       // Resume is built (resume.spec.ts); the shared guest has none, so it opens on the form.
       await page.goto("/app/resume");
       await expect(page.getByRole("heading", { level: 1, name: "Start with your resume" })).toBeVisible({ timeout: 15_000 });
 
-      // Drafts has no agent yet.
-      await page.goto("/app/drafts");
-      await expect(page.getByRole("heading", { level: 1, name: "Drafts" })).toBeVisible();
-      await expect(page.getByText("Not built yet")).toBeVisible();
-
-      // Roles is built: the shared guest has no resume, so the sample listings show without a score
-      // and the place asks for one.
+      // Roles is built (roles.spec.ts): without a resume it lists roles and asks for one to match against.
       await page.goto("/app/roles");
-      await expect(page.getByRole("heading", { level: 1, name: "Roles" })).toBeVisible();
-      await expect(page.getByText("Not built yet")).toHaveCount(0);
-      await expect(page.getByRole("link", { name: "Open Resume" })).toBeVisible();
-      await expect(page.getByText(/^\d+ roles?$/)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { level: 1, name: "Roles" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("main").getByText("to see how well you fit each role")).toBeVisible();
+      await expect(page.getByRole("button", { name: /Check a job you found/ })).toBeVisible();
+
+      // Drafts is built (drafts.spec.ts): the shared guest has none, so it points to Roles.
+      await page.goto("/app/drafts");
+      await expect(page.getByRole("heading", { level: 1, name: "No drafts yet" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("main").getByRole("link", { name: "Go to Roles" })).toBeVisible();
 
       await page.goto("/app/interview");
-      await expect(page.getByRole("heading", { level: 1, name: "Interview" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Practise the interview" })).toBeVisible();
       await expect(page.getByRole("button", { name: /Create an account to use this/ })).toBeVisible();
     });
 
     test("Roles narrows to the words searched, and clears again", async ({ page }) => {
       await page.goto("/app/roles");
-      const count = page.getByText(/^\d+ roles?$/);
-      await expect(count).toBeVisible({ timeout: 15_000 });
+      const main = page.getByRole("main");
+      const cards = main.locator("article.role");
+      await expect(cards.first()).toBeVisible({ timeout: 15_000 });
 
-      await page.getByLabel("Search").fill("zzzznothing");
-      await expect(page.getByText("No matches")).toBeVisible();
-      await expect(count).toHaveCount(0);
+      const search = main.getByLabel("Role, skill or company");
+      await search.fill("zzzznothing");
+      await expect(main.getByText(/^No roles match\./)).toBeVisible({ timeout: 15_000 });
+      await expect(cards).toHaveCount(0);
 
-      await page.getByRole("button", { name: "Clear the filters" }).click();
-      await expect(count).toBeVisible();
-      await expect(page.getByLabel("Search")).toHaveValue("");
+      await search.fill("");
+      await expect(cards.first()).toBeVisible({ timeout: 15_000 });
+      await expect(main.getByText(/^No roles match\./)).toHaveCount(0);
     });
 
     test("the shell says so when the API can't be reached, and retries", async ({ page }) => {

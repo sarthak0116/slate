@@ -23,6 +23,7 @@ from slate.domain.drafts import (
     preserved_block_unchanged,
     raise_if_failed,
 )
+from slate.domain.text import is_storable
 
 Decision = Literal["approve", "reject", "clear"]
 Status = Literal["draft", "approved", "rejected"]
@@ -106,6 +107,8 @@ def edit_draft(
             "preserved_block_changed",
             "The original resume block cannot be edited here, so edit and re-parse the resume instead.",
         )
+    if not is_storable(tailored_resume + cover_note):
+        raise DraftError("draft_unreadable", "The draft contains characters that are not valid text.")
     child = new_version(parent, tailored_resume, cover_note, resume, target, parent.id)
     if parent.mode != "ai":
         raise_if_failed(child.violations)

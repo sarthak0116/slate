@@ -81,8 +81,10 @@ class GeminiClient:
         return reply
 
 
-def make_llm_client(settings: Settings, model: str | None = None) -> LLMClient | None:
+def make_llm_client(
+    settings: Settings, model: str | None = None, timeout: float = TIMEOUT_SECONDS
+) -> LLMClient | None:
     key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else ""
     if not key:
         return None
-    return GeminiClient(api_key=key, model=model or settings.gemini_model)
+    return GeminiClient(api_key=key, model=model or settings.gemini_model, timeout=timeout)

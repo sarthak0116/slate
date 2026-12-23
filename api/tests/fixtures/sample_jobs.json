@@ -1,0 +1,79 @@
+{
+  "listings": [
+    {
+      "source": "sample",
+      "sourceId": "job_001",
+      "title": "Data Analyst",
+      "company": "ExampleCo",
+      "location": "Indore",
+      "deadline": "2027-02-28",
+      "url": "https://example.com/jobs/001",
+      "skills": [
+        "python",
+        "sql",
+        "excel",
+        "statistics"
+      ]
+    },
+    {
+      "source": "sample",
+      "sourceId": "job_002",
+      "title": "Backend Developer Intern",
+      "company": "Lumen Labs",
+      "location": "Remote",
+      "deadline": "2027-03-05",
+      "url": "https://example.com/jobs/002",
+      "skills": [
+        "python",
+        "fastapi",
+        "postgresql",
+        "git"
+      ]
+    },
+    {
+      "source": "sample",
+      "sourceId": "job_003",
+      "title": "Frontend Developer",
+      "company": "Pixelwork",
+      "location": "Bhopal",
+      "deadline": "2027-03-10",
+      "url": "https://example.com/jobs/003",
+      "skills": [
+        "javascript",
+        "react",
+        "typescript",
+        "css"
+      ]
+    },
+    {
+      "source": "sample",
+      "sourceId": "job_004",
+      "title": "Machine Learning Engineer",
+      "company": "Northwind AI",
+      "location": "Indore",
+      "deadline": "2027-03-15",
+      "url": "https://example.com/jobs/004",
+      "skills": [
+        "python",
+        "pytorch",
+        "statistics",
+        "sql"
+      ]
+    },
+    {
+      "source": "sample",
+      "sourceId": "job_005",
+      "title": "Business Analyst",
+      "company": "Ledgerly",
+      "location": "Pune",
+      "deadline": "2027-03-01",
+      "url": "https://example.com/jobs/005",
+      "skills": [
+        "sql",
+        "excel",
+        "communication",
+        "tableau"
+      ]
+    }
+  ]
+}

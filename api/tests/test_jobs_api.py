@@ -89,10 +89,14 @@ def test_without_resume_match_fields_are_null(client: TestClient, engine: Engine
         "deadline": "2027-02-28",
         "url": "https://example.com/jobs/001",
         "matchScore": None,
+        "fitRank": None,
         "matchedSkills": None,
         "missingSkills": None,
         "reason": None,
         "freshness": "active",
+        "level": "entry",
+        "sourceName": "",
+        "postedAt": None,
     }
     assert all(c["matchScore"] is None and c["reason"] is None for c in cards)
 
@@ -114,10 +118,12 @@ def test_with_resume_matches_its_skills_best_first(client: TestClient, engine: E
     assert [(ids[c["id"]], c["matchScore"]) for c in cards] == [
         ("job_001", 0.5),
         ("job_004", 0.5),
+        ("job_005", 0.25),  # one of its gaps is a soft skill, so it ranks above job_002
         ("job_002", 0.25),
-        ("job_005", 0.25),
         ("job_003", 0.0),
     ]
+    ranks = [c["fitRank"] for c in cards]
+    assert ranks == sorted(ranks, reverse=True) and ranks[0] > ranks[-1] == 0.0
     first = cards[0]
     assert first["matchedSkills"] == ["python", "sql"]
     assert first["missingSkills"] == ["excel", "statistics"]
@@ -166,9 +172,9 @@ def test_plain_remote_does_not_match_remote_india(client: TestClient) -> None:
 @pytest.mark.usefixtures("extra_listings")
 def test_freshness_comes_from_the_stored_listing(client: TestClient) -> None:
     by_title = {c["title"]: c["freshness"] for c in search(client, location="Pune")}
+    # Closed and no-longer-listed listings are hidden: a student cannot apply to them.
     assert by_title == {
         "Business Analyst": "active",
-        "Closed Role": "closed",
         "Stale Role": "stale",
         "Failed Role": "unknown",
     }
@@ -199,11 +205,68 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
         "deadline",
         "url",
         "matchScore",
+        "fitRank",
         "matchedSkills",
         "missingSkills",
         "reason",
         "freshness",
+        "level",
+        "sourceName",
+        "postedAt",
     }
     operation = spec["paths"]["/v1/jobs"]["get"]
     assert [p["name"] for p in operation["parameters"]] == ["query", "location", "resumeId"]
     assert "schema" in operation["responses"]["200"]["content"]["application/json"]
+
+
+@pytest.fixture
+def real_listings(engine: Engine) -> Iterator[None]:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "insert into jobs (source, source_id, title, company, location, deadline, url, skills, "
+                "observed, level, source_name, posted_at) values "
+                "('lever:acme', 'new', 'Data Intern', 'Acme', 'Pune', null, 'https://e.com/new', '{sql}', "
+                "'present', 'intern', 'Acme careers page', '2026-12-12T00:00:00Z'), "
+                "('lever:acme', 'old', 'Data Trainee', 'Acme', 'Pune', null, 'https://e.com/old', '{sql}', "
+                "'present', 'entry', 'Acme careers page', '2026-12-01T00:00:00Z'), "
+                "('lever:acme', 'gone', 'Gone Role', 'Acme', 'Pune', null, 'https://e.com/gone', '{sql}', "
+                "'missing_after_complete_refresh', 'entry', 'Acme careers page', '2026-12-01T00:00:00Z')"
+            )
+        )
+    yield
+    with engine.begin() as connection:
+        connection.execute(text("delete from jobs where source = 'lever:acme'"))
+
+
+@pytest.mark.usefixtures("real_listings")
+def test_cards_carry_level_source_name_and_posted_at(client: TestClient) -> None:
+    card = next(c for c in search(client) if c["title"] == "Data Intern")
+    assert card["level"] == "intern" and card["sourceName"] == "Acme careers page"
+    assert card["postedAt"].startswith("2026-12-12")
+
+
+@pytest.mark.usefixtures("real_listings")
+def test_no_longer_listed_is_hidden(client: TestClient) -> None:
+    assert "Gone Role" not in titles(search(client))
+
+
+@pytest.mark.usefixtures("real_listings")
+def test_without_resume_newest_first(client: TestClient) -> None:
+    assert titles(search(client))[:2] == ["Data Intern", "Data Trainee"]
+
+
+def test_results_capped_at_500(client: TestClient, engine: Engine) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "insert into jobs (source, source_id, title, company, location, url, skills, observed) "
+                "select 'lever:bulk', g::text, 'Bulk Role', 'Bulk', 'Pune', 'https://e.com', '{}', 'present' "
+                "from generate_series(1, 501) g"
+            )
+        )
+    try:
+        assert len(search(client)) == 500
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("delete from jobs where source = 'lever:bulk'"))

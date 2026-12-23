@@ -9,6 +9,7 @@ import {
   pinKey,
   reviewBody,
   reviewChanged,
+  skillName,
   sourceLines,
   toggleDismissed,
   toggleRemoved,
@@ -217,5 +218,11 @@ describe("revealOrder", () => {
       uncertainSkills: [{ skill: "docker", line: 3 }],
     } as unknown as Resume;
     expect(revealOrder(r)).toEqual(["python", "docker", "sql", "git"]);
+  });
+});
+
+describe("skillName", () => {
+  it("writes a skill the way people do", () => {
+    expect(["sql", "tableau", "problem solving", "fastapi"].map(skillName)).toEqual(["SQL", "Tableau", "Problem solving", "FastAPI"]);
   });
 });

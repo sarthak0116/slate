@@ -1,0 +1,65 @@
+/* What the landing page, sign-in and the app share: the palette, the buttons, the chalk marks, the sand rail, Chalk's
+   face as something to press, and the slate it lives on. Flat colour everywhere; only objects move. */
+.lp, .sl {
+  --board: #1c4a47; --chalk: #f7f2e6; --chalk-2: #b9cdc6; --coral: #f2a091; --wood: #cfa671; --wood-2: #a97f4c; --sand: #e9d6b8; --rail-ink: #17302f;
+  --sheet: #f8fafc; --sheet-ink: #141414; --sheet-2: #4a5068; --proof: #0f5257; --red: #a32a2a;
+  --ground: #c3d7e5; --ground-2: #e9d6b8; --on: #141414; --on-2: #3b4256; --slot: #a9c4d6;
+  --shade: rgb(20 20 20 / .14);
+  --rim: 20px; --ledge: 38px;
+  background: var(--ground); color: var(--on); font-family: var(--font-text);
+}
+html:root[data-theme="dark"] :is(.lp, .sl) {
+  --board: #1f5552; --wood: #94744b; --wood-2: #775a31; --sand: #bca27b; --sheet: #dfe3dc;
+  --ground: #161c1a; --ground-2: #1f2725; --on: #e3e2da; --on-2: #a3a9a2; --slot: #33403c;
+  --shade: rgb(0 0 0 / .35);
+}
+:is(.lp, .sl) :is(a, button, input, textarea, select, summary):focus-visible { outline: 3px solid var(--focus, var(--coral)); outline-offset: 3px; }
+
+/* ------------------------------------------------------------ buttons */
+.sl-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 52px; padding: 0 24px; border: 0; border-radius: 16px; cursor: pointer;
+  font: 600 17px/1 var(--font-text); white-space: nowrap; text-decoration: none; color: var(--rail-ink); background: var(--chalk);
+  box-shadow: 0 4px 0 color-mix(in oklab, var(--chalk) 62%, var(--board)); transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+.sl-btn:hover { transform: translateY(1px); box-shadow: 0 3px 0 color-mix(in oklab, var(--chalk) 62%, var(--board)); }
+.sl-btn:active { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
+.sl-btn--line { color: inherit; background: none; box-shadow: inset 0 0 0 2px currentColor; }
+.sl-btn--line:hover { transform: none; box-shadow: inset 0 0 0 3px currentColor; }
+.sl-btn--line:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px currentColor; }
+.sl-btn--big { height: 64px; padding: 0 32px; font-size: 20px; border-radius: 20px; }
+/* On paper, sand and the ground. */
+.sl-btn--ink { color: var(--chalk); background: var(--rail-ink); box-shadow: 0 4px 0 #0a1a19; }
+.sl-btn--ink:hover { box-shadow: 0 3px 0 #0a1a19; }
+.sl-btn:disabled { opacity: .55; cursor: default; transform: none; }
+
+/* ------------------------------------------------------------ marks */
+.mk { position: relative; display: inline-block; white-space: nowrap; }
+.mk__ink { position: absolute; max-width: none; overflow: visible; pointer-events: none; fill: none; stroke: var(--coral); stroke-width: max(4px, .085em); stroke-linecap: round; }
+.mk__ink path { vector-effect: non-scaling-stroke; }
+.mk--strike .mk__ink { left: -.05em; top: 50%; width: calc(100% + .1em); height: .4em; margin-top: -.14em; }
+.mk--circle .mk__ink { left: -.26em; top: 50%; width: calc(100% + .52em); height: 1.5em; margin-top: -.75em; }
+.mk--under .mk__ink { left: 0; bottom: -.14em; width: 100%; height: .22em; stroke: #9fd3bf; }
+
+/* ------------------------------------------------------------ the rail */
+.rail { position: fixed; z-index: 20; inset: 0 0 auto; height: var(--nav); background: var(--sand); color: var(--rail-ink); }
+.rail__name { display: inline-flex; align-items: center; gap: 10px; font: 600 24px/1 var(--font-display); letter-spacing: -.03em; color: inherit; text-decoration: none; }
+.rail .theme-switch { color: inherit; background: none; border-color: transparent; }
+.rail .theme-switch:hover { background: rgb(23 48 47 / .1); }
+
+/* ------------------------------------------------------------ Chalk, to press and to pull */
+.pet { position: relative; display: block; flex: none; padding: 0; border: 0; border-radius: 24px; background: none; color: inherit; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transform-origin: 50% 100%; }
+.pet[data-mood="held"] { cursor: grabbing; }
+.pet .face { width: 100%; }
+.pet > :is(.face, .chalk) { transition: scale 200ms var(--ease-out); }
+@media (hover: hover) { .pet:hover > :is(.face, .chalk) { scale: 1.06; } }
+.pet__rays { position: absolute; left: 50%; top: 50%; width: 150%; max-width: none; aspect-ratio: 1; translate: -50% -50%; overflow: visible; pointer-events: none; fill: none; stroke: var(--ray, var(--chalk)); stroke-width: 3.4; stroke-linecap: round; opacity: 0; }
+/* On a slate they stay inside the frame and off the headline. */
+.slab__pet .pet__rays { width: 128%; }
+.pet[data-mood="happy"] .pet__rays { animation: rays 620ms var(--ease-out); }
+@keyframes rays { 0% { opacity: 0; scale: .5; } 25% { opacity: 1; } 70% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.12; rotate: 8deg; } }
+.crumb { position: fixed; z-index: 60; left: 0; top: 0; border-radius: 50%; background: #fffdf6; pointer-events: none; }
+html[data-theme="light"] .crumb { box-shadow: 0 0 0 1px rgb(20 20 20 / .06); }
+@media (prefers-reduced-motion: reduce) {
+  .pet > :is(.face, .chalk) { transition: none; }
+  .pet[data-mood="happy"] .pet__rays { animation: none; }
+}

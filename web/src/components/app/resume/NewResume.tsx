@@ -4,17 +4,20 @@ import { useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { sourceLines, type Resume } from "@/lib/resume";
 import { uploadWithProgress } from "@/lib/upload";
-import { Scanner } from "./Scanner";
 import { useAccountMenu } from "../AccountMenu";
+import { Scribble } from "../Chalked";
+import { Slate } from "../Slate";
+import { Scanner } from "./Scanner";
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_TEXT_CHARS = 200_000;
-const LIMITS = "PDF up to 5 MB and 20 pages, or paste the text.";
+const LIMITS = "It takes a PDF up to 5 MB and 20 pages, or the text pasted in.";
 const GUEST_NOTE = "Guests keep one resume. Sign in to keep more.";
 
 type Mode = "pdf" | "text";
 
-/** Upload a PDF or paste the text; on success hands back the new resume (its first version). */
+/** The first screen of the app: a sheet of paper on the slate, waiting for a resume. A PDF is read as soon as it is chosen;
+ *  text waits for its button. On success it hands back the new resume (its first version). */
 export function NewResume({
   token,
   guest,
@@ -28,7 +31,6 @@ export function NewResume({
 }) {
   const { openUpgrade } = useAccountMenu();
   const [mode, setMode] = useState<Mode>("pdf");
-  const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [uploaded, setUploaded] = useState<number | null>(null); // share of the PDF sent, while it uploads
@@ -37,18 +39,15 @@ export function NewResume({
   const [dragging, setDragging] = useState(false);
 
   const choose = (f: File | null) => {
-    setError(null);
-    if (!f) return setFile(null);
+    if (!f || sending) return;
     const pdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
     if (!pdf || f.size > MAX_PDF_BYTES) {
-      setFile(null);
       setError({ message: `Slate can't read that file. ${LIMITS}`, guestLimit: false });
       return;
     }
-    setFile(f);
+    void read(f);
   };
 
-  const ready = mode === "pdf" ? file !== null : text.trim() !== "";
   const uploading = uploaded !== null && uploaded < 1;
 
   const readResume = (body: string) =>
@@ -58,25 +57,23 @@ export function NewResume({
       body: JSON.stringify({ text: body }),
     });
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ready || sending) return;
+  const read = async (from: File | string) => {
     setSending(true);
     setError(null);
     try {
       let resume: Resume;
-      if (mode === "pdf") {
+      if (typeof from !== "string") {
         // First the PDF's text, so the paper can show it while it is read.
         const body = new FormData();
-        body.append("file", file!);
+        body.append("file", from);
         setUploaded(0);
         const extracted = await uploadWithProgress<{ text: string }>("/v1/resumes/pdf/text", token, body, setUploaded);
         setUploaded(null);
         setReadingText(extracted.text);
         resume = await readResume(extracted.text);
       } else {
-        setReadingText(text);
-        resume = await readResume(text);
+        setReadingText(from);
+        resume = await readResume(from);
       }
       await onCreated(resume);
     } catch (err) {
@@ -89,122 +86,104 @@ export function NewResume({
     }
   };
 
-  return (
-    <div className="resume">
-      {readingText !== null ? (
-        <Scanner lines={sourceLines(readingText)} />
-      ) : (
-        <div className="sheet-outline resume__empty" aria-hidden="true">
-          <p>Your resume will sit here as paper, each proving line marked.</p>
-        </div>
-      )}
-      <form className="resume__side" onSubmit={submit}>
-        <h1 className="t-h2">Start with your resume</h1>
-        <p className="muted">{LIMITS}</p>
+  if (sending) {
+    return (
+      <Slate
+        className="first"
+        mood="reading"
+        write="reading"
+        say={
+          <>
+            <h1>Reading your resume</h1>
+            <p className="slab__lead" role="status">{uploading ? `Sending the PDF, ${Math.round((uploaded ?? 0) * 100)}%` : "Slate is reading it line by line and marking the words that show a skill."}</p>
+            <Scribble />
+          </>
+        }
+      >
+        <Scanner lines={readingText === null ? null : sourceLines(readingText)} />
+      </Slate>
+    );
+  }
 
-        <div className="seg" role="radiogroup" aria-label="How to add your resume">
-          {(
-            [
-              ["pdf", "Upload PDF"],
-              ["text", "Paste text"],
-            ] as const
-          ).map(([value, label]) => (
+  return (
+    <Slate
+      className="first"
+      mood={dragging ? "happy" : error ? "missing" : "idle"}
+      write="first"
+      say={
+        <>
+          <h1>Start with your resume</h1>
+          <p className="slab__lead">Slate reads it and ties each skill to the line it came from. Then it finds the roles you can back up.</p>
+          {error && (
+            <div className="first__error" role="alert">
+              <p>{error.message}</p>
+              {error.guestLimit && <button type="button" className="sl-btn" onClick={openUpgrade}>Create an account</button>}
+            </div>
+          )}
+          <div className="slab__row">
             <button
-              key={value}
               type="button"
-              role="radio"
-              aria-checked={mode === value}
-              className="seg__opt"
+              className="sl-btn sl-btn--line"
               onClick={() => {
-                setMode(value);
+                setMode(mode === "pdf" ? "text" : "pdf");
                 setError(null);
               }}
             >
-              {label}
+              {mode === "pdf" ? "Paste the text instead" : "Upload a PDF instead"}
             </button>
-          ))}
-        </div>
-
-        {mode === "pdf" ? (
-          <label
-            className="drop"
-            data-dragging={dragging || undefined}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragging(false);
-              choose(e.dataTransfer.files[0] ?? null);
-            }}
-          >
+            {onCancel && <button type="button" className="sl-btn sl-btn--line" onClick={onCancel}>Cancel</button>}
+          </div>
+          {guest && !error?.guestLimit && <p className="first__note">{GUEST_NOTE}</p>}
+        </>
+      }
+    >
+      {mode === "pdf" ? (
+        <label
+          key="pdf"
+          className="paper first__paper drop"
+          data-dragging={dragging || undefined}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            choose(e.dataTransfer.files[0] ?? null);
+          }}
+        >
+          <i className="drop__bar" /><i className="drop__bar" />
+          <span className="drop__area">
+            <b>Drop your PDF here</b>
+            <span>Up to 5 MB and 20 pages</span>
             <input
               type="file"
               accept="application/pdf,.pdf"
               className="drop__input"
-              onChange={(e) => choose(e.target.files?.[0] ?? null)}
+              aria-label="Choose a file"
+              onChange={(e) => {
+                choose(e.target.files?.[0] ?? null);
+                e.target.value = ""; // the same file can be chosen again after an error
+              }}
             />
-            {file ? (
-              <span className="drop__file">{file.name}</span>
-            ) : (
-              <span>
-                Drop a PDF here or <u>choose a file</u>
-              </span>
-            )}
-          </label>
-        ) : (
-          <div className="field">
-            <label htmlFor="resume-text">Resume text</label>
-            <textarea
-              id="resume-text"
-              className="resume__text"
-              value={text}
-              maxLength={MAX_TEXT_CHARS}
-              onChange={(e) => setText(e.target.value)}
-              rows={10}
-            />
-          </div>
-        )}
-
-        {error && (
-          <div className="resume__error" role="alert">
-            <p>{error.message}</p>
-            {error.guestLimit && (
-              <button type="button" className="btn btn--secondary btn--sm" onClick={openUpgrade}>
-                Create an account
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="btn-row">
-          <button type="submit" className="btn btn--primary" disabled={!ready || sending}>
-            {!sending ? "Read my resume" : uploading ? "Uploading…" : "Reading…"}
-          </button>
-          {onCancel && (
-            <button type="button" className="btn btn--secondary" onClick={onCancel} disabled={sending}>
-              Cancel
-            </button>
-          )}
-        </div>
-        {sending && (
-          <div className="progress" role="status">
-            {uploading ? (
-              <>
-                <div className="progress__bar" aria-hidden="true">
-                  <span style={{ width: `${Math.round((uploaded ?? 0) * 100)}%` }} />
-                </div>
-                <span>Uploading {Math.round((uploaded ?? 0) * 100)}%</span>
-              </>
-            ) : (
-              <span>Slate&apos;s agent is reading your resume line by line…</span>
-            )}
-          </div>
-        )}
-        {guest && !error?.guestLimit && <p className="resume__note">{GUEST_NOTE}</p>}
-      </form>
-    </div>
+            <span className="sl-btn sl-btn--ink" aria-hidden="true">Choose a file</span>
+          </span>
+        </label>
+      ) : (
+        <form
+          key="text"
+          className="paper first__paper first__text"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (text.trim()) void read(text);
+          }}
+        >
+          <label htmlFor="resume-text">Resume text</label>
+          <textarea id="resume-text" autoFocus value={text} maxLength={MAX_TEXT_CHARS} onChange={(e) => setText(e.target.value)} placeholder="Paste all of it. Slate sorts out the lines." />
+          <button type="submit" className="sl-btn sl-btn--ink" disabled={!text.trim()}>Read my resume</button>
+        </form>
+      )}
+    </Slate>
   );
 }

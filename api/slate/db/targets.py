@@ -1,14 +1,17 @@
 """Target versions (user-pasted job descriptions). Every query takes the owner's id and filters by it."""
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any, cast
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.orm import Session, aliased
 
 from slate.db.models import Target as TargetRow
-from slate.domain.targets import Target
+from slate.domain.targets import Label, Target
 
 
 @dataclass(frozen=True)
@@ -16,6 +19,7 @@ class StoredTarget:
     target: Target
     version: int
     created_at: datetime
+    requirements: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -32,7 +36,9 @@ class TargetListItem:
     created_at: datetime
 
 
-def create(session: Session, user_id: uuid.UUID, target: Target) -> StoredTarget:
+def create(
+    session: Session, user_id: uuid.UUID, target: Target, requirements: dict[str, Any] | None = None
+) -> StoredTarget:
     """Store a new target, or a revision as the next version of its lineage.
     For a revision, call lock_user first in the same transaction."""
     version = 1
@@ -53,6 +59,7 @@ def create(session: Session, user_id: uuid.UUID, target: Target) -> StoredTarget
         raw_sha256=target.raw_sha256,
         source_url=target.source_url,
         label=target.label,
+        requirements=requirements,
     )
     session.add(row)
     session.flush()
@@ -75,6 +82,29 @@ def latest(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> StoredTa
         .limit(1)
     ).first()
     return None if row is None else _stored(row)
+
+
+def get_many(
+    session: Session, user_id: uuid.UUID, target_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, StoredTarget]:
+    """The versions found, by id, in one query."""
+    statement = select(TargetRow).where(TargetRow.id.in_(list(target_ids)), TargetRow.user_id == user_id)
+    return {row.id: _stored(row) for row in session.scalars(statement)}
+
+
+def newest_of(
+    session: Session, user_id: uuid.UUID, target_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, StoredTarget]:
+    """For each version, the newest version of its lineage, in one query."""
+    given = aliased(TargetRow)
+    statement = (
+        select(given.id, TargetRow)
+        .join(TargetRow, (TargetRow.root_id == given.root_id) & (TargetRow.user_id == given.user_id))
+        .where(given.id.in_(list(target_ids)), given.user_id == user_id)
+        .order_by(given.id, TargetRow.version.desc())
+        .ext(distinct_on(given.id))
+    )
+    return {target_id: _stored(row) for target_id, row in session.execute(statement)}
 
 
 def lineage_ids(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> set[uuid.UUID]:
@@ -112,5 +142,8 @@ def _stored(row: TargetRow) -> StoredTarget:
         raw_text=row.raw_text,
         raw_sha256=row.raw_sha256,
         source_url=row.source_url,
+        label=cast(Label, row.label),
     )
-    return StoredTarget(target=target, version=row.version, created_at=row.created_at)
+    return StoredTarget(
+        target=target, version=row.version, created_at=row.created_at, requirements=row.requirements
+    )

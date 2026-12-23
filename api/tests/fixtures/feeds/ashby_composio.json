@@ -1,0 +1,77 @@
+{
+ "jobs": [
+  {
+   "id": "cceb9883-7967-45a9-8e37-ed72cec3deff",
+   "title": "Product  Ops Intern",
+   "department": "Engineering",
+   "team": "Engineering",
+   "employmentType": "FullTime",
+   "location": "Bangalore",
+   "secondaryLocations": [],
+   "publishedAt": "2026-10-30T10:20:45.898+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "",
+     "streetAddress": "",
+     "addressCountry": "India",
+     "addressLocality": "Bangalore"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/composio/cceb9883-7967-45a9-8e37-ed72cec3deff",
+   "applyUrl": "https://jobs.ashbyhq.com/composio/cceb9883-7967-45a9-8e37-ed72cec3deff/application",
+   "descriptionPlain": "WHO ARE WE?\n\nAt Composio, we are building infrastructure that allows agents to communicate with the tools you use for work including Github, Gmail, Notion, Salesforce, etc. We are a small team of engineers wrangling problems from context to search, that help us provide the most capable bridge between your agents and your tools.\n\nWe raised a $25M Series A from Lightspeed https://lsvp.com/stories/investing-in-composio-building-the-backbone-of-ai-agent-intelligence/ with some incredible angels like Guillermo Rauch (CEO of Vercel), Dharmesh Shah (CTO of Hubspot), Gokul Rajaram. Beginning of this year we 3x our ARR, our customer range from your friends in the YC batch to Wabi, Glean, Zoom and many more.\n\n\n\nWHAT WILL YOU DO?\n\nBuilding Agents\n\n - Write down the manual playbook as you run it, then work out what a person should never have to touch again\n\n - Build AI agents that watch inboxes, send the follow-ups, and keep the tracker current on their own\n\n - Turn repetitive outreach and tracking into workflows that keep running without you in the loop\n\n - Multiply yourself, so one person can keep hundreds of apps moving at once without anything slipping\n   \n   Operations\n\n - Shepherd new app connectors from first request to live: securing OAuth approvals and API access, spinning up sandbox credentials and test accounts, and clearing whatever verification or paperwork stands in the way\n\n - Hold hundreds of apps in view at once, each parked at a different stage of approval\n\n - Chase approvals until they actually land, not until the first email goes unanswered\n\n - Make the demo videos and scope-mapping docs that move partners from maybe to yes\n\n - Own the status of every app, so engineering, product, and partners never have to ask where things stand\n   \n   \n   \n\n\nWHAT ARE WE LOOKING FOR?\n\n - You already build with AI every day. It's part of how you work, not a box you'd tick out of curiosity\n\n - You stay with a problem until it's actually solved, sending the fifth follow-up lon"
+  },
+  {
+   "id": "74cf1b48-86e9-4454-8c4e-cb2038ed0049",
+   "title": "Member of Technical Staff - Enterprise Platform",
+   "department": "Engineering",
+   "team": "Engineering",
+   "employmentType": "FullTime",
+   "location": "Bangalore",
+   "secondaryLocations": [],
+   "publishedAt": "2026-05-08T15:09:37.998+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "addressRegion": "",
+     "streetAddress": "",
+     "addressCountry": "India",
+     "addressLocality": "Bangalore"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/composio/74cf1b48-86e9-4454-8c4e-cb2038ed0049",
+   "applyUrl": "https://jobs.ashbyhq.com/composio/74cf1b48-86e9-4454-8c4e-cb2038ed0049/application",
+   "descriptionPlain": "At Composio, we are building infrastructure that allows agents to communicate with the tools you use for work including Github, Gmail, Notion, Salesforce, etc. We are a small team of engineers wrangling problems from context to search, that help us provide the most capable bridge between your agents and your tools.\n\nWe raised a $25M Series A from Lightspeed https://lsvp.com/stories/investing-in-composio-building-the-backbone-of-ai-agent-intelligence/ with some incredible angels like Guillermo Rauch (CEO of Vercel), Dharmesh Shah (CTO of Hubspot), Gokul Rajaram. Beginning of this year we 3x our ARR, our customers range from your friends in the YC batch to Wabi, Glean, Zoom and many more.\n\n\nWHAT YOU'LL DO?\n\n - evolve the platform primitives enterprise agents run on - governance, auditability, observability, permissions, routing, and control planes\n\n - build the secure integration gateway between customer agents, SaaS tools, internal systems, and APIs\n\n - design multi-tenant abstractions for isolation, configuration, extensibility, and deployment flexibility\n\n - turn enterprise onboarding from a services engagement into a repeatable product experience\n\n - work directly with customers to understand where agent infrastructure breaks in real deployments\n\n - make security, compliance, and reliability first-class product capabilities rather than later-stage patches\n\n\n\"MUST HAVES\"\n\nif you are very good, nothing is a must per-se\n\n - core platform engineering\n   \n   - you have built systems where the abstractions were the product\n   \n   - you can reason about multi-tenancy, isolation, auth, routing, and observability without hand waving\n   \n   - you know how to ship reliable systems while the product is still changing fast\n\n - enterprise judgment\n   \n   - you understand deployment flexibility, security, admin tooling, and compliance as product problems\n   \n   - you can separate one-off customer requests from primitives that should exist for every customer\n\n - ai native\n   \n   "
+  },
+  {
+   "id": "a2fd44d1-1457-4248-8d9c-905953016398",
+   "title": "Deployed Systems Engineer",
+   "department": "Engineering",
+   "team": "Engineering",
+   "employmentType": "FullTime",
+   "location": "sf",
+   "secondaryLocations": [],
+   "publishedAt": "2026-06-17T02:47:19.937+00:00",
+   "isListed": true,
+   "isRemote": false,
+   "workplaceType": "OnSite",
+   "address": {
+    "postalAddress": {
+     "postalCode": "94105",
+     "addressRegion": "California",
+     "streetAddress": "123 Market Street",
+     "addressCountry": "USA",
+     "addressLocality": "San Francisco"
+    }
+   },
+   "jobUrl": "https://jobs.ashbyhq.com/composio/a2fd44d1-1457-4248-8d9c-905953016398",
+   "applyUrl": "https://jobs.ashbyhq.com/composio/a2fd44d1-1457-4248-8d9c-905953016398/application",
+   "descriptionPlain": "At Composio, we are building infrastructure that allows agents to communicate with the tools you use for work including Github, Gmail, Notion, Salesforce, etc. We are a small team of engineers wrangling problems from context to search, that help us provide the most capable bridge between your agents and your tools. We raised a $25M Series A from Lightspeed https://lsvp.com/stories/investing-in-composio-building-the-backbone-of-ai-agent-intelligence/ with angels like Guillermo Rauch (CEO of Vercel), Dharmesh Shah (CTO of Hubspot), and Gokul Rajaram. We've 3x'd our ARR this year, and our customers range from your friends in the YC batch to Wabi, Glean, Zoom and many more.\n\nrunning stateful agent infrastructure inside someone else's cluster is new territory. this role defines what reliable, repeatable on-prem agent deployment looks like, across the customers running us in their own environments.\n\nTHE FRONTIER YOU'LL WORK ON\n\n\u2022 fleet-managing agent runtimes across air-gapped, regulated, BYOK environments has no playbook. you define one.\n\n\u2022 turning hand-managed on-prem deployments into a repeatable product. the difference between 5 self-hosted customers and 50.\n\n\u2022 every incident, CVE, and upgrade wave here is unsolved at the ecosystem level. your runbooks lead the industry.\n\nWHAT YOU'LL DO?\n\n\u2022 own the on-prem lifecycle: helm charts, upgrades, the weekly release train, rollback paths.\n\n\u2022 drive chart convergence: diverged customer forks back onto one supported chart, with guardrails.\n\n\u2022 build structured onboarding (replicated or equivalent) so a new customer deploys in days, not weeks.\n\n\u2022 debug across the stack: temporal workflows, k8s init ordering, storage backends, auth-refresh pipelines.\n\n\u2022 own the security surface: CVE triage, patching, RCAs, bulletins. keep customers running when releases freeze.\n\n\u2022 co-own per-customer tool patching with the platform team.\n\n\u2022 dogfood Composio on your own deployment and support workflows.\n\n\"MUST HAVES\"\n\nif you are very good, nothing i"
+  }
+ ]
+}

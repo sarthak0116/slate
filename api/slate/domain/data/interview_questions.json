@@ -31,9 +31,20 @@
       "label": "Data Analyst",
       "aliases": ["data analyst", "data analytics", "data analysis"],
       "questions": [
-        {"topic": "sql", "text": "Walk me through a SQL query you wrote to answer a business question."},
-        {"topic": "data quality", "text": "How would you check a dataset for bad data before analysing it?"},
-        {"topic": "descriptive statistics", "text": "Explain the difference between mean and median and when each misleads."},
+        {"topic": "sql", "text": "Walk me through a SQL query you wrote to answer a business question.", "deepDives": [
+          {"when": ["join", "joined", "joins", "joining", "group", "grouped"], "ask": "Say the data behind that query grew to fifty million records. How would you index it and keep the query fast?"},
+          {"when": ["window", "cte", "ctes"], "ask": "What does a window function or CTE cost you compared with a subquery or a temporary table in that query?"},
+          {"ask": "How would you handle null values or missing records in that query without skewing the totals?"}
+        ]},
+        {"topic": "data quality", "text": "How would you check a dataset for bad data before analysing it?", "deepDives": [
+          {"when": ["outlier", "outliers", "skew", "skewed"], "ask": "When you find those outliers, how do you decide whether to drop, cap or transform them?"},
+          {"when": ["null", "nulls", "missing"], "ask": "How do you decide between filling those missing values with a mean or median and flagging them as their own category?"},
+          {"ask": "How would you automate those checks so bad data is caught before it reaches a dashboard?"}
+        ]},
+        {"topic": "descriptive statistics", "text": "Explain the difference between mean and median and when each misleads.", "deepDives": [
+          {"when": ["salary", "salaries", "income", "outlier", "outliers"], "ask": "Can you describe a case where showing only the median would also mislead, for example by hiding the total?"},
+          {"ask": "Name a business metric where you would show both the mean and the median. Why both?"}
+        ]},
         {"topic": "requirements gathering", "text": "A stakeholder asks for a dashboard but cannot explain what decision it should support. How would you clarify the requirement?"},
         {"topic": "metric discrepancies", "text": "You discover two reports show different numbers for the same metric. How would you investigate the discrepancy?"},
         {"topic": "influencing with data", "text": "Tell me about a time your analysis changed or challenged someone's assumption."},
@@ -42,7 +53,12 @@
         {"topic": "significance testing", "text": "How would you test whether a change in a metric is meaningful or just normal variation?"},
         {"topic": "prioritisation", "text": "Describe how you would prioritise several analysis requests with the same deadline."},
         {"topic": "report reliability", "text": "What checks would you build to make a recurring report more reliable?"},
-        {"topic": "reflection", "text": "Tell me about an analysis you would approach differently if you did it again."}
+        {"topic": "reflection", "text": "Tell me about an analysis you would approach differently if you did it again."},
+        {"topic": "sql joins", "text": "How do you decide between an inner join, a left join and a full outer join when you combine two tables?", "deepDives": [{"ask": "What happens to query speed when you join on a text column with no index, and what would you do about it?"}]},
+        {"topic": "metric drops", "text": "Daily active users dropped by fifteen percent overnight. How would you investigate the cause?", "deepDives": [{"ask": "You find the drop is only on Android devices. What would you check next, and why?"}]},
+        {"topic": "correlation and causation", "text": "Explain the difference between correlation and causation, with an example from a real analysis."},
+        {"topic": "outliers", "text": "Your data is heavily skewed and has extreme outliers. How would you handle them in a report?"},
+        {"topic": "dashboard design", "text": "How would you lay out a dashboard so that leaders can make a decision from it straight away?"}
       ]
     },
     "applied_scientist": {
@@ -68,17 +84,25 @@
       "aliases": ["backend developer", "back end developer", "backend engineer", "back end engineer", "backend software engineer"],
       "questions": [
         {"topic": "api design", "text": "How would you design a REST API for creating, listing and cancelling orders, including the status codes and error responses it returns?"},
-        {"topic": "query performance", "text": "A PostgreSQL query that used to take milliseconds now takes several seconds. How would you find the cause and fix it?"},
+        {"topic": "query performance", "text": "A PostgreSQL query that used to take milliseconds now takes several seconds. How would you find the cause and fix it?", "deepDives": [
+          {"when": ["index", "indexes", "indexing", "indexed"], "ask": "What does it cost to add too many indexes to a table that takes a lot of writes?"}
+        ]},
         {"topic": "transactions and concurrency", "text": "Two requests try to book the last available seat at the same moment. How would you make sure only one of them succeeds?"},
-        {"topic": "authentication", "text": "How would you implement authentication for an API, and where would you check and store tokens?"},
+        {"topic": "authentication", "text": "How would you implement authentication for an API, and where would you check and store tokens?", "deepDives": [
+          {"when": ["jwt", "jwts", "token", "tokens"], "ask": "How would you revoke a token at logout, before the token expires?"}
+        ]},
         {"topic": "schema migrations", "text": "You need to rename a column in a production database without downtime. How would you plan the migration?"},
         {"topic": "backend testing", "text": "How do you decide what to cover with unit tests and what to cover with integration tests in a backend service?"},
         {"topic": "production debugging", "text": "Users report intermittent 500 errors from an endpoint you own. How would you investigate?"},
-        {"topic": "caching", "text": "When would you add a cache in front of a database, and how would you stop cached data from going stale?"},
+        {"topic": "caching", "text": "When would you add a cache in front of a database, and how would you stop cached data from going stale?", "deepDives": [
+          {"ask": "A popular cache entry expires and a thousand requests arrive at once. How would you stop them all hitting the database?"}
+        ]},
         {"topic": "input validation", "text": "How would you validate user input to an API so that problems such as SQL injection cannot happen?"},
         {"topic": "async code", "text": "In a FastAPI service, when would you write an async endpoint, and what happens if you call blocking code inside one?"},
         {"topic": "version control", "text": "Tell me about a time a merge conflict or a bad commit caused a problem. How did you resolve it with Git?"},
-        {"topic": "background work", "text": "An endpoint that sends emails is slowing down every request. How would you move that work out of the request path?"}
+        {"topic": "background work", "text": "An endpoint that sends emails is slowing down every request. How would you move that work out of the request path?"},
+        {"topic": "idempotency", "text": "How would you design a payment endpoint so that sending the same request twice charges the customer only once?"},
+        {"topic": "observability", "text": "What would you log and measure in a backend service so that you can debug a problem in production?"}
       ]
     },
     "frontend_developer": {
@@ -96,7 +120,9 @@
         {"topic": "frontend security", "text": "How would you prevent cross-site scripting when displaying text that came from users or an API?"},
         {"topic": "component design", "text": "How would you design a reusable modal component so other developers can use it correctly without reading its source?"},
         {"topic": "frontend testing", "text": "What would you test in a React component, and how would you test a user interaction such as submitting a form?"},
-        {"topic": "working with design", "text": "A design mockup cannot be built exactly as drawn without hurting performance or accessibility. How would you handle that with the designer?"}
+        {"topic": "working with design", "text": "A design mockup cannot be built exactly as drawn without hurting performance or accessibility. How would you handle that with the designer?"},
+        {"topic": "bundle size", "text": "A large React application is slow to load the first time. How would you find what makes the bundle big and reduce it?"},
+        {"topic": "offline support", "text": "How would you cache API responses in the browser so that a page still works with a poor connection?"}
       ]
     },
     "ml_engineer": {
@@ -136,6 +162,36 @@
       ]
     }
   },
+  "skills": {
+    "python": {"text": "Tell me about something you automated or analysed with Python. How did you structure the code?", "deepDives": [{"ask": "How would you test that code before someone else relied on it?"}]},
+    "sql": {"text": "Walk me through the hardest SQL query you have written. What did it have to answer?", "deepDives": [{"ask": "How would you check that the query returns the right rows, and not just a believable number?"}]},
+    "excel": {"text": "Describe a workbook you built in Excel that other people used. How did you keep it correct?", "deepDives": [{"ask": "When would you move that work out of Excel, and to what?"}]},
+    "statistics": {"text": "Tell me about a time you used statistics to decide something. Which method did you choose, and why?", "deepDives": [{"ask": "What would have made that method the wrong choice?"}]},
+    "fastapi": {"text": "How would you structure a FastAPI service with several endpoints that share a database?", "deepDives": [{"ask": "How would you handle a slow call to another service inside one of those endpoints?"}]},
+    "postgresql": {"text": "Tell me about a table you designed in PostgreSQL. How did you choose its keys and indexes?", "deepDives": [{"ask": "How would you change that table while people are using it?"}]},
+    "git": {"text": "How do you use Git when several people change the same code in one week?", "deepDives": [{"ask": "You pushed a commit that broke the main branch. What do you do, in order?"}]},
+    "javascript": {"text": "Explain how JavaScript handles code that has to wait, using something you built as the example.", "deepDives": [{"ask": "What happens to the user when that wait fails, and how did you handle it?"}]},
+    "react": {"text": "Pick a React component you built. How did you decide where its state should live?", "deepDives": [{"ask": "How would you find out why that component renders too often?"}]},
+    "typescript": {"text": "Tell me about a bug that TypeScript caught for you, or one it could not catch.", "deepDives": [{"ask": "How do you type data that arrives from an API you do not control?"}]},
+    "css": {"text": "How would you build a CSS layout that works on a small phone and on a wide screen?", "deepDives": [{"ask": "A style works on one page and not on another. How do you find out why?"}]},
+    "pytorch": {"text": "Describe a model you trained with PyTorch. How did you know that it was learning?", "deepDives": [{"ask": "The training loss falls and the validation loss rises. What do you try first?"}]},
+    "tableau": {"text": "Describe a Tableau dashboard you built. What decision was it for?", "deepDives": [{"ask": "How would you make that dashboard faster on a very large data source?"}]},
+    "java": {"text": "Tell me about a Java class or service you wrote. How did you decide what it should be responsible for?", "deepDives": [{"ask": "How would you make it safe when two threads use it at once?"}]},
+    "c++": {"text": "Tell me about a program you wrote in C++. How did you manage its memory?", "deepDives": [{"ask": "How would you find out where that program spends its time?"}]},
+    "docker": {"text": "How would you package an application with Docker so that it runs the same on every machine?", "deepDives": [{"ask": "The image is two gigabytes. How do you make it smaller?"}]},
+    "aws": {"text": "Which AWS services have you used, and how would you use them to run a small web application?", "deepDives": [{"ask": "How would you keep the monthly cost of that setup under control?"}]},
+    "figma": {"text": "Walk me through a design you made in Figma, from the first sketch to the handover.", "deepDives": [{"ask": "How did you know that the design worked for the people who used it?"}]},
+    "communication": {"text": "Tell me about a time you explained something technical to a person who did not know the subject.", "deepDives": [{"ask": "How did you check that the person had understood?"}]},
+    "customer service": {"text": "Describe a customer you found hard to help. What did you do?", "deepDives": [{"ask": "What would you change so that the next customer does not have the same problem?"}]},
+    "cash handling": {"text": "The cash count does not match the record at the end of your shift. What do you do?", "deepDives": [{"ask": "How would you stop it from happening again?"}]},
+    "numeracy": {"text": "Tell me about a time you had to work with numbers accurately and quickly.", "deepDives": [{"ask": "How did you check your own figures?"}]},
+    "teamwork": {"text": "Tell me about a team project where people disagreed. What was your part in settling it?", "deepDives": [{"ask": "What would the others say you could have done better?"}]},
+    "organisation": {"text": "You have three deadlines on one day. How do you organise the week before?", "deepDives": [{"ask": "One of them moves a day earlier. What gives way, and who do you tell?"}]},
+    "problem solving": {"text": "Tell me about a problem that had no obvious answer. How did you solve it?", "deepDives": [{"ask": "Which option did you reject, and why?"}]},
+    "responsibility": {"text": "Tell me about something important that depended on you alone.", "deepDives": [{"ask": "What went wrong along the way, and how did you own it?"}]},
+    "coaching": {"text": "Tell me about a time you helped someone get better at something.", "deepDives": [{"ask": "How did you know that your coaching made the difference?"}]},
+    "leadership": {"text": "Describe a time you led people without being in charge of them.", "deepDives": [{"ask": "Someone in that group stops doing their part. What do you do?"}]}
+  },
   "general": [
     {"topic": "motivation", "text": "What interests you about this role, and which part of the work do you think will challenge you most?"},
     {"topic": "learning", "text": "Tell me about a time you had to learn something unfamiliar to complete a task."},
@@ -149,15 +205,5 @@
     {"topic": "decisions under uncertainty", "text": "Tell me about a decision you made with incomplete information."},
     {"topic": "ownership", "text": "Describe a situation where you had to take responsibility for a mistake."},
     {"topic": "first months", "text": "What would you want to learn in your first three months in this role?"}
-  ],
-  "angles": [
-    "Consider the same responsibility when you have very limited time.",
-    "Now consider a case where the people involved strongly disagree.",
-    "How would your approach change if the first solution did not work?",
-    "What would you do if important information was missing?",
-    "How would you handle this if the decision affected several stakeholders?",
-    "What would you measure afterwards to check whether your approach worked?",
-    "How would you explain your decision to someone who disagreed with it?",
-    "What risks would you look for before taking action?"
   ]
 }

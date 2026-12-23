@@ -49,7 +49,7 @@ for (const viewport of SIZES) {
       // Empty: paste the text.
       await expect(page.getByRole("heading", { name: "Start with your resume" })).toBeVisible(SLOW);
       await expect(page.getByText("Guests keep one resume. Sign in to keep more.")).toBeVisible();
-      await page.getByRole("radio", { name: "Paste text" }).click();
+      await page.getByRole("button", { name: "Paste the text instead" }).click();
       await page.getByLabel("Resume text").fill(RESUME);
       await page.getByRole("button", { name: "Read my resume" }).click();
 
@@ -64,7 +64,7 @@ for (const viewport of SIZES) {
 
       // Slate's read: the score first, then every check as a fix or as already there.
       const verdict = page.getByRole("region", { name: "Slate's read" });
-      await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100$/ })).toBeVisible(SLOW);
+      await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100, / })).toBeVisible(SLOW);
       // Once reading ends, every check is either a fix or already there.
       await expect(verdict).toHaveAttribute("aria-busy", "false", SLOW);
       await expect(verdict.locator(".passed li, .fix").first()).toBeVisible();
@@ -129,7 +129,7 @@ for (const viewport of SIZES) {
       await context(page).getByRole("button", { name: /v1/ }).click();
       await page.getByRole("menuitem", { name: "Upload a new resume" }).click();
       await expect(page).toHaveURL(/\/app\/resume\?new=1$/);
-      await page.getByRole("radio", { name: "Paste text" }).click();
+      await page.getByRole("button", { name: "Paste the text instead" }).click();
       await page.getByLabel("Resume text").fill("Someone Else\nSkills: Java");
       await page.getByRole("button", { name: "Read my resume" }).click();
       await expect(page.getByRole("main").getByRole("alert")).toContainText("Guests keep one resume", SLOW);
@@ -142,11 +142,13 @@ for (const viewport of SIZES) {
     });
 
     test("a file that is not a PDF is refused before it is sent", async ({ page }) => {
+      const posts: string[] = [];
+      page.on("request", (r) => r.method() === "POST" && r.url().includes("/v1/resumes") && posts.push(r.url()));
       await page.goto("/start");
       await expect(page.getByRole("heading", { name: "Start with your resume" })).toBeVisible(SLOW);
       await page.locator(".drop__input").setInputFiles({ name: "resume.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
       await expect(page.getByRole("main").getByRole("alert")).toContainText("PDF up to 5 MB");
-      await expect(page.getByRole("button", { name: "Read my resume" })).toBeDisabled();
+      expect(posts).toEqual([]);
     });
   });
 }

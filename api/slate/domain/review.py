@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from slate.domain.resume import ParsedResume, ResumeError
 from slate.domain.skills import SkillEvidence, canonical_skill, normalize
+from slate.domain.text import is_storable
 
 MAX_REVIEW_SKILLS = 64
 
@@ -62,7 +63,8 @@ def apply_skill_review(
 def _skill_name(raw: str) -> str:
     """Canonical name of one user-supplied skill phrase, or ResumeError if it is not one."""
     value = normalize(raw)
-    if not value or len(value) > 70 or len(value.split()) > 5 or any(c in raw for c in "\n\r\x00<>"):
+    marked = any(c in raw for c in "\n\r<>")
+    if not value or len(value) > 70 or len(value.split()) > 5 or marked or not is_storable(raw):
         raise ResumeError("invalid_skill", "Use one short skill phrase per item, without markup or newlines.")
     skill = canonical_skill(value)
     if skill is None:

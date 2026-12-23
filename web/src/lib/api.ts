@@ -12,6 +12,24 @@ export class ApiError extends Error {
 }
 
 export async function apiFetch<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+  return (await apiResponse(path, token, init).then((res) => res.json())) as T;
+}
+
+/** A plain-text answer, such as an approved draft's export. */
+export async function apiText(path: string, token: string): Promise<string> {
+  return apiResponse(path, token).then((res) => res.text());
+}
+
+/** Sound, such as a question read aloud. */
+export async function apiBlob(path: string, token: string, init: RequestInit = {}): Promise<Blob> {
+  return apiResponse(path, token, init).then((res) => res.blob());
+}
+
+export async function apiDelete(path: string, token: string): Promise<void> {
+  await apiResponse(path, token, { method: "DELETE" });
+}
+
+async function apiResponse(path: string, token: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
 
@@ -27,5 +45,5 @@ export async function apiFetch<T>(path: string, token: string, init: RequestInit
     const error = body?.error;
     throw new ApiError(res.status, error?.code ?? "http_error", error?.message ?? `The server answered ${res.status}.`);
   }
-  return (await res.json()) as T;
+  return res;
 }

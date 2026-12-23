@@ -16,7 +16,9 @@ from slate.domain.errors import DomainError
 from slate.domain.jobs import Listing
 from slate.domain.skills import find_known_skills
 
-LABEL: Literal["user_pasted_not_verified"] = "user_pasted_not_verified"
+Label = Literal["user_pasted_not_verified", "fetched_from_link"]
+LABEL: Label = "user_pasted_not_verified"
+LINK_LABEL: Label = "fetched_from_link"
 TITLE_MAX = 120
 ORGANIZATION_MAX = 160
 RAW_TEXT_MAX = 200_000
@@ -39,12 +41,15 @@ class Target:
     raw_text: str
     raw_sha256: str
     source_url: str | None
-    label: Literal["user_pasted_not_verified"] = LABEL
+    label: Label = LABEL
 
 
-def create_target(title: str, organization: str, raw_text: str, source_url: str | None = None) -> Target:
-    """Validate and snapshot a pasted target. `raw_text` is stored and hashed exactly as given."""
-    return _build(None, title, organization, raw_text, source_url)
+def create_target(
+    title: str, organization: str, raw_text: str, source_url: str | None = None, label: Label = LABEL
+) -> Target:
+    """Validate and snapshot a pasted target. `raw_text` is stored and hashed exactly as given.
+    `label` is LINK_LABEL when Slate read the text from a job link."""
+    return _build(None, title, organization, raw_text, source_url, label)
 
 
 def revise_target(
@@ -100,7 +105,12 @@ def as_listing(target: Target) -> Listing:
 
 
 def _build(
-    parent: Target | None, title: str, organization: str, raw_text: str, source_url: str | None
+    parent: Target | None,
+    title: str,
+    organization: str,
+    raw_text: str,
+    source_url: str | None,
+    label: Label = LABEL,
 ) -> Target:
     target_id = uuid4()
     if raw_text.strip() == "" or len(raw_text) > RAW_TEXT_MAX or _has_controls(raw_text, allow="\t\n\r"):
@@ -117,6 +127,7 @@ def _build(
         raw_text=raw_text,
         raw_sha256=hashlib.sha256(raw_text.encode("utf-8")).hexdigest(),
         source_url=_source_url(source_url),
+        label=label,
     )
 
 

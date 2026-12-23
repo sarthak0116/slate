@@ -1,11 +1,20 @@
+from collections.abc import Iterator
+
 import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
-from slate.domain.jobs import load_sample_listings
 from tests.conftest import alembic_config
+from tests.listings import insert_listings, sample_listings
+
+
+@pytest.fixture(autouse=True)
+def reseed_samples(engine: Engine) -> Iterator[None]:
+    # Some tests here run the migrations again, and 0010 deletes the sample fixtures other files use.
+    yield
+    insert_listings(engine, sample_listings())
 
 
 def table_columns(engine: Engine, table: str) -> dict[str, tuple[str, str]]:
@@ -112,6 +121,10 @@ def test_upgrade_creates_jobs(engine: Engine) -> None:
         "skills": ("ARRAY", "NO"),
         "observed": ("text", "NO"),
         "updated_at": ("timestamp with time zone", "NO"),
+        "level": ("text", "NO"),
+        "source_name": ("text", "NO"),
+        "posted_at": ("timestamp with time zone", "YES"),
+        "last_seen_at": ("timestamp with time zone", "NO"),
     }
 
 
@@ -126,11 +139,33 @@ def sample_rows(engine: Engine) -> list[tuple[object, ...]]:
         return [tuple(row) for row in rows]
 
 
-def test_upgrade_seeds_sample_jobs(engine: Engine) -> None:
-    assert sample_rows(engine) == [
-        (j.source, j.source_id, j.title, j.company, j.location, j.deadline, j.url, list(j.skills), "present")
-        for j in sorted(load_sample_listings(), key=lambda j: j.source_id)
-    ]
+def test_0010_removes_sample_jobs(engine: Engine, migrated_url: str) -> None:
+    # The test session seeds the old samples as fixtures; the migration step deletes them on real databases.
+    script = ScriptDirectory.from_config(alembic_config(migrated_url))
+    module = script.get_revision("0010_real_jobs").module
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        try:
+            assert (
+                connection.execute(text("select count(*) from jobs where source = 'sample'")).scalar_one() > 0
+            )
+            module.remove_samples(connection)
+            assert (
+                connection.execute(text("select count(*) from jobs where source = 'sample'")).scalar_one()
+                == 0
+            )
+        finally:
+            transaction.rollback()
+
+
+def test_level_is_intern_or_entry(engine: Engine) -> None:
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(
+            text(
+                "insert into jobs (source, source_id, title, company, location, url, skills, observed, "
+                "level) values ('t', 'x', 'T', 'C', 'Pune', 'https://e.com', '{}', 'present', 'senior')"
+            )
+        )
 
 
 def test_job_seed_is_idempotent(engine: Engine, migrated_url: str) -> None:
@@ -185,7 +220,53 @@ def test_upgrade_creates_targets(engine: Engine) -> None:
         "source_url": ("text", "YES"),
         "label": ("text", "NO"),
         "created_at": ("timestamp with time zone", "NO"),
+        "requirements": ("jsonb", "YES"),
     }
+
+
+def test_speech_calls_keep_no_words_and_are_hidden(engine: Engine) -> None:
+    assert table_columns(engine, "speech_calls") == {
+        "id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "characters": ("integer", "NO"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+    with engine.connect() as connection:
+        hidden = text("select relrowsecurity from pg_class where relname = 'speech_calls'")
+        assert connection.execute(hidden).scalar_one() is True
+
+
+def test_upgrade_adds_link_checks_and_target_labels(engine: Engine) -> None:
+    assert table_columns(engine, "link_checks") == {
+        "id": ("uuid", "NO"),
+        "user_id": ("uuid", "NO"),
+        "created_at": ("timestamp with time zone", "NO"),
+    }
+    with engine.connect() as connection:
+        checks = dict(
+            connection.execute(
+                text(
+                    "select conname, pg_get_constraintdef(oid) from pg_constraint "
+                    "where conname in ('targets_label_valid', 'llm_calls_purpose_valid')"
+                )
+            ).all()
+        )
+    assert "fetched_from_link" in checks["targets_label_valid"]
+    assert "requirements_extract" in checks["llm_calls_purpose_valid"]
+
+
+def test_upgrade_allows_rearranged_drafts_and_rewording_calls(engine: Engine) -> None:
+    with engine.connect() as connection:
+        checks = dict(
+            connection.execute(
+                text(
+                    "select conname, pg_get_constraintdef(oid) from pg_constraint "
+                    "where conname in ('drafts_mode_valid', 'llm_calls_purpose_valid')"
+                )
+            ).all()
+        )
+    assert "rearranged" in checks["drafts_mode_valid"]
+    assert "draft_reword" in checks["llm_calls_purpose_valid"]
 
 
 def test_targets_hidden_from_other_roles(engine: Engine) -> None:
@@ -342,6 +423,7 @@ def test_upgrade_creates_interviews(engine: Engine) -> None:
         "resume_id": ("uuid", "YES"),
         "coach_mode": ("text", "NO"),
         "carried_weak_areas": ("ARRAY", "NO"),
+        "plan": ("jsonb", "YES"),
         "ended_at": ("timestamp with time zone", "YES"),
         "created_at": ("timestamp with time zone", "NO"),
     }

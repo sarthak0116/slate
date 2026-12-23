@@ -2,15 +2,22 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { authMessage } from "@/lib/authErrors";
+import { useGrow } from "@/lib/grow";
 import { useMe } from "@/lib/me";
+import { forgetAims } from "@/lib/aim";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { ThemeSwitch } from "../ThemeSwitch";
+import { actorFor, STYLES, useChalkStyle, type Mood, type Style } from "@/lib/chalk";
+import { Face } from "../Face";
+import { useMedia } from "../gl/theme";
+import { ThemeToggle } from "../ThemeSwitch";
 
 type MenuState = {
   open: boolean;
-  setOpen: (open: boolean) => void;
-  /** Opens the menu on its "Create an account" view (what a lock asks for). */
-  openUpgrade: () => void;
+  /** `from` is what was pressed to open it: the menu grows out of it and shrinks back into it. */
+  setOpen: (open: boolean, from?: Element) => void;
+  /** Opens the menu on its "Create an account" view (what a lock asks for), out of the button pressed. */
+  openUpgrade: (e: React.MouseEvent<HTMLElement>) => void;
+  trigger: React.RefObject<Element | null>;
   upgrading: boolean;
   setUpgrading: (upgrading: boolean) => void;
   /** The address a code was sent to, kept here so closing the menu doesn't lose the code step. */
@@ -22,6 +29,7 @@ const MenuContext = createContext<MenuState>({
   open: false,
   setOpen: () => {},
   openUpgrade: () => {},
+  trigger: { current: null },
   upgrading: false,
   setUpgrading: () => {},
   pendingEmail: "",
@@ -33,33 +41,41 @@ export function AccountMenuProvider({ children }: { children: React.ReactNode })
   const [open, setOpenState] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
-  const setOpen = (next: boolean) => {
+  const trigger = useRef<Element | null>(null);
+  const setOpen = (next: boolean, from?: Element) => {
+    if (from) trigger.current = from;
     setOpenState(next);
-    // The menu opens on its first view, unless a code is waiting to be entered.
-    setUpgrading(next && pendingEmail !== "");
+    // The menu opens on its first view, unless a code is waiting to be entered. It keeps its view while it closes.
+    if (next) setUpgrading(pendingEmail !== "");
   };
-  const openUpgrade = () => {
+  const openUpgrade = (e: React.MouseEvent<HTMLElement>) => {
+    trigger.current = e.currentTarget;
     setUpgrading(true);
     setOpenState(true);
   };
-  return <MenuContext value={{ open, setOpen, openUpgrade, upgrading, setUpgrading, pendingEmail, setPendingEmail }}>{children}</MenuContext>;
+  return <MenuContext value={{ open, setOpen, openUpgrade, trigger, upgrading, setUpgrading, pendingEmail, setPendingEmail }}>{children}</MenuContext>;
 }
 
 export function useAccountMenu(): MenuState {
   return useContext(MenuContext);
 }
 
-/** The slim bar's account button and its menu: who you are (from `/v1/me`) and, on a phone, the theme. */
+/** The rail's account button and its menu: who you are (from `/v1/me`), how Chalk behaves, the theme and signing out. */
 export function AccountMenu() {
   const me = useMe();
-  const { open, setOpen, upgrading, setUpgrading } = useAccountMenu();
+  const { open, setOpen, trigger, upgrading, setUpgrading } = useAccountMenu();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const mounted = useGrow(open, panel, trigger);
+
+  // Only as it opens, and not when the code field in it has the focus already.
+  useEffect(() => {
+    if (open && !panel.current?.contains(document.activeElement)) panel.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
-    panel.current?.focus();
     const down = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -88,44 +104,91 @@ export function AccountMenu() {
         className="account"
         aria-expanded={open}
         aria-controls="account-menu"
-        onClick={() => setOpen(!open)}
+        onClick={(e) => setOpen(!open, open ? undefined : e.currentTarget)}
       >
         <span className="account__face" data-guest={guest ? "" : undefined} aria-hidden="true">
           {guest ? "G" : name.charAt(0).toUpperCase()}
         </span>
-        <span className="account__name">
-          <span className="sr-only">Account: </span>
-          {name}
-        </span>
-        <svg className="account__chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3 4.5 6 7.5l3-3" />
-        </svg>
+        <span className="sr-only">Account: {name}</span>
       </button>
-      <section id="account-menu" className="menu" aria-label="Account menu" ref={panel} tabIndex={-1} hidden={!open}>
-        {upgrading && guest ? (
+      <section id="account-menu" className="menu" aria-label="Account menu" ref={panel} tabIndex={-1} hidden={!mounted} inert={!open}>
+        {!mounted ? null : upgrading && guest ? (
           <Upgrade onBack={() => setUpgrading(false)} />
         ) : (
-          <>
-            <div className="menu__who">
-              <p className="menu__name">{name}</p>
-              <p className="menu__id">ID {me.me.id}</p>
-            </div>
-            {guest && (
-              <button type="button" className="menu__row" onClick={() => setUpgrading(true)}>
-                Create an account
-              </button>
-            )}
-            <div className="menu__row menu__theme">
-              Theme
-              <ThemeSwitch />
-            </div>
-            <button type="button" className="menu__row" onClick={signOut}>
-              Sign out
-            </button>
-          </>
+          <Rows name={name} id={me.me.id} onUpgrade={guest ? () => setUpgrading(true) : undefined} />
         )}
       </section>
     </div>
+  );
+}
+
+function Rows({ name, id, onUpgrade }: { name: string; id: string; onUpgrade?: () => void }) {
+  return (
+    <>
+      <div className="menu__who">
+        <p className="menu__name">{name}</p>
+        <p className="menu__id">ID {id}</p>
+      </div>
+      {onUpgrade && (
+        <button type="button" className="sl-btn sl-btn--ink" onClick={onUpgrade}>
+          Create an account
+        </button>
+      )}
+      <ChalkStyles />
+      <ThemeToggle />
+      <button type="button" className="menu__out" onClick={signOut}>
+        Sign out
+      </button>
+    </>
+  );
+}
+
+const AUDITION: Mood[] = ["backed", "missing", "idle"];
+
+/** How Chalk behaves, each style acted out: the one picked or pointed at plays a tick, a miss, then stands still. */
+function ChalkStyles() {
+  const [style, setStyle] = useChalkStyle();
+  const [pointed, setPointed] = useState<Style | null>(null);
+  const [step, setStep] = useState(0);
+  const reduced = useMedia("(prefers-reduced-motion: reduce)");
+  const acting = pointed ?? style;
+  const audition = (next: Style | null) => {
+    setPointed(next);
+    if ((next ?? style) !== acting) setStep(0);
+  };
+  useEffect(() => {
+    if (step === AUDITION.length - 1) return;
+    const timer = setTimeout(() => setStep(step + 1), 1900);
+    return () => clearTimeout(timer);
+  }, [step, acting]);
+
+  return (
+    <fieldset className="styles">
+      <legend>How Slate behaves</legend>
+      {STYLES.map((s) => {
+        const mood = s.id === acting ? AUDITION[step] : "idle";
+        return (
+          <label key={s.id} className="styles__row" onPointerEnter={() => audition(s.id)} onPointerLeave={() => audition(null)}>
+            <input
+              type="radio"
+              name="chalk-style"
+              className="sr-only"
+              value={s.id}
+              checked={s.id === style}
+              onChange={() => {
+                setStyle(s.id);
+                setStep(0);
+              }}
+            />
+            <span className="styles__tile"><Face actor={actorFor(s.id, mood)} mood={mood} still={reduced || s.id !== acting} /></span>
+            <span>
+              <span className="styles__name">{s.name}</span>
+              <span className="styles__line">{s.line}</span>
+            </span>
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -135,6 +198,7 @@ async function signOut() {
   // A failed global sign-out (network, 5xx) returns an error and keeps the session: end it in this browser anyway.
   const { error } = await auth.signOut();
   if (error) await auth.signOut({ scope: "local" });
+  forgetAims();
   window.location.assign(window.location.origin); // not router.push: a full load is the point
 }
 
@@ -193,11 +257,11 @@ function Upgrade({ onBack }: { onBack: () => void }) {
     <div className="menu__upgrade">
       <h2 className="menu__title">Create an account</h2>
       <p className="menu__note">Keep everything you have here, under the same ID.</p>
-      <button type="button" className="btn btn--secondary" disabled={busy} onClick={google}>
+      <button type="button" className="sl-btn sl-btn--line" disabled={busy} onClick={google}>
         Continue with Google
       </button>
       <p className="or">or with email</p>
-      <form className="stack-4" onSubmit={submit} noValidate>
+      <form className="fm" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor={`upgrade-${name}`}>{email ? "6-digit code" : "Email"}</label>
           {email ? (
@@ -211,10 +275,10 @@ function Upgrade({ onBack }: { onBack: () => void }) {
             <span className="field__hint" id="upgrade-hint">We email the code to {email}.</span>
           ) : null}
         </div>
-        <button type="submit" className="btn btn--primary" disabled={busy}>{email ? "Confirm" : "Email me a code"}</button>
+        <button type="submit" className="sl-btn sl-btn--ink" disabled={busy}>{email ? "Confirm" : "Email me a code"}</button>
         <button
           type="button"
-          className="btn btn--secondary"
+          className="sl-btn sl-btn--line"
           disabled={busy}
           onClick={email ? () => { setEmail(""); setError(""); setStatus(""); } : onBack}
         >

@@ -1,35 +1,35 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { MeGate, MeProvider } from "@/lib/me";
 import { PinnedResumeProvider } from "@/lib/pinnedResume";
 import { AccountMenuProvider } from "@/components/app/AccountMenu";
-import { ContextBar } from "@/components/app/ContextBar";
-import { PlaceTransition } from "@/components/app/PlaceTransition";
-import { TabBar } from "@/components/app/TabBar";
 import { TopBar } from "@/components/app/TopBar";
+import "../app.css";
 
 export const metadata: Metadata = {
   title: { template: "%s · Slate", default: "Slate" },
 };
 
-/** The desk: the slim bar, the five places as tabs, then one surface holding the pinned context and the place. */
+/** On a phone the browser's own bar takes the colour of the rail under it. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#e9d6b8" },
+    { media: "(prefers-color-scheme: dark)", color: "#bca27b" },
+  ],
+};
+
+/** The app: the sand rail, and under it one slate and the papers it reads (DESIGN.md, App). */
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <MeProvider>
       <PinnedResumeProvider>
-      <AccountMenuProvider>
-        <div className="shell">
-          <TopBar />
-          <TabBar />
-          <main className="wrap desk">
-            <ContextBar />
-            <div className="desk__body" id="place" tabIndex={-1}>
-              <MeGate>
-                <PlaceTransition>{children}</PlaceTransition>
-              </MeGate>
-            </div>
-          </main>
-        </div>
-      </AccountMenuProvider>
+        <AccountMenuProvider>
+          <div className="sl">
+            <TopBar />
+            <main className="sl-main" id="place" tabIndex={-1}>
+              <MeGate>{children}</MeGate>
+            </main>
+          </div>
+        </AccountMenuProvider>
       </PinnedResumeProvider>
     </MeProvider>
   );

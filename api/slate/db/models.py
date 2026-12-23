@@ -72,7 +72,7 @@ class ResumeSkill(Base):
 
 
 class Job(Base):
-    """A shared job listing, not user-owned. The constraints, RLS and sample seed live in migration 0004."""
+    """A shared job listing, not user-owned. Constraints and RLS live in migrations 0004 and 0010."""
 
     __tablename__ = "jobs"
     __table_args__ = (UniqueConstraint("source", "source_id"),)
@@ -88,6 +88,12 @@ class Job(Base):
     skills: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
     observed: Mapped[str] = mapped_column(Text, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    level: Mapped[str] = mapped_column(Text, nullable=False, server_default="entry")
+    source_name: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
@@ -111,6 +117,8 @@ class Target(Base):
     raw_sha256: Mapped[str] = mapped_column(Text, nullable=False)
     source_url: Mapped[str | None] = mapped_column(Text)
     label: Mapped[str] = mapped_column(Text, nullable=False)
+    # The posting's requirements (slate.domain.requirements JSON), read once when the version is made.
+    requirements: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -178,6 +186,8 @@ class InterviewSession(Base):
     resume_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("resumes.id", ondelete="SET NULL"))
     coach_mode: Mapped[str] = mapped_column(Text, nullable=False)
     carried_weak_areas: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    # The questions made for its job and resume. Migration 0013.
+    plan: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -218,6 +228,35 @@ class LlmCall(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SpeechCall(Base):
+    """Words turned into sound for a person, for the daily share. The words are not kept. Migration 0014."""
+
+    __tablename__ = "speech_calls"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    characters: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class LinkCheck(Base):
+    """One job link a user asked Slate to read, for the hourly limit. Constraints and RLS: 0011."""
+
+    __tablename__ = "link_checks"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

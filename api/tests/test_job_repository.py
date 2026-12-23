@@ -5,18 +5,20 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from slate.db import jobs
-from slate.domain.jobs import load_sample_listings
+from tests.listings import sample_listings
 
 
 def test_list_listings_returns_the_seeded_samples(db: Session) -> None:
     stored = jobs.list_listings(db)
     assert len({s.id for s in stored}) == len(stored)
-    samples = sorted(load_sample_listings(), key=lambda j: (j.source, j.source_id))
+    samples = sorted(sample_listings(), key=lambda j: (j.source, j.source_id))
     assert [s.listing.source_id for s in stored] == [j.source_id for j in samples]
     for got, want in zip(stored, samples, strict=True):
         assert got.listing.observed == "present"
         assert got.listing.updated_at is not None and got.listing.updated_at.tzinfo is not None
-        assert got.listing == replace(want, updated_at=got.listing.updated_at)
+        assert got.listing == replace(
+            want, updated_at=got.listing.updated_at, last_seen_at=got.listing.last_seen_at
+        )
 
 
 def test_list_listings_reads_every_field_in_a_stable_order(db: Session) -> None:

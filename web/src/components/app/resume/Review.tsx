@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
-import { shownName } from "./SkillChips";
+import { Marked } from "../../Marks";
+import { Slate } from "../Slate";
+import { shownName } from "./Skills";
 import {
   emptyReview,
   isSelfReported,
@@ -68,35 +70,33 @@ export function Review({
     }
   };
 
-
   return (
-    <div className="resume__side">
-      <h1 className="t-h2">Review skills</h1>
-      <p className="muted">
-        Changes save as v{next}. v{resume.version} stays as it was.
-      </p>
-
-      <section className="chips" aria-labelledby="review-found-h">
-        <h2 id="review-found-h" className="chips__h">
-          Found on your resume
-        </h2>
-        <p className="chips__hint">Tap a skill to remove it.</p>
-        <ul className="chips__list">
+    <Slate
+      className="slab--follow"
+      face="beside"
+      mood={error ? "missing" : saving ? "reading" : "idle"}
+      write="review"
+      say={
+        <>
+          <h1 className="h1--mid">Review skills</h1>
+          <p className="slab__lead">
+            Changes save as v{next}. v{resume.version} stays as it was.
+          </p>
+        </>
+      }
+    >
+      <section className="bit" aria-labelledby="review-found-h">
+        <h2 id="review-found-h">Found on your resume</h2>
+        <p className="bit__hint">Press a skill to strike it out.</p>
+        <ul className="words">
           {resume.skills.map((s) => {
             const removed = draft.removed.has(s.skill);
+            const name = shownName(s, lines);
             return (
               <li key={s.skill}>
-                <button
-                  type="button"
-                  className="chip"
-                  data-removed={removed || undefined}
-                  aria-pressed={removed}
-                  aria-label={removed ? `${shownName(s, lines)}, removed` : `Remove ${shownName(s, lines)}`}
-                  onClick={() => setDraft((d) => toggleRemoved(d, s.skill))}
-                >
-                  <i className="chip__dot" aria-hidden="true" />
-                  {shownName(s, lines)}
-                  {isSelfReported(s) && <span className="chip__note">you said so</span>}
+                <button type="button" className="word" aria-pressed={removed} aria-label={removed ? `${name}, removed` : `Remove ${name}`} onClick={() => setDraft((d) => toggleRemoved(d, s.skill))}>
+                  {removed ? <Marked by="strike">{name}</Marked> : name}
+                  {isSelfReported(s) && <small> you said so</small>}
                 </button>
               </li>
             );
@@ -105,50 +105,36 @@ export function Review({
       </section>
 
       {resume.uncertainSkills.length > 0 && (
-        <section className="chips" aria-labelledby="review-uncertain-h">
-          <h2 id="review-uncertain-h" className="chips__h">
-            Not counted, check these
-          </h2>
-          <ul className="review__uncertain">
-            {resume.uncertainSkills.map((u) => (
-              <li key={u.skill}>
-                <span className="chip chip--uncertain chip--static">
-                  <i className="chip__dot" aria-hidden="true" />
-                  {shownName(u, lines)}
-                </span>
-                <span className="review__pair" role="group" aria-label={shownName(u, lines)}>
-                  <button
-                    type="button"
-                    className="review__choice"
-                    aria-pressed={draft.counted.has(u.skill)}
-                    onClick={() => setDraft((d) => toggleCounted(d, u.skill))}
-                  >
-                    Count it, I said so
-                  </button>
-                  <button
-                    type="button"
-                    className="review__choice"
-                    aria-pressed={draft.dismissed.has(u.skill)}
-                    onClick={() => setDraft((d) => toggleDismissed(d, u.skill))}
-                  >
-                    Dismiss
-                  </button>
-                </span>
-              </li>
-            ))}
+        <section className="bit" aria-labelledby="review-uncertain-h">
+          <h2 id="review-uncertain-h">Not counted, check these</h2>
+          <ul className="unsure">
+            {resume.uncertainSkills.map((u) => {
+              const choice = (on: boolean, words: string, flip: typeof toggleCounted) => (
+                <button type="button" className="word" aria-pressed={on} onClick={() => setDraft((d) => flip(d, u.skill))}>
+                  {on ? <Marked by="circle">{words}</Marked> : words}
+                </button>
+              );
+              return (
+                <li key={u.skill}>
+                  <b>{shownName(u, lines)}</b>
+                  <span role="group" aria-label={shownName(u, lines)}>
+                    {choice(draft.counted.has(u.skill), "Count it, I said so", toggleCounted)}
+                    {choice(draft.dismissed.has(u.skill), "Dismiss", toggleDismissed)}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
 
-      <section className="chips" aria-labelledby="review-add-h">
-        <h2 id="review-add-h" className="chips__h">
-          Add a skill the resume doesn&apos;t show
-        </h2>
-        <div className="review__add">
+      <section className="bit" aria-labelledby="review-add-h">
+        <h2 id="review-add-h">Add a skill the resume doesn&apos;t show</h2>
+        <div className="slab__row">
           <input
-            className="review__input"
+            className="chalkline"
             aria-label="Skill to add"
-            placeholder="e.g. Git"
+            placeholder="Git, for example"
             value={typed}
             maxLength={80}
             onChange={(e) => setTyped(e.target.value)}
@@ -159,22 +145,17 @@ export function Review({
               }
             }}
           />
-          <button type="button" className="btn btn--secondary btn--sm" onClick={add} disabled={!typed.trim()}>
+          <button type="button" className="sl-btn sl-btn--line" onClick={add} disabled={!typed.trim()}>
             Add
           </button>
         </div>
         {draft.added.length > 0 && (
-          <ul className="chips__list">
+          <ul className="words">
             {draft.added.map((a) => (
               <li key={a}>
-                <button
-                  type="button"
-                  className="chip chip--added"
-                  aria-label={`Don't add ${a}`}
-                  onClick={() => setDraft((d) => untypeSkill(d, a))}
-                >
-                  + {a}
-                  <span className="chip__note">you said so</span>
+                <button type="button" className="word" aria-label={`Don't add ${a}`} onClick={() => setDraft((d) => untypeSkill(d, a))}>
+                  <Marked by="under">{a}</Marked>
+                  <small> you said so</small>
                 </button>
               </li>
             ))}
@@ -182,30 +163,25 @@ export function Review({
         )}
       </section>
 
-      <p className="resume__note">
+      <p className="bit__hint">
         Added skills are marked &apos;you said so&apos;, never as from your resume. Approved drafts on v{resume.version} go
         back to draft.
       </p>
 
       {error && (
-        <p className="resume__error" role="alert">
+        <p className="is-bad" role="alert">
           {error}
         </p>
       )}
 
-      <div className="btn-row">
-        <button
-          type="button"
-          className="btn btn--primary"
-          onClick={save}
-          disabled={!reviewChanged(draft, found) || saving}
-        >
+      <div className="slab__row">
+        <button type="button" className="sl-btn" onClick={save} disabled={!reviewChanged(draft, found) || saving}>
           {saving ? "Saving…" : `Save as v${next}`}
         </button>
-        <button type="button" className="btn btn--secondary" onClick={onCancel} disabled={saving}>
+        <button type="button" className="sl-btn sl-btn--line" onClick={onCancel} disabled={saving}>
           Cancel
         </button>
       </div>
-    </div>
+    </Slate>
   );
 }

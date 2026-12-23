@@ -1,0 +1,16 @@
+{
+ "jobPostingInfo": {
+  "id": "abc123",
+  "title": "Software Engineer - New College Grad 2026",
+  "jobDescription": "<p><b>What you'll be doing:</b></p><ul><li>Build tools in Python and C++.</li></ul><p><b>What we need to see:</b></p><ul><li>Bachelor's degree in Computer Science.</li><li>Strong programming in Python or C++.</li><li>0-1 years of experience.</li></ul><p><b>Ways to stand out:</b></p><ul><li>Docker and Git.</li></ul>",
+  "location": "India, Bengaluru",
+  "postedOn": "Posted 3 Days Ago",
+  "startDate": "2026-12-11",
+  "timeType": "Full time",
+  "externalUrl": "https://acme.wd5.myworkdayjobs.com/en-US/External/job/India-Bengaluru/Software-Engineer---New-College-Grad-2026_JR1"
+ },
+ "hiringOrganization": {
+  "name": "Acme Corporation",
+  "url": ""
+ }
+}

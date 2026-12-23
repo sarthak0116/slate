@@ -66,3 +66,13 @@ def test_whole_app_limit(db: Session, monkeypatch) -> None:  # type: ignore[no-u
     for other in others:
         llm_calls.reserve(db, other, anonymous=False)
     assert llm_calls.reserve(db, add_user(db), anonymous=False) is False
+
+
+def test_follow_ups_have_a_share_of_their_own(db: Session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(llm_calls, "FOLLOW_UPS_PER_DAY", 11)
+    user_id = add_user(db)
+    follow_ups = [
+        llm_calls.reserve(db, user_id, anonymous=False, purpose=llm_calls.FOLLOW_UP) for _ in range(12)
+    ]
+    assert follow_ups.count(True) == 11 and follow_ups[-1] is False
+    assert llm_calls.reserve(db, user_id, anonymous=False) is True, "they use up nothing else"

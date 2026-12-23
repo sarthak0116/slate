@@ -46,6 +46,12 @@ KNOWN_SKILLS: dict[str, tuple[str, ...]] = {
     "leadership": (),
 }
 
+# Nearly every listing names some of these, so they say little about which role fits. The same list is
+# in web/src/lib/roles.ts.
+SOFT_SKILLS = frozenset(
+    {"communication", "teamwork", "organisation", "problem solving", "responsibility", "leadership"}
+)
+
 MAX_LISTED_SKILLS = 64
 UNCERTAIN_REASON = "Negative, aspirational or instructional context; not counted without review."
 PLAIN_BLOCK_REASON = (
@@ -99,6 +105,17 @@ def find_known_skills(text: str) -> list[SkillEvidence]:
     return found
 
 
+def skills_in_order(text: str) -> list[str]:
+    """Canonical names of every catalog skill in the text, in the order the text first mentions them."""
+    low = normalize(text)
+    first: dict[str, int] = {}
+    for skill, patterns in _CATALOG:
+        starts = [m.start() for p in patterns if (m := p.search(low))]
+        if starts:
+            first[skill] = min(starts)
+    return sorted(first, key=lambda skill: first[skill])
+
+
 def canonical_skill(phrase: str) -> str | None:
     """Canonical name of one short skill phrase, or None when it buries a known skill in other words."""
     value = normalize(phrase)
@@ -141,6 +158,35 @@ _SENTENCE_WORD = re.compile(r"\b(?:I|my|when|through|demonstrated|seeking|proven
 _PROSE_WORD = re.compile(
     r"\b(?:I|my|when|through|demonstrated|seeking|proven|and|the|with|from|since|of)\b", re.I
 )
+
+
+def skills_section_lines(text: str) -> set[int]:
+    """0-based indexes (into text.splitlines()) of the lines that belong to a skills list: the heading
+    line and the items under it. A skill seen only on these lines is listed, not shown in use."""
+    out: set[int] = set()
+    active = inline = wraps = False
+    for index, raw in enumerate(text.splitlines()):
+        line = raw.strip()
+        if not line:
+            active = False
+            continue
+        heading = _SKILL_HEADING.fullmatch(line)
+        if heading:
+            active = True
+            content = heading.group(1)
+            inline = bool(content.strip())
+            wraps = content.rstrip().endswith((",", ";", "|"))
+            out.add(index)
+            continue
+        if _SECTION_HEADING.fullmatch(line) or not active or line.endswith((":", "：")):
+            active = False
+            continue
+        if inline and not wraps and not _BULLET.match(line):
+            active = False
+            continue
+        wraps = line.rstrip().endswith((",", ";", "|"))
+        out.add(index)
+    return out
 
 
 def _listed_skills(text: str) -> list[SkillEvidence]:

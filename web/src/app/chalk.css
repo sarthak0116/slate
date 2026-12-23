@@ -1,0 +1,15 @@
+/* Chalk, Slate's mascot and icon, drawn small with its feet (DESIGN.md, Chalk). The drawing's box ends at its feet, so it
+   stands on whatever its box is lined up with. */
+.chalk {
+  --board: #17302f; --chalk: #f3efe4; --coral: #ef9a8c; --sand: #e9d6b8; --wood: #c79d68; --wood-2: #a97f4c; --shade: rgb(20 20 20 / .14);
+  position: relative; z-index: 2; display: block; flex: none; width: 84px; height: auto; overflow: visible;
+}
+html:root[data-theme="dark"] .chalk { --board: #1f5552; --chalk: #f7f2e6; --coral: #f5a99b; --shade: rgb(0 0 0 / .35); }
+
+/* The icon beside the name. It blinks when the name is pointed at. */
+.nav__logo .chalk-mark { flex: none; width: 28px; height: 28px; }
+.chalk-mark__eye { transform-box: fill-box; transform-origin: center; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .nav__logo:hover .chalk-mark__eye { animation: mark-blink 420ms ease-in-out; }
+}
+@keyframes mark-blink { 40%, 60% { transform: scaleY(.1); } }
