@@ -28,6 +28,9 @@ export function ResumePlace() {
   const asksNew = params.get("new") === "1";
   // The version just read, here or on Home: it gets one reading pass and its summary types out. Later visits show it still.
   const [justRead, setJustRead] = useState<string | null>(params.get("read"));
+  useEffect(() => {
+    if (location.search.startsWith("?read=")) history.replaceState(null, "", location.pathname); // so that a reload does not read it again
+  }, []);
 
   if (pinned.state === "loading" || me.state !== "ready") return <ResumeSkeleton />;
   if (pinned.state === "error") return <Trouble onRetry={pinned.retry}>Slate can&apos;t load your resume right now.</Trouble>;
