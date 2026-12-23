@@ -453,6 +453,7 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .slab h1.h1--call { font-size: clamp(25px, 2.35vw, 36px); line-height: 1.12; letter-spacing: -.03em; text-wrap: pretty; }
 .call .call__you { --pad: 14px; grid-area: 1 / 2; align-self: start; display: grid; gap: 10px; margin: 0; padding-block: 14px 12px; }
 .call__you > :is(video, p) { width: 100%; height: clamp(180px, 38svh, 460px); border-radius: 4px; background: var(--sheet-ink); }
+@media (min-width: 981px) { .call:has(textarea) .call__you > :is(video, p) { height: clamp(140px, 26svh, 460px); } } /* or the bar covers the button under a typed answer */
 .call__you video { display: block; object-fit: cover; transform: scaleX(-1); }
 .call__you > p { display: grid; place-items: center; padding: 20px; font-size: 18px; text-align: center; color: var(--sheet); }
 .call__you figcaption { font-size: 15px; color: var(--sheet-2); }
@@ -651,6 +652,10 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   .pick__ways .pick__one:has(:checked) { box-shadow: inset 0 -4px 0 var(--wood), inset 0 0 0 6px var(--sand), inset 0 -12px 0 var(--sand); }
   .pick__ways svg.chk { width: 36px; height: 36px; }
   .iv__start .sl-btn { width: 100%; }
+  /* Two rows: how the call goes and its end, then the rest. */
+  .call__acts { display: contents; }
+  .call__now { order: -2; flex-basis: calc(100% - 130px); }
+  .call__acts .sl-btn--line { order: -1; }
   .paper { --pad: 24px; padding-block: 30px; }
   .paper, .roles__list, .iv__side { margin-inline: 0; }
   .roles__list, .iv__side { padding-inline: 8px; }
