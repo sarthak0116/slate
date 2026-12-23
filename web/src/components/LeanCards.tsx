@@ -38,7 +38,7 @@ const ITEMS: Item[] = [
   },
   {
     title: "Uploads no interview audio",
-    body: "Pace, pauses and filler words are measured in your browser. Only those numbers reach Slate.",
+    body: "Pace, pauses and filler words are measured in your browser. Slate gets those numbers and your words, never the sound.",
     still: 0.5,
     icon: (
       <div className="mini" aria-hidden="true">
@@ -137,7 +137,8 @@ export function LeanCards() {
     gsap.registerPlugin(ScrollTrigger);
     const el = row.current!;
     const mm = gsap.matchMedia(el);
-    mm.add("(min-width: 1024px)", () => {
+    // Three in a row only from 1280: below that the kit wraps the third card, and dealing it sideways ran off the page.
+    mm.add("(min-width: 1280px)", () => {
       const cards = gsap.utils.toArray<HTMLElement>(".lean");
       // The lean owns each card's transform, so the deal moves the separate `translate` and `rotate` (theme.css).
       const home = (card: HTMLElement) => card.offsetLeft - cards[1].offsetLeft;
@@ -147,7 +148,7 @@ export function LeanCards() {
         { "--deal-x": "0px", "--deal-turn": "0deg", ease: "power2.out", scrollTrigger: { trigger: el, start: "top 85%", end: "top 35%", scrub: 0.7, invalidateOnRefresh: true } },
       );
     });
-    mm.add("(max-width: 1023px)", () => {
+    mm.add("(max-width: 1279px)", () => {
       gsap.utils.toArray<HTMLElement>(".lean").slice(1).forEach((card) => {
         gsap.fromTo(card, { "--deal-y": "-72px" }, { "--deal-y": "0px", ease: "power2.out", scrollTrigger: { trigger: card, start: "top 100%", end: "top 65%", scrub: 0.7 } });
       });

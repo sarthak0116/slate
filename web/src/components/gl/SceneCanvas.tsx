@@ -129,12 +129,15 @@ export function SceneCanvas({
   still,
   product,
   onLive,
+  bleed,
   children,
 }: {
   label: string;
   still: Still;
   product?: boolean;
   onLive?: () => void;
+  /** How far the canvas reaches past the stage on each side, as a share of it, so nothing is cut at the stage's edge. */
+  bleed?: { x: number; y: number };
   children: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -168,6 +171,9 @@ export function SceneCanvas({
           frameloop={near && shown ? "always" : "never"}
           flat
           dpr={1.5}
+          // The stage may be tilted by the page while it scrolls in: measure its layout size, not its picture on screen.
+          resize={{ offsetSize: true }}
+          style={bleed && { position: "absolute", inset: `${-bleed.y * 100}% ${-bleed.x * 100}%`, width: "auto", height: "auto" }}
           gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
           camera={{ position: [0, 0, 8], fov: 30 }}
           fallback={null}

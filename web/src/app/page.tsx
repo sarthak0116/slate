@@ -1,10 +1,19 @@
-import { Nav } from "@/components/Nav";
-import { Hero } from "@/components/Hero";
-import { FitWindow } from "@/components/FitWindow";
-import { ScanSection } from "@/components/ScanSection";
-import { LensSection } from "@/components/LensSection";
-import { LeanCards } from "@/components/LeanCards";
-import { Closing } from "@/components/Closing";
+import type { Viewport } from "next";
+import { Aloud } from "@/components/landing/Aloud";
+import { Approve } from "@/components/landing/Approve";
+import { Close } from "@/components/landing/Close";
+import { Rail } from "@/components/landing/Rail";
+import { Story } from "@/components/landing/Story";
+import { Wont } from "@/components/landing/Wont";
+import "./landing.css";
+
+/** On a phone the browser's own bar takes the colour of the rail under it. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#e9d6b8" },
+    { media: "(prefers-color-scheme: dark)", color: "#bca27b" },
+  ],
+};
 
 const FAQ = [
   {
@@ -17,70 +26,44 @@ const FAQ = [
   },
   {
     q: "Which jobs can I compare against?",
-    a: "Any job description you paste in, plus a few example roles. Live job listings come later.",
+    a: "Real entry-level and intern listings in India, taken from company career pages, plus any job link or description you add.",
   },
   {
     q: "Does the app record my mock interview?",
-    a: "No audio leaves your browser. Slate measures pace, pauses and filler words on your device and sends only those numbers.",
+    a: "No. Slate measures pace, pauses and filler words on your device, and gets those numbers and your words as text. If your browser can only write down speech by sending it to its maker, Slate asks you first.",
   },
   {
     q: "Can I use the app today?",
-    a: "Not yet. Accounts are being connected now, and the sign-in screen says so until they work.",
+    a: "Yes, as a guest, with no sign-up. Approving a draft and mock interviews need an account, because Slate keeps those for you.",
   },
 ];
 
 export default function Home() {
   return (
-    <>
-      <Nav />
+    <div className="lp">
+      <Rail />
       <main id="top">
-        <Hero />
-
-        <section className="section" id="fit" aria-labelledby="fit-h">
-          <div className="wrap">
-            <div className="section-head">
-              <h2 id="fit-h">Compare your resume with any role</h2>
-              <p>Pick a role. Slate compares the skills it asks for with the ones your resume proves and names what is missing.</p>
-            </div>
-            <FitWindow />
-          </div>
-        </section>
-
-        <ScanSection />
-
-        <LensSection />
-
-
-        <section className="section ground-surface" id="promises" aria-labelledby="promises-h">
-          <div className="wrap">
-            <div className="section-head">
-              <h2 id="promises-h">Three things the app will not do</h2>
-              <p>Recruiters check what you claim. Slate checks it first, and leaves the sending to you.</p>
-            </div>
-            <LeanCards />
-          </div>
-        </section>
-
-        <section className="section" id="questions" aria-labelledby="questions-h">
-          {/* The heading holds the left five columns, the answers the right seven: the lens section's split. */}
-          <div className="wrap">
-            <div className="grid faq-split">
-              <div className="span-5 section-head">
-                <h2 id="questions-h">Questions before you upload</h2>
-              </div>
-              <div className="span-7 faq">
-                {FAQ.map((f) => (
-                  <div className="faq__item" key={f.q}>
-                    <h3>{f.q}</h3>
+        <div>
+          <Story />
+          <Approve />
+          <Aloud />
+          <Wont />
+          <section className="faq2" id="questions" aria-labelledby="questions-h">
+            <div className="ln-wrap faq2__in">
+              <h2 id="questions-h">Questions before you upload</h2>
+              <div>
+                {FAQ.map((f, i) => (
+                  <details key={f.q} name="faq" open={i === 0}>
+                    <summary>{f.q}<i aria-hidden="true" /></summary>
                     <p>{f.a}</p>
-                  </div>
+                  </details>
                 ))}
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
-      <Closing />
-    </>
+      <Close />
+    </div>
   );
 }

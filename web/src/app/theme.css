@@ -124,6 +124,40 @@ html:root[data-motion] .btn:not(:disabled):active { transform: scale(.97); }
 
 /* The hero is one entrance: it fades in on the first paint. */
 .hero__in { animation: fade-in var(--enter) var(--ease-out); }
+/* Its headline rises word by word, each out of its own line. The mask reaches past the line for the descenders. */
+.word { display: inline-block; overflow: clip; vertical-align: top; padding-bottom: .16em; margin-bottom: -.16em; }
+.word > span { display: inline-block; animation: word-rise 800ms cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 60ms) backwards; }
+@keyframes word-rise { from { transform: translateY(120%); } }
+@media (prefers-reduced-motion: reduce) { .word > span { animation: none; } }
+
+/* The lead says what each card in the scene does; the line under the words keeps time with the cards. */
+.job {
+  cursor: default; padding-bottom: 2px;
+  background: linear-gradient(var(--sl-proved), var(--sl-proved)) 0 100% / 0 2px no-repeat;
+  transition: background-size var(--m-out) var(--ease-in);
+}
+.job[data-on] { background-size: 100% 2px; transition: background-size 600ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .job, .job[data-on] { transition: none; background-size: 0 2px; } }
+
+/* ------------------------------------------------------------ the landing page's story (LandingMotion) */
+/* The thread along the bar. */
+.nav__read { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--sl-proved); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.rise { padding-bottom: .16em; margin-bottom: -.16em; }
+/* The voice along the foot of the interview section, behind its words. */
+#interview { position: relative; isolation: isolate; }
+.voice-horizon { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; width: 100%; height: min(26svh, 240px); color: var(--sl-proved); pointer-events: none; }
+@media (max-width: 1023px) { .voice-horizon { display: none; } }
+/* The name at the foot fills what the screen leaves it; its letters rise from behind its own line. */
+@media (min-width: 1024px) { .closing .close__word { font-size: clamp(96px, 88svh - 510px, min(22vw, 340px)); line-height: .94; } }
+.closing .close__word { clip-path: inset(-20% -5% 0 -5%); }
+.close__letter { will-change: transform; }
+/* A tall screen: the window and the promises take the room under them. */
+@media (min-width: 1024px) and (min-height: 820px) {
+  #fit .app__side, #fit .app__main { padding: var(--s-7); }
+  #fit .app__main { gap: var(--s-6); }
+  #fit .evidence li { padding-block: 14px; }
+  #promises .lean .panel { min-height: 250px; }
+}
 
 /* The phone menu grows out of its toggle and shrinks back into it. Its two parts (the words, then the buttons
    at the foot) scale about the same point, the toggle's centre, so they move as one sheet. The words keep the
@@ -196,10 +230,15 @@ html[data-theme="dark"] .closing > .light-field { --glow-base: #1f2725; --glow-r
 @media (min-width: 1024px) and (max-width: 1279px) { .nav__link[aria-current="true"]::after { left: var(--s-2); right: var(--s-2); } }
 @media (max-width: 1023px) { .nav.is-open .nav__link[aria-current="true"]::after { left: 0; right: auto; width: 24px; bottom: 10px; } }
 
+/* Under 1200px five words centred on the bar would run under the theme switch: they are centred in what the name and the
+   buttons leave instead. (.nav.nav--centre outranks the kit's own columns.) */
+@media (min-width: 1024px) and (max-width: 1199px) { .nav.nav--centre .nav__bar { grid-template-columns: auto minmax(0, 1fr) auto; } }
+
 /* ------------------------------------------------------------ hero stage */
 .hero--product .hero__stage { position: relative; }
 
-.scene-pause {
+/* Named with its stage so it outranks the press rule above, which would put it back in the flow. */
+.hero__stage > .scene-pause {
   position: absolute;
   right: 12px;
   bottom: 12px;
@@ -370,10 +409,18 @@ html[data-theme="dark"] .closing > .light-field { --glow-base: #1f2725; --glow-r
 .app { position: relative; }
 .app.frame > .fit-threads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .fit-threads path { fill: none; stroke: var(--sl-proved); stroke-width: 1.5; stroke-dasharray: 1; }
+.fit-threads .fit-light { stroke-width: 4; stroke-linecap: round; stroke-dasharray: .1 2; stroke-dashoffset: .1; }
+.fit-threads .fit-light:not([style]) { visibility: hidden; }
+
+/* The count is a wheel of digits that rolls to its number. */
+.reel { display: inline-block; height: 1em; overflow: clip; overflow-clip-margin: .06em; vertical-align: bottom; }
+.reel__wheel { display: grid; transform: translateY(calc(var(--n) * -1em)); transition: transform 400ms var(--ease-out); user-select: none; }
+.reel__wheel > span { height: 1em; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .reel__wheel { transition: none; } }
 
 /* A role change re-deals the result: the count, the reason and the chips fade in. */
 /* Only after the visitor picks a role ([data-dealt]), never on the way into view. */
-[data-dealt] :is(.fit-num, .fit-reason, .skill) { animation: fade-in var(--enter) var(--ease-out); }
+[data-dealt] :is(.fit-reason, .skill) { animation: fade-in var(--enter) var(--ease-out); }
 
 @media (max-width: 1023px) {
   .app { grid-template-columns: minmax(0, 1fr); }
@@ -660,8 +707,9 @@ main > section.scan { position: relative; padding: 0; }
   .auth-card { padding: var(--s-6) var(--s-5); }
 }
 
-/* The hero's view stays inside its stage: the canvas paints the page ground there, so it must not
-   reach up under the buttons (the kit lets a still render overhang by 7%). */
+/* The hero's stage keeps to its box (the kit lets a still render overhang by 7%). Its canvas is clear and reaches past
+   it, so a card in front is never cut; the words and buttons above stay on top and can be pressed. */
+.hero__head { position: relative; z-index: 1; }
 .hero--product .hero__stage > .stage3d, .hero--product .hero__stage > .stage3d[data-product] { position: absolute; inset: 0; }
 .stage3d canvas { display: block; }
 
@@ -699,7 +747,7 @@ html[data-theme="dark"] .scene-still--dark { display: block; }
    those two grow past the screen, instead of lying over the next section, and the scan holds its finished picture. */
 @media (max-width: 639px) {
   html:root .hero--product .hero__stage:has(> .stage3d) { min-height: 200px; }
-  .scene-pause { top: 0; right: 0; bottom: auto; }
+  .hero__stage > .scene-pause { top: 0; right: 0; bottom: auto; }
 }
 @media (min-width: 640px) and (max-height: 600px) {
   main > section.hero { height: auto; min-height: 100svh; }
@@ -1354,7 +1402,7 @@ html:root[data-theme="dark"] .req[data-mark="unproven"] .req__mark { background:
 @media (max-width: 639px) {
   .roleboard { padding: var(--s-6) var(--s-4) var(--s-5); }
   .roles__search { flex-direction: column; }
-  .roles__input--city { flex: none; }
+  .roles__input, .roles__input--city { flex: none; }
   .roles__sort { margin-left: 0; }
   .roles__grid { grid-template-columns: minmax(0, 1fr); }
   .gaps__btn { margin-left: 0; }
@@ -1433,8 +1481,8 @@ html:root[data-theme="dark"] .draft { --paper: #dfe3dc; }
 .note__label { display: flex; align-items: center; gap: var(--s-2); font-weight: 500; color: var(--muted); }
 summary.note__label { cursor: pointer; }
 .note__sub { color: var(--muted); }
-.note__quote { padding-left: var(--s-3); border-left: 2px solid var(--line-strong); }
-.note__quote--new { border-left-color: var(--action); }
+.note__quote { padding: var(--s-2) var(--s-3); border-radius: var(--r-sm); background: var(--surface); }
+.note__quote--new { background: color-mix(in oklab, var(--action) 12%, transparent); }
 .note__list { margin: 0; padding-left: var(--s-4); }
 .note__close { position: absolute; top: 8px; right: 10px; width: 32px; height: 32px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
 .note__close:hover { color: var(--ink); }
@@ -1459,6 +1507,158 @@ summary.note__label { cursor: pointer; }
   .draft { padding: var(--s-5) var(--s-4) 120px; }
   .draft__paper { padding: 28px 22px; }
   .drafts-list { padding: var(--s-5) var(--s-4) 120px; }
+}
+
+/* Home with a resume: the paper in the middle, each agent's result beside it, threads from the words it rests on. */
+.home__cols { position: relative; align-items: start; }
+.home__cols > .deskpaper { grid-column: 2; grid-row: 1; }
+.home__side { display: grid; gap: var(--s-4); align-content: start; }
+.home__side--left { grid-column: 1; grid-row: 1; }
+.home__side--right { grid-column: 3; grid-row: 1; }
+.agent {
+  position: relative; z-index: 1; display: grid; gap: var(--s-2); justify-items: start;
+  padding: 20px var(--s-5); border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--bg); color: var(--ink); text-decoration: none;
+}
+a.agent:hover, .agent[data-lit] { border-color: var(--line-strong); }
+a.agent:focus-visible { border-radius: var(--r-lg); }
+.agent__title { font: 500 var(--t-card, 18px)/1.3 var(--font-text); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.agent__body { font-size: var(--t-small); line-height: 1.5; color: var(--muted); }
+.agent .btn { margin-top: var(--s-2); }
+
+.deskpaper {
+  --paper: #f8fafc; --paper-ink: #141414; --paper-muted: #4a5068; --paper-proved: #0f5257;
+  position: relative; display: flex; flex-direction: column; gap: 3px; aspect-ratio: 3 / 4; min-width: 0; overflow: hidden;
+  padding: 36px 32px; border-radius: var(--r-sm); background: var(--paper); color: var(--paper-ink); text-decoration: none;
+  font-size: var(--t-label); line-height: 1.5;
+  box-shadow: 0 24px 48px -28px color-mix(in oklab, var(--ink) 45%, transparent);
+}
+html:root[data-theme="dark"] .deskpaper { --paper: #dfe3dc; }
+html:root[data-theme="dark"] .deskpaper { box-shadow: 0 24px 48px -28px #000; }
+.home__cols > .deskpaper.skel-paper { gap: 14px; }
+a.deskpaper:focus-visible { border-radius: var(--r-sm); }
+/* A long resume runs on under the edge of the sheet. */
+.deskpaper::after { content: ""; position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(transparent, var(--paper) 70%); }
+.deskpaper__label { position: absolute; top: 16px; right: 20px; color: var(--paper-muted); }
+.deskpaper__line { flex: none; overflow-wrap: anywhere; }
+.deskpaper__line--name { font: 400 var(--t-h3)/1.2 var(--font-display); letter-spacing: -.03em; }
+.deskpaper__line--heading { margin-top: var(--s-3); padding-bottom: 3px; border-bottom: 1px solid color-mix(in oklab, var(--paper-ink) 14%, transparent); font-weight: 500; color: var(--paper-muted); }
+.deskpaper__line--bullet { position: relative; padding-left: 12px; }
+.deskpaper__line--bullet::before { content: "•"; position: absolute; left: 0; color: var(--paper-muted); }
+.deskpaper mark { padding: 0 2px; border-radius: 3px; background: color-mix(in oklab, var(--paper-proved) 22%, transparent); color: inherit; }
+.deskpaper mark[data-off] { background: color-mix(in oklab, var(--paper-proved) 7%, transparent); }
+.home__threads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+/* On the paper the thread is the paper's teal; past its edge it is the theme's own. */
+.home__threads path { stroke: color-mix(in oklab, var(--sl-proved) 75%, #0f5257); }
+
+@media (max-width: 1179px) {
+  .home__cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-5); }
+  .home__cols > .deskpaper { grid-column: 1; grid-row: 1 / span 2; }
+  .home__side { grid-column: 2; grid-row: auto; }
+  .home__cols > .home__first { grid-column: 1 / -1; justify-self: center; width: min(380px, 100%); }
+}
+/* A phone: what waits first, the top of the sheet as a strip, then the other cards. */
+@media (max-width: 639px) {
+  .home__cols { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
+  .home__side { display: contents; }
+  .home__cols > :is(.deskpaper, .agent) { grid-column: 1; grid-row: auto; }
+  .home__cols > .deskpaper { order: 1; aspect-ratio: auto; height: 132px; padding: var(--s-5); }
+  .agent { order: 2; padding: var(--s-4) 20px; }
+  .agent[data-agent="waiting"] { order: 0; }
+  .agent .btn { width: 100%; }
+  .home__cols > .home__first { width: 100%; }
+}
+
+.ctx__none { color: inherit; text-decoration: none; }
+.ctx__none:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 639px) { .ctx__item { flex: 0 1 auto; } .ctx__item:last-child { flex: 1 1 0; } .ctx__item:last-child .ctx__list { left: auto; right: -12px; } }
+
+/* Interview: the question and the answer on the left, what has been answered on the right. */
+.iv { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 56px; align-items: start; padding: 40px var(--s-6) var(--s-7); }
+.iv__main { display: grid; gap: var(--s-5); justify-items: start; min-width: 0; }
+.iv__side { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
+.iv__blank { display: grid; place-items: center; min-height: 220px; padding: var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); text-align: center; font-size: var(--t-small); }
+.iv__blank p { max-width: 30ch; }
+.iv__set { display: grid; gap: var(--s-3); justify-items: start; min-width: 0; margin: 0; padding: 0; border: 0; }
+.iv__set legend, .iv__legend { padding: 0; font: 500 var(--t-small)/1.4 var(--font-text); letter-spacing: 0; color: var(--ink); }
+.iv__set legend { margin-bottom: var(--s-3); }
+.iv__set .t-small, .iv__spoken .t-small { max-width: 56ch; }
+.iv__mode { background: var(--bg); }
+.iv .btn:disabled { opacity: .5; cursor: not-allowed; }
+.iv__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); width: 100%; }
+.iv__ask, .iv__review { display: grid; gap: var(--s-4); justify-items: start; width: 100%; }
+.iv__topic { font-size: var(--t-small); color: var(--muted); }
+.iv__question { max-width: 34ch; font: 400 var(--t-h2)/1.12 var(--font-display); letter-spacing: -.03em; text-wrap: balance; }
+.iv :is(h1, h2):focus { outline: none; }
+.iv__form, .iv__spoken { display: grid; gap: var(--s-3); width: 100%; max-width: 720px; }
+.iv__form { margin-top: var(--s-2); }
+.iv__form .resume__text { min-height: 168px; font-size: 16px; }
+.iv__send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
+.iv__review > .btn { margin-top: var(--s-2); }
+.iv__review .t-lead { max-width: 52ch; }
+.iv__reasons, .iv__points { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; max-width: 62ch; }
+.iv__reasons li { display: flex; align-items: baseline; gap: var(--s-3); }
+.iv__points li { padding-bottom: var(--s-2); border-bottom: 1px solid var(--line); }
+.iv__points li:last-child { border-bottom: 0; }
+.iv__fix { display: grid; gap: var(--s-1); max-width: 62ch; padding: var(--s-4) var(--s-5); border-radius: var(--r-md); background: var(--bg); }
+.iv__average { font: 400 clamp(56px, 6vw, 88px)/1 var(--font-display); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.iv__average .muted { font: 400 var(--t-lead)/1.4 var(--font-text); letter-spacing: 0; }
+
+/* The score as five rising strokes. */
+.ticks { display: inline-flex; align-items: flex-end; gap: 6px; height: 40px; }
+.ticks i { width: 10px; height: calc(20% * var(--n)); border-radius: 999px; background: color-mix(in oklab, var(--ink) 14%, transparent); transform-origin: bottom; }
+.ticks i[data-on] { background: var(--ink); }
+
+.iv__delivery { display: grid; gap: var(--s-3); }
+.iv__nums { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); margin: 0; }
+.iv__nums div { display: grid; gap: 2px; }
+.iv__nums dt { font-size: var(--t-label); color: var(--muted); }
+.iv__nums dd { margin: 0; font: 400 26px/1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+.turns { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.turn { border-bottom: 1px solid var(--line); font-size: var(--t-small); }
+.turn summary { display: flex; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) 0; cursor: pointer; list-style: none; }
+.turn summary::-webkit-details-marker { display: none; }
+.turn__q { font-weight: 500; }
+.turn:not([open]) .turn__q { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.turn__score { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.turn > :not(summary) { padding-bottom: var(--s-3); }
+.turn__a { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The voice on paper: strokes for speech, dots for silence. Paper stays paper in both themes. */
+.voice, .mic { --paper: #f8fafc; background: var(--paper); color: #141414; }
+html:root[data-theme="dark"] :is(.voice, .mic) { --paper: #dfe3dc; }
+.voice { display: grid; gap: var(--s-4); padding: var(--s-5); border-radius: var(--r-sm); box-shadow: 0 18px 40px -28px color-mix(in oklab, #141414 45%, transparent); }
+.voice .muted, .mic .muted { color: #4a5068; }
+.trace { display: block; width: 100%; height: 88px; color: #0f5257; }
+.voice__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
+.voice__clock { font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+/* Paper is light in both themes, so its buttons keep the light theme's colours. */
+html:root[data-motion] :is(.voice, .mic) .btn--primary, html:root[data-motion] :is(.voice, .mic) .btn--primary:hover { background: #0f5257; color: #fff; }
+html:root[data-motion] .voice .btn--secondary, html:root[data-motion] .voice .btn--secondary:hover { background: transparent; color: #141414; border-color: rgb(20 20 20 / .24); }
+.iv__heard { min-height: 6em; font-size: var(--t-lead); line-height: 1.5; }
+.iv__allow { display: grid; grid-template-columns: 20px 1fr; gap: var(--s-3); max-width: 60ch; font-size: var(--t-small); color: var(--muted); cursor: pointer; }
+.iv__allow input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--action); }
+.linkish { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.mic { display: grid; gap: var(--s-4); align-content: start; padding: 40px 44px; border-radius: var(--r-lg); box-shadow: 0 24px 48px -28px color-mix(in oklab, var(--ink) 45%, transparent); }
+.mic__label { font-size: var(--t-small); font-weight: 500; color: #4a5068; }
+.mic__q { max-width: 26ch; font: 400 var(--t-h3)/1.2 var(--font-display); letter-spacing: -.03em; text-wrap: balance; }
+.mic .trace { height: 120px; }
+.mic__result { min-height: 3em; font-size: var(--t-small); line-height: 1.5; color: #4a5068; max-width: 60ch; }
+.mic__result b { color: #141414; font-weight: 500; }
+.voice-grid .muted { color: var(--ink); } /* on the light, not on a card */
+.iv .mic { padding: var(--s-6); border-radius: var(--r-sm); }
+.iv .mic .trace { height: 88px; }
+
+@media (max-width: 1023px) {
+  .iv { grid-template-columns: minmax(0, 1fr); gap: var(--s-6); }
+}
+@media (max-width: 639px) {
+  .iv { padding: var(--s-6) var(--s-4) var(--s-5); }
+  .mic { padding: var(--s-5); }
+  .voice { padding: var(--s-4); }
+  .iv__main > .btn, .mic .btn, .iv__review > .btn { width: 100%; }
 }
 
 /* Save as PDF prints the plain page and nothing else. */

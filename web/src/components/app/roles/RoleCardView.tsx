@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAim } from "@/lib/aim";
 import { ApiError } from "@/lib/api";
+import { matchMood } from "@/lib/chalk";
 import { growIn, lessMotion } from "@/lib/grow";
 import { seenLabel, shownScore, type MilestoneDto, type RoleCard } from "@/lib/roles";
 import { getTarget, reviseTarget, roadmap, targetFromLink } from "@/lib/useRoles";
+import { Chalk } from "../../Chalk";
 import { FitCheckView } from "./FitCheckView";
 import { JobForm } from "./PasteTile";
 import { Milestones } from "./PlanSheet";
@@ -120,6 +123,8 @@ export function OpenCard({
     }
   };
 
+  const { aim, setAim } = useAim();
+  const aimed = aim?.kind === card.kind && aim.id === card.id;
   const score = shownScore(card);
   return (
     <article
@@ -147,6 +152,7 @@ export function OpenCard({
             <small>%</small>
           </span>
         )}
+        <Chalk mood={checking === "busy" ? "reading" : resumeId ? matchMood(card.matched.length, card.missing.length) : "waiting"} />
       </div>
 
       {editing ? (
@@ -183,6 +189,11 @@ export function OpenCard({
         {card.kind === "listing" && card.url && resumeId && (
           <button type="button" className="btn btn--primary btn--sm" onClick={checkChances} disabled={checking === "busy"}>
             {checking === "busy" ? "Reading the posting…" : "Check my chances"}
+          </button>
+        )}
+        {!editing && (
+          <button type="button" className="btn btn--secondary btn--sm" aria-pressed={aimed} onClick={() => setAim(aimed ? null : card)}>
+            {aimed ? "Aiming at this role ✓" : "Aim at this role"}
           </button>
         )}
         {resumeId && !editing && (

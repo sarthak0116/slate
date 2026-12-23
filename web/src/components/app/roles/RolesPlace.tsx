@@ -16,6 +16,7 @@ import {
   type Sort,
 } from "@/lib/roles";
 import { roadmap, useRoles } from "@/lib/useRoles";
+import { Chalk } from "../../Chalk";
 import { GapStrip } from "./GapStrip";
 import { PasteTile } from "./PasteTile";
 import { PlanSheet } from "./PlanSheet";
@@ -92,6 +93,7 @@ export function RolesPlace() {
   if (roles.state === "error") {
     return (
       <div className="desk__state" role="alert">
+        <Chalk mood="missing" />
         <p>Can&apos;t load roles right now.</p>
         <button type="button" className="btn btn--secondary" onClick={roles.retry}>
           Try again
@@ -139,7 +141,8 @@ export function RolesPlace() {
 
   return (
     <div className="roleboard">
-      <header className="roles__head">
+      <header className="roles__head perch">
+        <div>
         <h1 className="t-h2">Roles</h1>
         <p className="muted">
           {listingCount} entry-level and intern {listingCount === 1 ? "role" : "roles"} in India
@@ -150,6 +153,9 @@ export function RolesPlace() {
             <Link href="/app/resume">Add your resume</Link> to see how well you fit each role.
           </p>
         )}
+        </div>
+        {/* While a card is open, Chalk is in it. */}
+        {!openId && <Chalk mood={inView.length === 0 ? "missing" : "idle"} />}
       </header>
 
       <div className="roles__search" role="search">

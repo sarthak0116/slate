@@ -14,10 +14,11 @@ function load(src: string) {
   });
 }
 
-/** The taste-skill kit's behaviour (nav sheet, hover layer, card loops). It edits the
- *  DOM React rendered (classes, attributes, pause buttons), so it may only start once hydration is
- *  done: an effect runs after the hydrated tree commits. system.js first, then motion.js, as the kit
- *  requires. Once per document, also under Strict Mode's second effect run. */
+/** The taste-skill kit's behaviour (nav sheet, hover layer, card loops). It edits the DOM React rendered (classes,
+ *  attributes, pause buttons), so it may only start once that DOM is hydrated. Each page renders it beside its own
+ *  content for that reason: from the root layout it started before the page inside had hydrated, and React threw the
+ *  page away and drew it again. system.js first, then motion.js, as the kit requires. Once per document, also under
+ *  Strict Mode's second effect run. */
 export function KitScripts() {
   useEffect(() => {
     if (started) return;

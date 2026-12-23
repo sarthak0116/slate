@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
+import { useChalkMood, type Mood } from "@/lib/chalk";
 import { VERDICT_LABEL, VERDICT_ORDER, type FitCheckDto, type Mark } from "@/lib/roles";
 import { checkFit } from "@/lib/useRoles";
 
@@ -13,6 +14,8 @@ const MARK: Record<Mark, { sign: string; label: string }> = {
 };
 
 const FIX_KIND = { resume_fix: "resume fix", learn: "learn", apply: "apply" } as const;
+
+const SHOWS: Record<FitCheckDto["verdict"], Mood> = { strong_fit: "backed", worth_applying: "backed", stretch: "idle", not_yet: "missing", unclear: "waiting" };
 
 type Loaded = { key: string; fit: FitCheckDto } | { key: string; error: string };
 
@@ -31,6 +34,8 @@ export function FitCheckView({ token, targetId, resumeId }: { token: string; tar
       live = false;
     };
   }, [token, targetId, resumeId, key]);
+
+  useChalkMood(!loaded || loaded.key !== key ? "reading" : "fit" in loaded ? SHOWS[loaded.fit.verdict] : "missing");
 
   if (!loaded || loaded.key !== key) {
     return (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TopBar } from "@/components/app/TopBar";
 import { AuthCard } from "@/components/AuthCard";
+import { KitScripts } from "@/components/KitScripts";
 import { LightField } from "@/components/LightField";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function SignIn() {
           <AuthCard />
         </Suspense>
       </main>
+      <KitScripts />
     </>
   );
 }

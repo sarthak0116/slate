@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChalkMark } from "../Chalk";
 import { ThemeSwitch } from "../ThemeSwitch";
 import { AccountMenu } from "./AccountMenu";
 
@@ -10,7 +11,7 @@ export function TopBar({ account = true }: { account?: boolean }) {
       <div className="wrap bar__in">
         <a className="skip-link" href="#place">Skip to content</a>
         <Link className="nav__logo" translate="no" href="/app">
-          <span className="mark" data-mark="dots" aria-hidden="true" />
+          <ChalkMark />
           Slate
         </Link>
         <div className="bar__actions">

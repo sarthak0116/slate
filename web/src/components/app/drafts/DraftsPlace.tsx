@@ -8,6 +8,7 @@ import { latestVersions, STATUS_LABEL, type DraftDto } from "@/lib/drafts";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import { shortDate } from "../ContextBar";
+import { Chalk } from "../../Chalk";
 import { DraftEditor } from "./DraftEditor";
 
 /** The Drafts place: a new draft (`?job=` or `?target=`), one draft (`?id=`), or the list of drafts. */
@@ -23,6 +24,7 @@ export function DraftsPlace() {
   if (pinned.state === "error") {
     return (
       <div className="desk__state" role="alert">
+        <Chalk mood="missing" />
         <p>Slate can&apos;t load your resumes right now.</p>
         <button type="button" className="btn btn--secondary" onClick={pinned.retry}>
           Try again
@@ -93,6 +95,7 @@ function StartDraft({
   if (failed) {
     return (
       <div className="desk__state" role="alert">
+        <Chalk mood="missing" />
         <p>{failed}</p>
         <div className="btn-row">
           <Link className="btn btn--secondary" href="/app/roles">
@@ -107,6 +110,7 @@ function StartDraft({
   }
   return (
     <div className="desk__state" role="status">
+      <Chalk mood="reading" className="chalk--lg" />
       <p className="status">
         <i className="dot dot--ink" aria-hidden="true" />
         Rearranging your resume for this job…
@@ -134,6 +138,7 @@ function DraftList({ token }: { token: string }) {
   if (drafts === "failed") {
     return (
       <div className="desk__state" role="alert">
+        <Chalk mood="missing" />
         <p>Slate can&apos;t load your drafts right now.</p>
         <button
           type="button"
@@ -161,12 +166,16 @@ function DraftList({ token }: { token: string }) {
             Go to Roles
           </Link>
         </div>
+        <Chalk mood="idle" className="chalk--lg" />
       </div>
     );
   }
   return (
     <div className="drafts-list">
-      <h1 className="t-h2">Drafts</h1>
+      <div className="perch">
+        <h1 className="t-h2">Drafts</h1>
+        <Chalk mood={drafts.every((d) => d.status === "approved") ? "backed" : "idle"} />
+      </div>
       <ul className="drafts-list__rows">
         {drafts.map((d) => (
           <li key={d.id}>
@@ -197,6 +206,7 @@ function NeedsResume() {
           Add your resume
         </Link>
       </div>
+      <Chalk mood="waiting" className="chalk--lg" />
     </div>
   );
 }

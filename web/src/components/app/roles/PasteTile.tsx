@@ -6,6 +6,7 @@ import { growIn, shrinkOut } from "@/lib/grow";
 import { looksLikeLink } from "@/lib/roles";
 import { sourceLines } from "@/lib/resume";
 import { createTarget, targetFromLink, type TargetBody } from "@/lib/useRoles";
+import { useChalkMood } from "@/lib/chalk";
 import { Scanner } from "../resume/Scanner";
 
 const SCAN_MS = 1600;
@@ -20,6 +21,7 @@ export function PasteTile({ token, onAdded }: { token: string; onAdded: (targetI
   const [organization, setOrganization] = useState("");
   const [saving, setSaving] = useState(false);
   const isLink = looksLikeLink(input);
+  useChalkMood(reading || saving ? "reading" : error ? "missing" : null);
   const form = useRef<HTMLFormElement>(null);
   const tile = useRef<DOMRect>(null); // where the closed tile was: the form grows out of it
   useLayoutEffect(() => {

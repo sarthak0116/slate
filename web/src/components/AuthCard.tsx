@@ -4,6 +4,7 @@ import { useReducer, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/authErrors";
+import { Chalk } from "./Chalk";
 import { EMAIL_CODE_LENGTH, emailSignInReducer, initialEmailSignIn } from "@/lib/emailSignIn";
 
 const codeLabel = `${EMAIL_CODE_LENGTH}-digit code`;
@@ -106,6 +107,7 @@ export function AuthCard() {
   return (
     <div className="auth__col">
       <div className="auth-card">
+        <Chalk mood={busy ? "reading" : status || Object.keys(errors).length > 0 ? "missing" : entry.step === "code" ? "waiting" : "idle"} className="chalk--on" />
         <div className="stack-4">
           <h1>Sign in to Slate</h1>
           <p className="muted">No passwords. We email you a {codeLabel}.</p>

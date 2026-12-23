@@ -10,6 +10,20 @@ const SOURCES = FOUND.map((s) => ({
   line: RESUME_LINES.find((l) => l.skills?.includes(s))!.text,
 }));
 
+/** A count that rolls to its number like a counter's wheel. */
+function Reel({ n }: { n: number }) {
+  return (
+    <span className="reel">
+      <span className="sr-only">{n}</span>
+      <span className="reel__wheel" aria-hidden="true" style={{ "--n": n } as React.CSSProperties}>
+        {[0, 1, 2, 3, 4, 5].map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 /** The product at work: one resume, one role, the skill split and the sentence that explains it. */
 export function FitWindow() {
   const [role, setRole] = useState<RoleId>("da");
@@ -43,7 +57,7 @@ export function FitWindow() {
         />
         <div>
           <p className="fit-figure">
-            <span className="fit-num" key={`${role}-${fit.have.length}`}>{fit.have.length}</span> of {fit.role.skills.length} skills
+            <Reel n={fit.have.length} /> of {fit.role.skills.length} skills
           </p>
         </div>
         <div className="fit-bar" style={{ "--fill": fit.have.length / fit.role.skills.length } as React.CSSProperties}>
@@ -60,7 +74,7 @@ export function FitWindow() {
           ))}
         </ul>
       </div>
-      <FitThreads role={role} skills={fit.have} />
+      <FitThreads role={role} skills={fit.have} picked={dealt} />
     </div>
   );
 }

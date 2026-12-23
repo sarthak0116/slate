@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
+import { Chalk } from "../../Chalk";
 import { shownName } from "./SkillChips";
 import {
   emptyReview,
@@ -71,10 +72,15 @@ export function Review({
 
   return (
     <div className="resume__side">
-      <h1 className="t-h2">Review skills</h1>
-      <p className="muted">
-        Changes save as v{next}. v{resume.version} stays as it was.
-      </p>
+      <div className="perch">
+        <div>
+          <h1 className="t-h2">Review skills</h1>
+          <p className="muted">
+            Changes save as v{next}. v{resume.version} stays as it was.
+          </p>
+        </div>
+        <Chalk mood={error ? "missing" : saving ? "reading" : "idle"} />
+      </div>
 
       <section className="chips" aria-labelledby="review-found-h">
         <h2 id="review-found-h" className="chips__h">

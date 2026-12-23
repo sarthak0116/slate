@@ -1,3 +1,4 @@
+import { Chalk, ChalkMark } from "./Chalk";
 import { LightField } from "./LightField";
 
 /** footer.closing: close-word (dealt) over footer-statement (dealt) on the lit ground. */
@@ -20,13 +21,16 @@ export function Closing() {
               </svg>
             </a>
           </div>
-          <p className="close__word" aria-hidden="true" translate="no">Slate</p>
+          <div className="closing__name">
+            <p className="close__word" aria-hidden="true" translate="no">Slate</p>
+            <Chalk mood="idle" roams={false} />
+          </div>
         </div>
         <div className="closing__links">
           <div className="grid">
             <div className="span-4 stack-4">
               <a className="nav__logo" translate="no" href="#top">
-                <span className="mark" data-mark="dots" aria-hidden="true" />
+                <ChalkMark />
                 Slate
               </a>
               <p className="footer__lede">Placement prep that only claims what your resume proves.</p>
@@ -36,6 +40,7 @@ export function Closing() {
               <ul>
                 <li><a href="#fit">Fit</a></li>
                 <li><a href="#skills">Skills</a></li>
+                <li><a href="#interview">Interview</a></li>
               </ul>
             </div>
             <div className="span-2 footer__col">

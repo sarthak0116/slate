@@ -4,7 +4,10 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { authMessage } from "@/lib/authErrors";
 import { useGrow } from "@/lib/grow";
 import { useMe } from "@/lib/me";
+import { forgetAims } from "@/lib/aim";
 import { createBrowserSupabase } from "@/lib/supabase/client";
+import { actorFor, STYLES, useChalkStyle, type Mood, type Style } from "@/lib/chalk";
+import { ChalkFigure } from "../Chalk";
 import { ThemeSwitch } from "../ThemeSwitch";
 
 type MenuState = {
@@ -113,26 +116,93 @@ export function AccountMenu() {
         {!mounted ? null : upgrading && guest ? (
           <Upgrade onBack={() => setUpgrading(false)} />
         ) : (
-          <>
-            <div className="menu__who">
-              <p className="menu__name">{name}</p>
-              <p className="menu__id">ID {me.me.id}</p>
-            </div>
-            {guest && (
-              <button type="button" className="menu__row" onClick={() => setUpgrading(true)}>
-                Create an account
-              </button>
-            )}
-            <div className="menu__row menu__theme">
-              Theme
-              <ThemeSwitch />
-            </div>
-            <button type="button" className="menu__row" onClick={signOut}>
-              Sign out
-            </button>
-          </>
+          <Rows name={name} id={me.me.id} onUpgrade={guest ? () => setUpgrading(true) : undefined} />
         )}
       </section>
+    </div>
+  );
+}
+
+/** The menu's first view, and Settings behind it. It opens on the rows every time, as this goes with the panel. */
+function Rows({ name, id, onUpgrade }: { name: string; id: string; onUpgrade?: () => void }) {
+  const [settings, setSettings] = useState(false);
+  if (settings) return <Settings onBack={() => setSettings(false)} />;
+  return (
+    <>
+      <div className="menu__who">
+        <p className="menu__name">{name}</p>
+        <p className="menu__id">ID {id}</p>
+      </div>
+      {onUpgrade && (
+        <button type="button" className="menu__row" onClick={onUpgrade}>
+          Create an account
+        </button>
+      )}
+      <button type="button" className="menu__row" onClick={() => setSettings(true)}>
+        Settings
+      </button>
+      <div className="menu__row menu__theme">
+        Theme
+        <ThemeSwitch />
+      </div>
+      <button type="button" className="menu__row" onClick={signOut}>
+        Sign out
+      </button>
+    </>
+  );
+}
+
+const AUDITION: Mood[] = ["backed", "missing", "idle"];
+
+/** How Chalk behaves, each style acted out: the one picked or pointed at plays a tick, a miss, then stands still. */
+function Settings({ onBack }: { onBack: () => void }) {
+  const [style, setStyle] = useChalkStyle();
+  const [pointed, setPointed] = useState<Style | null>(null);
+  const [step, setStep] = useState(0);
+  const acting = pointed ?? style;
+  const audition = (next: Style | null) => {
+    setPointed(next);
+    if ((next ?? style) !== acting) setStep(0);
+  };
+  useEffect(() => {
+    if (step === AUDITION.length - 1) return;
+    const timer = setTimeout(() => setStep(step + 1), 1900);
+    return () => clearTimeout(timer);
+  }, [step, acting]);
+
+  return (
+    <div className="menu__settings">
+      <h2 className="menu__title">Settings</h2>
+      <fieldset className="styles">
+        <legend>How Chalk behaves</legend>
+        {STYLES.map((s) => {
+          const mood = s.id === acting ? AUDITION[step] : "idle";
+          return (
+            <label key={s.id} className="styles__row" onPointerEnter={() => audition(s.id)} onPointerLeave={() => audition(null)}>
+              <input
+                type="radio"
+                name="chalk-style"
+                className="sr-only"
+                value={s.id}
+                checked={s.id === style}
+                autoFocus={s.id === style}
+                onChange={() => {
+                  setStyle(s.id);
+                  setStep(0);
+                }}
+              />
+              <ChalkFigure actor={actorFor(s.id, mood)} mood={mood} still={s.id !== acting} />
+              <span>
+                <span className="styles__name">{s.name}</span>
+                <span className="styles__line">{s.line}</span>
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+      <button type="button" className="btn btn--secondary" onClick={onBack}>
+        Back
+      </button>
     </div>
   );
 }
@@ -143,6 +213,7 @@ async function signOut() {
   // A failed global sign-out (network, 5xx) returns an error and keeps the session: end it in this browser anyway.
   const { error } = await auth.signOut();
   if (error) await auth.signOut({ scope: "local" });
+  forgetAims();
   window.location.assign(window.location.origin); // not router.push: a full load is the point
 }
 

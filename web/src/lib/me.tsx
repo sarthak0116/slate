@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { Chalk } from "@/components/Chalk";
 import { ApiError, apiFetch } from "./api";
 import { createBrowserSupabase } from "./supabase/client";
 
@@ -94,6 +95,7 @@ export function MeGate({ children }: { children: React.ReactNode }) {
     <>
       {me.state === "error" && (
         <div className="desk__state" role="alert">
+          <Chalk mood="missing" />
           <p>Slate can&apos;t reach its server right now.</p>
           <button type="button" className="btn btn--secondary" onClick={me.retry}>
             Try again

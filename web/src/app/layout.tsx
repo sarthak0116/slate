@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Funnel_Display, Funnel_Sans } from "next/font/google";
-import { KitScripts } from "@/components/KitScripts";
 import "./theme.css";
+import "./chalk.css";
 
 const display = Funnel_Display({ variable: "--font-funnel-display", subsets: ["latin"] });
 const text = Funnel_Sans({ variable: "--font-funnel-sans", subsets: ["latin"] });
@@ -56,8 +56,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         {children}
-        {/* taste-skill kit behaviour (nav sheet, hover layer). It edits the DOM, so it starts after hydration. */}
-        <KitScripts />
       </body>
     </html>
   );

@@ -47,7 +47,7 @@ export function LightField({ page = false, paused = false, strength = 1 }: { pag
     const at = gl.getAttribLocation(prog, "p");
     gl.enableVertexAttribArray(at);
     gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-    const u = Object.fromEntries([...UNIFORMS, "dpr"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+    const u = Object.fromEntries([...UNIFORMS, "dpr", "beat"].map((n) => [n, gl.getUniformLocation(prog, n)]));
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const dpr = Math.min(1.5, window.devicePixelRatio);
@@ -56,17 +56,20 @@ export function LightField({ page = false, paused = false, strength = 1 }: { pag
     let before = 0;
     let visible = true;
     let heroFill = 0.62;
+    let stir = 0; // what the visitor stirs up, by scrolling or speaking (0-1)
+    let scrolledTo = window.scrollY;
 
     const draw = () => {
       if (page) {
         // Full behind the hero, quiet by the time the next section is in view.
         const gone = Math.min(1, window.scrollY / (l.h * 0.8));
-        l.strength = strength * (1 + (READING - 1) * gone);
-        l.fill = heroFill + (0.62 - heroFill) * gone;
+        l.strength = strength * Math.min(1, 1 + (READING - 1) * gone + stir * 0.45); // never past the hero's, where the words were checked
+        l.fill = heroFill + (0.62 - heroFill) * gone + stir * 0.12;
       }
       gl.uniform1f(u.dpr, dpr);
       gl.uniform2f(u.size, l.w, l.h);
       gl.uniform2f(u.pointer, l.x, l.y);
+      gl.uniform3f(u.beat, l.beat.x, l.beat.y, l.beat.age);
       for (const n of ["t", "fill", "strength"] as const) gl.uniform1f(u[n], l[n]);
       for (const n of ["base", "rim", "core", "lit", "ink"] as const) gl.uniform3f(u[n], ...l[n]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -76,11 +79,16 @@ export function LightField({ page = false, paused = false, strength = 1 }: { pag
       const dt = Math.min(0.05, (now - (before || now)) / 1000);
       before = now;
       if (!stopped.current) {
-        l.t += dt;
-        // It follows the pointer softly, and wanders by itself when there is none (a phone, or an idle mouse).
+        const speed = dt ? Math.abs(window.scrollY - scrolledTo) / dt / 3500 : 0;
+        scrolledTo = window.scrollY;
+        const to = Math.min(1, Math.max(speed, l.voice));
+        stir += (to - stir) * (1 - Math.exp(-dt * (to > stir ? 7 : 1.8)));
+        l.t += dt * (1 + stir * 2.5);
+        l.beat.age += dt;
+        // It follows the pointer softly. With none (a phone, or an idle mouse) it goes to the card at work, or wanders.
         const idle = now - pointer.last > 2500;
-        const x = idle ? l.w * (0.5 + 0.34 * Math.cos(l.t * 0.32)) : pointer.x;
-        const y = idle ? l.h * (0.45 + 0.26 * Math.sin(l.t * 0.47)) : pointer.y;
+        const x = idle ? (l.focus?.x ?? l.w * (0.5 + 0.34 * Math.cos(l.t * 0.32))) : pointer.x;
+        const y = idle ? (l.focus?.y ?? l.h * (0.45 + 0.26 * Math.sin(l.t * 0.47))) : pointer.y;
         const k = 1 - Math.exp(-dt * (idle ? 1.2 : 5));
         l.x += (x - l.x) * k;
         l.y += (y - l.y) * k;

@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { claims, matching, nextSkill, practice, readAim, waiting, type Aim } from "@/lib/desk";
+import type { DraftDto } from "@/lib/drafts";
+import type { RoleCard } from "@/lib/roles";
+
+const role = (id: string, matched: string[], missing: string[]): RoleCard => ({
+  kind: "listing", id, title: `Role ${id}`, company: "Acme", location: "", level: "intern",
+  matchScore: matched.length / (matched.length + missing.length || 1), matched, missing, reason: null,
+  sourceName: "", freshness: "active", postedAt: null, deadline: null, url: null, label: null,
+});
+const draft = (over: Partial<DraftDto>) =>
+  ({ id: "d1", jobId: "a", targetId: null, status: "draft", violations: [], forTitle: "Role a", focusSkills: ["sql"], ...over }) as DraftDto;
+const AIM: Aim = { kind: "listing", id: "a", title: "Role a", company: "Acme" };
+const CARDS = [role("a", ["sql"], ["excel", "tableau"]), role("b", ["sql", "python"], ["tableau"])];
+
+describe("waiting: one next step at a time", () => {
+  it("goes role, draft, approval, practice", () => {
+    expect(waiting(null, [], false).href).toBe("/app/roles");
+    expect(waiting(AIM, [], false).href).toBe("/app/drafts?job=a");
+    expect(waiting(AIM, [draft({})], false).title).toMatch(/^Approve/);
+    expect(waiting(AIM, [draft({ status: "approved" })], false).href).toBe("/app/interview");
+  });
+  it("never asks a guest to approve", () => expect(waiting(AIM, [draft({})], true).title).toMatch(/^Read/));
+  it("ignores a draft made for another role", () =>
+    expect(waiting(AIM, [draft({ jobId: "b" })], false).action).toBe("Make the draft"));
+});
+
+describe("cards", () => {
+  it("shows the aimed role, or the best fit without one", () => {
+    expect(matching(CARDS, AIM)!.title).toBe("Role a: 1 of 3");
+    expect(matching(CARDS, null)!.title).toBe("Role b: 2 of 3");
+  });
+  it("shows no match card when no role can be compared", () => {
+    expect(matching([role("z", [], [])], null)).toBeNull();
+    expect(matching([], AIM)).toBeNull();
+  });
+  it("names the aimed role's most wanted gap, else the most wanted of all", () => {
+    expect(nextSkill(CARDS, AIM)!.title).toBe("Learn tableau next");
+    expect(nextSkill(CARDS, AIM)!.body).toContain("2 of 2");
+    expect(nextSkill([role("a", ["sql"], [])], AIM)).toBeNull();
+  });
+  it("counts stopped lines, and has no card without a draft or a scored session", () => {
+    expect(claims([draft({ violations: [{ code: "x", line: "", detail: "" }] })])!.title).toBe("1 line stopped");
+    expect(claims([])).toBeNull();
+    expect(practice([])).toBeNull();
+  });
+});
+
+it("reads back only a well-formed aim", () => {
+  expect(readAim(JSON.stringify(AIM))).toEqual(AIM);
+  for (const bad of [null, "{", "3", '{"kind":"x","id":"a","title":"t","company":"c"}', '{"kind":"listing","id":1}']) expect(readAim(bad)).toBeNull();
+});

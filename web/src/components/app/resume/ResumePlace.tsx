@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { startTransition, useEffect, useState, ViewTransition } from "react";
+import type { Mood } from "@/lib/chalk";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import { nextVersion, revealOrder, sourceLines, type Resume, type ResumeListItem } from "@/lib/resume";
+import { Chalk } from "../../Chalk";
 import { shortDate } from "../ContextBar";
 import { NewResume } from "./NewResume";
 import { Paper } from "./Paper";
@@ -120,6 +122,9 @@ function ResumeView({
   const lineSet = (items: { line: number | null }[]) =>
     new Set(items.flatMap((s) => (s.line !== null && s.line < lines.length ? [s.line] : [])));
   const pick = [...resume.skills, ...resume.uncertainSkills].find((s) => s.skill === selected);
+  // Chalk reads along, then shows whether the skill picked is backed by a line.
+  const uncertain = resume.uncertainSkills.some((s) => s.skill === selected);
+  const mood: Mood = !reveal.done ? "reading" : pick ? (uncertain ? "missing" : "backed") : fresh && resume.skills.length > 0 ? "backed" : "idle";
   // During the reading pass a skill shows once the scan reaches its line (skills with no line at the end).
   const shown = reveal.done
     ? undefined
@@ -149,11 +154,16 @@ function ResumeView({
         />
       ) : (
         <div className={fresh ? "resume__side resume__side--arrive" : "resume__side"}>
-          <h1 className="t-h2">{resume.name ?? "Your resume"}</h1>
-          <p className="muted">
-            v{resume.version} · {resume.skills.length} {resume.skills.length === 1 ? "skill" : "skills"} ·{" "}
-            {shortDate(resume.createdAt)}
-          </p>
+          <div className="perch">
+            <div>
+              <h1 className="t-h2">{resume.name ?? "Your resume"}</h1>
+              <p className="muted">
+                v{resume.version} · {resume.skills.length} {resume.skills.length === 1 ? "skill" : "skills"} ·{" "}
+                {shortDate(resume.createdAt)}
+              </p>
+            </div>
+            <Chalk mood={mood} />
+          </div>
           <Verdict resume={resume} reading={!reveal.done} type={fresh} />
           <SkillChips resume={resume} lines={lines} shown={shown} selected={selected} onSelect={(s) => setSelected(s === selected ? null : s)} />
           <History resume={resume} />
@@ -174,6 +184,7 @@ function ResumeView({
 function Retry({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="desk__state" role="alert">
+      <Chalk mood="missing" />
       <p>Slate can&apos;t load your resume right now.</p>
       <button type="button" className="btn btn--secondary" onClick={onRetry}>
         Try again

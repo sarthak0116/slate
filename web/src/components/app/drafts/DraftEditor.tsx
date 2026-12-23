@@ -13,7 +13,9 @@ import {
   type DraftDto,
   type RewordingDto,
 } from "@/lib/drafts";
+import type { Mood } from "@/lib/chalk";
 import type { Resume } from "@/lib/resume";
+import { Chalk } from "../../Chalk";
 import { AccountOnly } from "../AccountOnly";
 
 type Suggestion = { line: string; state: "busy" } | { line: string; state: "ready"; found: RewordingDto } | { line: string; state: "failed"; message: string };
@@ -77,6 +79,7 @@ export function DraftEditor({
   if (draft === "failed") {
     return (
       <div className="desk__state" role="alert">
+        <Chalk mood="missing" />
         <p>Slate can&apos;t open this draft. It may belong to another account, or the server is unreachable.</p>
         <Link className="btn btn--secondary" href="/app/drafts">
           Your drafts
@@ -143,6 +146,15 @@ export function DraftEditor({
   const moved = source ? movedUp(draft.tailoredResume, source) : new Set<string>();
   const focus = draft.focusSkills;
   const shown = (skill: string) => markSkills(draft.tailoredResume, [skill]).find((p) => p.skill)?.text ?? skill;
+  const wording = suggestion?.line === selected ? suggestion : null;
+  // Chalk stands on the margin's first note: reading while Slate works, then what the checks say.
+  const mood: Mood =
+    busy || wording?.state === "busy" ? "reading"
+    : error || wording?.state === "failed" || (wording?.state === "ready" && wording.found.newWords.length > 0) ? "missing"
+    : wording?.state === "ready" ? "backed"
+    : draft.violations.length > 0 ? "missing"
+    : draft.status === "approved" ? "backed"
+    : "idle";
   const approvable = draft.violations.length === 0 && draft.status === "draft";
 
   return (
@@ -224,10 +236,11 @@ export function DraftEditor({
         </article>
 
         <aside className="draft__notes" aria-label="Notes on this draft">
+          <Chalk mood={mood} />
           {selected ? (
             <LineNote
               line={selected}
-              suggestion={suggestion?.line === selected ? suggestion : null}
+              suggestion={wording}
               busy={busy}
               onReword={() => reword(selected)}
               onKeep={() => setSuggestion(null)}

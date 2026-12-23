@@ -6,6 +6,7 @@ import { ContextBar } from "@/components/app/ContextBar";
 import { PlaceTransition } from "@/components/app/PlaceTransition";
 import { TabBar } from "@/components/app/TabBar";
 import { TopBar } from "@/components/app/TopBar";
+import { KitScripts } from "@/components/KitScripts";
 import { LightField } from "@/components/LightField";
 
 export const metadata: Metadata = {
@@ -31,6 +32,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             </div>
           </main>
         </div>
+        <KitScripts />
       </AccountMenuProvider>
       </PinnedResumeProvider>
     </MeProvider>

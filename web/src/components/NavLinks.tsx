@@ -6,10 +6,11 @@ const LINKS = [
   { id: "fit", label: "Fit" },
   { id: "skills", label: "Skills" },
   { id: "drafts", label: "Drafts" },
+  { id: "interview", label: "Interview" },
   { id: "questions", label: "Questions" },
 ] as const;
 
-/** The nav's four words. On the home page the word for the section under the reading line (35% down
+/** The nav's five words. On the home page the word for the section under the reading line (35% down
  *  the viewport) is marked; while the hero, the promises or the footer is under it, none is. */
 export function NavLinks({ home }: { home: boolean }) {
   const [active, setActive] = useState<string | null>(null);

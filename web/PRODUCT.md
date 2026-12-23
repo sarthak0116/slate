@@ -20,18 +20,19 @@ Slate never puts words in the user's mouth. Every claim in a draft is checked ag
 
 ## Operating Context
 
-Students upload a PDF or pasted resume, paste job descriptions or browse sample roles, and practise interviews by typing or speaking, often on phones. Website and CLI call the same API.
+Students upload a PDF or pasted resume, paste job descriptions or browse real listings, and practise interviews by typing or speaking, often on phones. Website and CLI call the same API.
 
 ## Capabilities and Constraints
 
-- Planned features and build order: `../SPEC.md`. Today the home page, sign-in and the app shell exist. Sign-in works: guest sessions, email codes once an email sender is set up, and Google once configured. The agents are not built yet, so the screens must not claim they work.
-- Job listings are sample data until a real source is chosen.
+- Planned features and build order: `../SPEC.md`. Today the home page, sign-in and all five places of the app work: Home, Resume, Roles, Drafts and Interview. Sign-in works: guest sessions, email codes once an email sender is set up, and Google once configured. Interview scoring follows fixed rules (no model yet), and the screens say so.
+- Job listings are real ones, from Adzuna and company career boards.
+- Spoken answers are measured in the browser and no audio reaches Slate. Where a browser can only turn speech into words by sending it to its maker, the app asks first.
 - Claim checks are rule-based: they catch unsupported skills, inflated durations, unlisted percentages, GPAs and degrees, not paraphrase.
 - Stack: Next.js app router (web), FastAPI backend, with Supabase sign-in wired (`../SPEC.md` section 7).
 
 ## Brand Commitments
 
-- Name "Slate" is final. No logo yet; a simple mark may be designed.
+- Name "Slate" is final. Its mascot and icon is Chalk, a school writing slate with a chalk face, chosen by the owner on 2026-12-22 (see `DESIGN.md`, Chalk).
 - Visual direction and 3D scenes are set by the owner in conversation (see `DESIGN.md` once written).
 
 ## Evidence on Hand

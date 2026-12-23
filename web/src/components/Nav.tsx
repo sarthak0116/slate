@@ -1,3 +1,4 @@
+import { ChalkMark } from "./Chalk";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { NavLinks } from "./NavLinks";
 
@@ -8,7 +9,7 @@ export function Nav({ home = true }: { home?: boolean }) {
       <div className="wrap nav__bar">
         <a className="skip-link" href="#top">Skip to content</a>
         <a className="nav__logo" translate="no" href={home ? "#top" : "/"}>
-          <span className="mark" data-mark="dots" aria-hidden="true" />
+          <ChalkMark />
           Slate
         </a>
         <NavLinks home={home} />
@@ -23,6 +24,7 @@ export function Nav({ home = true }: { home?: boolean }) {
           </svg>
         </button>
       </div>
+      {home && <i className="nav__read" aria-hidden="true" />}
     </header>
   );
 }

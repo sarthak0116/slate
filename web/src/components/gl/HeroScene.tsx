@@ -32,6 +32,7 @@ export const cardWords = (i: number) => `${CARDS[i].status}: ${CARDS[i].title}. 
 
 const N = CARDS.length;
 const STEP = 3.2; // seconds a card holds the spotlight
+const LANDS = 0.45; // seconds into a step when its card arrives and the beat goes out
 const RESUME_AFTER = 3000; // ms after the last input before the story continues
 const HOLD_AFTER_CLICK = 6000; // ms a clicked card keeps the spotlight
 const SPOT = 0.96; // ring angle of the spotlight: in front, right of the sheet, clear of its words
@@ -42,6 +43,11 @@ const TEX_W = 460;
 const TEX_H = 600;
 const CARD_W = 1.56;
 const CARD_H = 0.84;
+
+const FOV = 32; // degrees, over the stage's own height
+/** The front card reaches past the stage, so the canvas does too and the lens widens by the same share. */
+export const HERO_BLEED = { x: 0.06, y: 0.14 };
+const WIDER = { x: 1 + 2 * HERO_BLEED.x, y: 1 + 2 * HERO_BLEED.y };
 
 
 /* ------------------------------------------------------------------ input shared with the host */
@@ -249,9 +255,9 @@ function cardAt(spin: number) {
  *  is clear, so the page's own light shows round the sheet and, refracted, through the cards. */
 function useBackdrop() {
   return useMemo(() => {
-    const uniforms = Object.fromEntries([...UNIFORMS, "from", "span"].map((n) => [n, { value: null as unknown }]));
+    const uniforms = Object.fromEntries([...UNIFORMS, "from", "span", "beat"].map((n) => [n, { value: null as unknown }]));
     for (const n of ["size", "pointer", "from", "span"]) uniforms[n].value = new THREE.Vector2();
-    for (const n of ["base", "rim", "core", "lit", "ink"]) uniforms[n].value = new THREE.Vector3();
+    for (const n of ["base", "rim", "core", "lit", "ink", "beat"]) uniforms[n].value = new THREE.Vector3();
     for (const n of ["t", "fill", "strength"]) uniforms[n].value = 0;
     const material = new THREE.ShaderMaterial({
       uniforms,
@@ -274,6 +280,7 @@ function useBackdrop() {
       (uniforms.span.value as THREE.Vector2).set(box.width, box.height);
       (uniforms.size.value as THREE.Vector2).set(l.w, l.h);
       (uniforms.pointer.value as THREE.Vector2).set(l.x, l.y);
+      (uniforms.beat.value as THREE.Vector3).set(l.beat.x, l.beat.y, l.beat.age);
       for (const n of ["base", "rim", "core", "lit", "ink"] as const) (uniforms[n].value as THREE.Vector3).fromArray(l[n]);
       for (const n of ["t", "fill", "strength"] as const) uniforms[n].value = l[n];
     };
@@ -290,6 +297,8 @@ type CardProps = {
   buffer: THREE.Texture;
   dir: React.RefObject<Director>;
   appear: React.RefObject<number>;
+  /** How far the page has scrolled the hero away (0-1). */
+  gone: React.RefObject<number>;
   hovered: number | null;
   setHovered: React.Dispatch<React.SetStateAction<number | null>>;
   onPick: (i: number) => void;
@@ -305,7 +314,7 @@ const DOT = new THREE.Vector3((26 / 312 - 0.5) * CARD_W, (0.5 - 30 / 168) * CARD
 const DOT_COMPACT = new THREE.Vector3((30 / 312 - 0.5) * CARD_W, (0.5 - 44 / 168) * CARD_H, 0.05);
 const _v = new THREE.Vector3();
 
-function OrbitCard({ index, tex, palette, buffer, dir, appear, hovered, setHovered, onPick, live, narrow, side, sheetRect, groups }: CardProps) {
+function OrbitCard({ index, tex, palette, buffer, dir, appear, gone, hovered, setHovered, onPick, live, narrow, side, sheetRect, groups }: CardProps) {
   const quality = useQuality();
   const group = useRef<THREE.Group>(null!);
   const lean = useRef<THREE.Group>(null!);
@@ -322,7 +331,8 @@ function OrbitCard({ index, tex, palette, buffer, dir, appear, hovered, setHover
 
   useFrame((state, dt) => {
     const d = dir.current;
-    const k = appear.current;
+    // The cards come out of the resume as the page opens, and go back into it as it scrolls away.
+    const k = appear.current * (1 - gone.current);
     const active = d.step === index;
     let x: number;
     let y: number;
@@ -344,13 +354,14 @@ function OrbitCard({ index, tex, palette, buffer, dir, appear, hovered, setHover
       else [x, y, z, s] = [0, 0.4, -1.4, 0.45];
       x *= k;
     } else {
-      const a = (index / N) * Math.PI * 2 + d.spin;
+      const a = (index / N) * Math.PI * 2 + d.spin + gone.current * 1.9;
       const c = Math.cos(a);
       x = Math.sin(a) * 2.95 * k;
-      z = c * 2.1 * k;
+      // Leaving, the front of the ring slips under the sheet at once, so no card crosses its words on the way in.
+      z = c * 2.1 * k * (1 - Math.min(1, gone.current * 3)) - 0.35 * (1 - k) - 1.2 * Math.min(1, gone.current * 3);
       // In front the ring passes below the sheet's words; round the back it rises beside the
       // sheet and sinks to its middle as it crosses behind, so it hides there completely.
-      y = (c > 0 ? 0.3 - 1.3 * c : 0.3 + 1.2 * Math.abs(Math.sin(a)) * -c) * k + 0.3 * (1 - k);
+      y = (c > 0 ? 0.3 - 1.2 * c : 0.3 + 1.2 * Math.abs(Math.sin(a)) * -c) * k + 0.3 * (1 - k);
       s = 1;
     }
     const forward = active || isHot;
@@ -558,15 +569,17 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
   const rig = useRef<THREE.Group>(null!);
   const paper = useRef<THREE.Group>(null!);
   const appear = useRef(0);
+  const gone = useRef(0);
   const live = useRef(true);
   const lastStep = useRef(-1);
+  const beaten = useRef(-1); // the step whose beat has gone out
   const [hovered, setHovered] = useState<number | null>(null);
   const dir = useRef<Director>({ spin: spinFor(0, 0), target: spinFor(0, 0), vel: 0, step: 0, stepT: 0, holdUntil: 0, settling: false });
   const groups = useRef<(THREE.Group | null)[]>([]);
   const sheetRect = useRef(new THREE.Box2(new THREE.Vector2(-1, -1), new THREE.Vector2(1, 1)));
 
-  const narrow = useThree((st) => st.size.width < 700);
-  const side = useThree((st) => st.size.width < 700 && st.size.width > st.size.height * 1.15);
+  const narrow = useThree((st) => st.size.width / WIDER.x < 700);
+  const side = useThree((st) => st.size.width / WIDER.x < 700 && st.size.width / WIDER.x > (st.size.height / WIDER.y) * 1.15);
   const size = useThree((st) => st.size);
 
   const { tex: paperTex, spots } = useMemo(() => paperTexture(palette), [palette]);
@@ -632,11 +645,13 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
     const inp = input.current;
     const now = performance.now();
     const cam = state.camera as THREE.PerspectiveCamera;
-    const visW = 2 * cam.position.z * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect;
+    const visW = 2 * cam.position.z * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect / WIDER.x; // of the stage, not the wider canvas
     const fit = Math.min(1, visW / (side ? 6.2 : narrow ? 3.7 : 7.7));
     rig.current.scale.setScalar(fit);
     rig.current.position.y = 0;
     easing.damp(appear, "current", 1, reduced ? 0.01 : 0.35, dt);
+    const left = reduced ? 0 : smooth((window.scrollY / window.innerHeight - 0.08) / 0.6);
+    easing.damp(gone, "current", left, 0.08, dt);
 
     // ---- who drives: the visitor (input in the last 3 s, a drag, a hover), a held click, or the story
     const inputActive = inp.dragging || now - inp.last < RESUME_AFTER || hovered !== null;
@@ -711,6 +726,7 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
     }
     if (d.step !== lastStep.current) {
       lastStep.current = d.step;
+      beaten.current = -1;
       onStep(d.step);
     }
 
@@ -722,7 +738,7 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
     if (glow.current) glow.current.scale.setScalar(1 + (live.current ? Math.sin(t * 0.45) * 0.04 : 0));
     const px = live.current ? state.pointer.x : 0;
     const py = live.current ? state.pointer.y : 0;
-    easing.dampE(rig.current.rotation, [-py * 0.07, px * 0.14, 0], 0.4, dt);
+    easing.dampE(rig.current.rotation, [-py * 0.07 - gone.current * 0.75, px * 0.14, 0], gone.current > 0.01 ? 0.12 : 0.4, dt); // the sheet lies back as it leaves
 
     // The sheet's rect on screen (for the dark-mode scrims).
     paper.current.updateWorldMatrix(true, false);
@@ -757,12 +773,29 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
 
     // Threads from the sheet to the spotlight card's nearest edge.
     const card = groups.current[step];
+
+    // The beat: as the card lands, a ring of light leaves it and the whole scene leans in for a moment. The page's
+    // light follows the card at work, so the words, the card, the sheet and the light keep one time.
+    if (card && !reduced && gone.current < 0.2) {
+      const on = state.gl.domElement.getBoundingClientRect();
+      _a.setFromMatrixPosition(card.matrixWorld).project(cam);
+      const at = { x: on.left + ((_a.x + 1) / 2) * on.width, y: pageLight.h - on.top - ((1 - _a.y) / 2) * on.height };
+      pageLight.focus = at;
+      if (beaten.current !== step && p >= LANDS) {
+        beaten.current = step;
+        if (live.current) pageLight.beat = { ...at, age: 0 };
+      }
+    } else pageLight.focus = null;
+    const lean = live.current && p >= LANDS ? Math.exp(-(p - LANDS) * 2.2) * smooth((p - LANDS) / 0.18) : 0;
+    rig.current.scale.setScalar(fit * (1 + lean * 0.035));
+    const turn = card && !narrow ? THREE.MathUtils.clamp(card.position.x / 2.95, -1, 1) : 0;
+    easing.dampE(paper.current.rotation, [0.02 + lean * 0.05, -0.06 + turn * 0.16, 0.01 - turn * 0.012], 0.3, dt); // the sheet turns to the card it is working with
     const keys = SPOT_KEYS[step] ?? [];
     const drawThread = (th: ReturnType<typeof useThread>, key: string | null, delay: number) => {
       const on = key !== null && card && spots[key];
       let grow = 0;
       if (on) grow = reduced ? 1 : smooth((p - delay) / 0.35);
-      const target = on ? (step === 3 ? 0 : 1) : 0;
+      const target = on && gone.current < 0.15 ? (step === 3 ? 0 : 1) : 0;
       easing.damp(th.mat, "opacity", grow > 0 ? target * th.peak : 0, 0.1, dt);
       th.line.visible = th.mat.opacity > 0.01;
       th.pulse.visible = th.line.visible;
@@ -878,6 +911,7 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
             buffer={buffer.texture}
             dir={dir}
             appear={appear}
+            gone={gone}
             hovered={hovered}
             setHovered={setHovered}
             onPick={pick}
@@ -892,6 +926,8 @@ function Rig({ palette, paused, reduced, input, onStep }: RigProps) {
     </group>
   );
 }
+
+const WIDE_FOV = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * WIDER.y));
 
 export function HeroScene({
   palette,
@@ -908,7 +944,7 @@ export function HeroScene({
 }) {
   return (
     <>
-      <PerspectiveCamera makeDefault position={[0, 0.05, 7.1]} fov={32} />
+      <PerspectiveCamera makeDefault position={[0, 0.05, 7.1]} fov={WIDE_FOV} />
       <Studio dark={palette.dark} />
       <Rig palette={palette} paused={paused} reduced={reduced} input={input} onStep={onStep} />
     </>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { sourceLines, type Resume } from "@/lib/resume";
 import { uploadWithProgress } from "@/lib/upload";
+import { Chalk } from "../../Chalk";
 import { Scanner } from "./Scanner";
 import { useAccountMenu } from "../AccountMenu";
 
@@ -99,8 +100,13 @@ export function NewResume({
         </div>
       )}
       <form className="resume__side" onSubmit={submit}>
-        <h1 className="t-h2">Start with your resume</h1>
-        <p className="muted">{LIMITS}</p>
+        <div className="perch">
+          <div>
+            <h1 className="t-h2">Start with your resume</h1>
+            <p className="muted">{LIMITS}</p>
+          </div>
+          <Chalk mood={error ? "missing" : sending ? "reading" : "idle"} />
+        </div>
 
         <div className="seg" role="radiogroup" aria-label="How to add your resume">
           {(

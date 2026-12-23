@@ -16,12 +16,18 @@ export type Light = {
   core: RGB;
   lit: RGB;
   ink: RGB;
+  /** How loud the visitor is speaking into the landing page's microphone check (0-1); the glow rises with it. */
+  voice: number;
+  /** Where the hero's working card is, while there is one: an idle light goes to it. Same px as x and y. */
+  focus: { x: number; y: number } | null;
+  /** The hero's last beat: a ring runs out from here through the dots. Its age in seconds (old: no ring). */
+  beat: { x: number; y: number; age: number };
 };
 export type RGB = [number, number, number];
 
 export const newLight = (): Light => ({
   t: 4, w: 1, h: 1, x: 0, y: 0, fill: 0.62, strength: 1,
-  base: [0, 0, 0], rim: [0, 0, 0], core: [0, 0, 0], lit: [0, 0, 0], ink: [0, 0, 0],
+  base: [0, 0, 0], rim: [0, 0, 0], core: [0, 0, 0], lit: [0, 0, 0], ink: [0, 0, 0], voice: 0, focus: null, beat: { x: 0, y: 0, age: 99 },
 });
 
 /** The light behind the whole page, as LightField last drew it. */
@@ -36,7 +42,7 @@ export const UNIFORMS = ["size", "pointer", "t", "fill", "strength", "base", "ri
 export const LIGHT_GLSL = /* glsl */ `
 uniform vec2 size, pointer;
 uniform float t, fill, strength;
-uniform vec3 base, rim, core, lit, ink;
+uniform vec3 base, rim, core, lit, ink, beat;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -58,7 +64,10 @@ vec3 light(vec2 px) {
   col = mix(col, lit, edge * smoothstep(.45, .8, b) * .5 * strength);
   col = mix(col, lit, near * .22 * strength);
   col = mix(col, base, smoothstep(fill - .08, fill + .27, q.y)); // calm behind the words
+  // a beat of the hero's story: one ring, out from the card that starts work, gone in about two seconds
+  float ring = exp(-pow((length(px - beat.xy) - 60. - beat.z * 460.) / 80., 2.)) * exp(-beat.z * 1.5) * strength;
+  col = mix(col, lit, ring * .6);
   float dots = smoothstep(1.7, .7, length((fract(px / 24.) - .5) * 24.));
-  return mix(col, ink, dots * (.1 + near * .55) * (.35 + .65 * strength));
+  return mix(col, ink, dots * (.1 + max(near * .55, ring * 1.5)) * (.35 + .65 * strength));
 }
 `;
