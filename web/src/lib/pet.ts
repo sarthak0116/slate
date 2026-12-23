@@ -45,6 +45,7 @@ function handOn(setFeel: (feel: Feel) => void) {
   let body: Body = () => [];
   const at = { x: 0, y: 0, r: 0, sx: 1, sy: 1 };
   let from: { id: number; x: number; y: number } | null = null;
+  let watch: AbortController | null = null; // what listens to the window while Chalk is in hand
   let dragged = false;
   let presses = 0;
   let calm: ReturnType<typeof setTimeout> | undefined;
@@ -58,9 +59,12 @@ function handOn(setFeel: (feel: Feel) => void) {
       el.style.scale = `${at.sx.toFixed(3)} ${at.sy.toFixed(3)}`;
     }
   };
+  const clear = (el: HTMLElement | SVGElement) => {
+    for (const p of ["translate", "rotate", "scale"]) el.style.removeProperty(p);
+  };
   const rest = () => {
     Object.assign(at, { x: 0, y: 0, r: 0, sx: 1, sy: 1 });
-    for (const el of all()) for (const p of ["translate", "rotate", "scale"]) el.style.removeProperty(p);
+    all().forEach(clear);
   };
   /** Big things lean less, so their edges move about as far as a small one's. */
   const lean = (most: number) => Math.min(most, 2600 / (all()[0]?.getBoundingClientRect().width || 200));
@@ -106,6 +110,7 @@ function handOn(setFeel: (feel: Feel) => void) {
 
   const letGo = () => {
     from = null;
+    watch?.abort();
     if (!dragged) return;
     moving?.kill();
     if (lessMotion()) rest();
@@ -115,44 +120,57 @@ function handOn(setFeel: (feel: Feel) => void) {
     calm = setTimeout(() => setFeel(null), HAPPY_MS);
   };
 
+  const move = (e: PointerEvent) => {
+    if (from?.id !== e.pointerId) return;
+    // The end of a drag does not always reach the page (a button let go outside the window, a menu that opens), so a
+    // move with no button down ends it too, and so does leaving the window.
+    if (!(e.buttons & 1) || e.clientX < 0 || e.clientY < 0 || e.clientX > innerWidth || e.clientY > innerHeight) return letGo();
+    const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
+    if (!dragged) {
+      if (Math.hypot(dx, dy) < SLOP) return;
+      dragged = true;
+      moving?.kill();
+      clearTimeout(calm);
+      setFeel("held");
+    }
+    const to = pull(dx, dy);
+    Object.assign(at, to, { r: (to.x / REACH) * lean(11), sx: 1, sy: 1 });
+    write();
+  };
+  const end = (e: PointerEvent) => {
+    if (from?.id === e.pointerId) letGo();
+  };
+
   return {
     hold(next: Body) {
+      const before = all();
       body = next;
+      const now = all();
+      for (const el of before) if (!now.includes(el)) clear(el); // what is no longer held goes back to its place
     },
     happy,
     bind: {
       onPointerDown(e: React.PointerEvent<HTMLElement>) {
-        if (e.button !== 0 || from) return;
+        if (e.button !== 0 || !e.isPrimary) return;
+        if (from) letGo();
         from = { id: e.pointerId, x: e.clientX, y: e.clientY };
         dragged = false;
         e.currentTarget.setPointerCapture(e.pointerId);
+        watch = new AbortController();
+        const on = { capture: true, signal: watch.signal };
+        addEventListener("pointermove", move, on);
+        addEventListener("pointerup", end, on);
+        addEventListener("pointercancel", end, on);
+        addEventListener("blur", (b) => b.target === window && letGo(), on);
       },
-      onPointerMove(e: React.PointerEvent<HTMLElement>) {
-        if (from?.id !== e.pointerId) return;
-        const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
-        if (!dragged) {
-          if (Math.hypot(dx, dy) < SLOP) return;
-          dragged = true;
-          moving?.kill();
-          clearTimeout(calm);
-          setFeel("held");
-        }
-        const to = pull(dx, dy);
-        Object.assign(at, to, { r: (to.x / REACH) * lean(11), sx: 1, sy: 1 });
-        write();
-      },
-      onPointerUp(e: React.PointerEvent<HTMLElement>) {
-        if (from?.id === e.pointerId) letGo();
-      },
-      onPointerCancel(e: React.PointerEvent<HTMLElement>) {
-        if (from?.id === e.pointerId) letGo();
-      },
-      onClick() {
-        if (dragged) dragged = false; // the click that ends a drag
+      onClick(e: React.MouseEvent) {
+        if (dragged && e.detail) dragged = false; // the click that ends a drag; a key's click has no detail
         else happy();
       },
     },
     stop() {
+      from = null;
+      watch?.abort();
       clearTimeout(calm);
       moving?.kill();
       rest();

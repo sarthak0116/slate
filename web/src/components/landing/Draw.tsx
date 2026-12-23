@@ -42,15 +42,16 @@ export function Draw() {
       line(last, last);
       setDrawn(true);
     };
+    const up = () => void (last = null);
     const move = (e: PointerEvent) => {
       if (!last) return;
+      if (!(e.buttons & 1)) return up(); // the button was let go where the page could not see it
       for (const p of e.getCoalescedEvents?.() ?? [e]) {
         const next = at(p);
         line(last, next);
         last = next;
       }
     };
-    const up = () => (last = null);
     size();
     addEventListener("resize", size);
     el.addEventListener("pointerdown", down);
