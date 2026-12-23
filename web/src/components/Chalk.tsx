@@ -232,8 +232,8 @@ export function ChalkFigure({ actor, mood, frames, still = false, roams = false,
     return () => {
       stop();
       // Told to hold still half way through a move, it goes back to a finished pose.
-      gsap.set(el.querySelectorAll(".chalk__line"), { clearProps: "strokeDasharray,strokeDashoffset" });
-      gsap.set(el.querySelectorAll(".chalk__eye, .chalk__bar"), { scaleY: 1 });
+      el.querySelectorAll(".chalk__line").forEach((line) => gsap.set(line, { clearProps: "strokeDasharray,strokeDashoffset" }));
+      el.querySelectorAll(".chalk__eye, .chalk__bar").forEach((part) => gsap.set(part, { scaleY: 1 }));
     };
   }, [actor, mood, frames, quiet]);
 
