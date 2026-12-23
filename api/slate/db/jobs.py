@@ -2,7 +2,7 @@
 (slate.feeds) is the only writer."""
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, cast
@@ -29,6 +29,12 @@ def list_listings(session: Session) -> tuple[StoredListing, ...]:
 def get(session: Session, job_id: uuid.UUID) -> StoredListing | None:
     row = session.get(Job, job_id)
     return None if row is None else StoredListing(row.id, _listing(row))
+
+
+def get_many(session: Session, job_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, StoredListing]:
+    """The listings found, by id, in one query."""
+    rows = session.scalars(select(Job).where(Job.id.in_(list(job_ids))))
+    return {row.id: StoredListing(row.id, _listing(row)) for row in rows}
 
 
 def _listing(row: Job) -> Listing:

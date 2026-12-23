@@ -146,7 +146,8 @@ def list_drafts(
 ) -> list[Draft]:
     with session_scope(engine) as session:
         stored = drafts.list_for_user(session, principal.id)
-        return [_draft_out(s, *_current_context(session, principal.id, s)) for s in stored]
+        contexts = _current_contexts(session, principal.id, stored)
+        return [_draft_out(s, *context) for s, context in zip(stored, contexts, strict=True)]
 
 
 @router.get("/drafts/{draft_id}", response_model=Draft)
@@ -310,24 +311,28 @@ def _requested_context(session: Session, user_id: uuid.UUID, body: CreateDraft) 
 def _current_context(
     session: Session, user_id: uuid.UUID, stored: drafts.StoredDraft
 ) -> tuple[ResumeVersion, TargetContext]:
-    """The newest resume version of the draft's lineage and its current target or job. A draft
+    return _current_contexts(session, user_id, [stored])[0]
+
+
+def _current_contexts(
+    session: Session, user_id: uuid.UUID, stored: list[drafts.StoredDraft]
+) -> list[tuple[ResumeVersion, TargetContext]]:
+    """For each draft, the newest resume version of its lineage and its current target or job. A draft
     built on an older version fails check_draft with source_changed or target_changed."""
-    built_on = resumes.get(session, user_id, stored.draft.resume_id)
-    assert built_on is not None  # foreign key, same owner
-    resume = resumes.latest(session, user_id, built_on.root_id)
-    assert resume is not None
-    if stored.target_id is not None:
-        target = targets.get(session, user_id, stored.target_id)
-        assert target is not None
-        newest = targets.latest(session, user_id, target.target.root_id)
-        assert newest is not None
-        context = _target_context(newest)
-    else:
-        assert stored.job_id is not None
-        listing = jobs.get(session, stored.job_id)
-        assert listing is not None  # foreign key
-        context = _job_context(listing)
-    return ResumeVersion(resume.id, resume.source_text, resume.parsed), context
+    # Foreign keys with the same owner, so each of these is found.
+    newest_resumes = resumes.newest_of(session, user_id, {s.draft.resume_id for s in stored})
+    newest_targets = targets.newest_of(session, user_id, {s.target_id for s in stored if s.target_id})
+    listings = jobs.get_many(session, {s.job_id for s in stored if s.job_id})
+    contexts = []
+    for s in stored:
+        resume = newest_resumes[s.draft.resume_id]
+        if s.target_id is not None:
+            context = _target_context(newest_targets[s.target_id])
+        else:
+            assert s.job_id is not None
+            context = _job_context(listings[s.job_id])
+        contexts.append((ResumeVersion(resume.id, resume.source_text, resume.parsed), context))
+    return contexts
 
 
 def _target_context(stored: targets.StoredTarget) -> TargetContext:

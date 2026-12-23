@@ -74,15 +74,17 @@ def create_roadmap(
         resume = resumes.get(session, principal.id, body.resume_id)
         if resume is None:
             raise ApiError(404, "not_found", "Resume not found.")
+        found_jobs = jobs.get_many(session, body.job_ids)
+        found_targets = targets.get_many(session, principal.id, body.target_ids)
         for job_id in dict.fromkeys(body.job_ids):
-            stored = jobs.get(session, job_id)
+            stored = found_jobs.get(job_id)
             if stored is None:
                 raise ApiError(404, "not_found", "Job not found.")
             listings.append(stored.listing)
             if job_id == body.focus_job_id:
                 focus = stored.listing
         for target_id in dict.fromkeys(body.target_ids):
-            target = targets.get(session, principal.id, target_id)
+            target = found_targets.get(target_id)
             if target is None:
                 raise ApiError(404, "not_found", "Target not found.")
             listing = as_listing(target.target)

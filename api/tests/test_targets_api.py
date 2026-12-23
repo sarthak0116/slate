@@ -12,6 +12,7 @@ from slate.api.auth import get_resume_llm
 from slate.api.routes.targets import get_link_reader
 from slate.links.types import LinkError, ReadPosting
 from slate.llm.client import FakeLLM
+from tests.queries import counted
 from tests.test_auth import make_settings
 from tests.test_jobs_api import ASHA, BEN, GUEST, create_resume
 
@@ -373,3 +374,15 @@ def test_check_target_without_requirements_uses_rules(client: TestClient, engine
         )
     r = client.get(f"/v1/targets/{target['id']}/check", params={"resumeId": resume_id}, headers=ASHA)
     assert r.status_code == 200 and r.json()["requirements"][0]["mark"] == "met"
+
+
+def test_more_targets_take_no_more_queries(client: TestClient) -> None:
+    resume_id = create_resume(client, ASHA)
+    create_target(client, ASHA)
+    with counted() as few:
+        assert client.get("/v1/targets", params={"resumeId": resume_id}, headers=ASHA).is_success
+    create_target(client, ASHA)
+    create_target(client, ASHA)
+    with counted() as many:
+        listed = client.get("/v1/targets", params={"resumeId": resume_id}, headers=ASHA).json()
+    assert len(listed) == 3 and len(many) == len(few)
