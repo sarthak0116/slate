@@ -45,7 +45,7 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
   onChanged: (draft: DraftDto) => void;
 }) {
   const [source, setSource] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [at, setAt] = useState<number | null>(null); // the line picked: by its place, for two can say the same
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [busy, setBusy] = useState<string | null>(null); // what is being saved, for the button that started it
   const [error, setError] = useState<string | null>(null);
@@ -61,10 +61,13 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
     };
   }, [resumeId, fetchResume]);
 
-  const pick = (line: string | null) => {
-    setSelected(line);
+  const lines = draft.tailoredResume.split("\n");
+  const selected = at === null ? null : lines[at]?.trim() || null;
+
+  const pick = (i: number | null) => {
+    setAt(i);
     setError(null);
-    if (suggestion?.line !== line) setSuggestion(null);
+    if (i === null || suggestion?.line !== lines[i].trim()) setSuggestion(null);
   };
 
   const save = async (label: string, tailoredResume: string) => {
@@ -72,7 +75,7 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
     setError(null);
     try {
       const next = await apiFetch<DraftDto>(`/v1/drafts/${draft.id}/edit`, token, json({ tailoredResume, coverNote: draft.coverNote }));
-      setSelected(null);
+      setAt(null);
       setSuggestion(null);
       onChanged(next);
     } catch (e) {
@@ -98,7 +101,7 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
     setError(null);
     try {
       const next = await apiFetch<DraftDto>("/v1/approvals", token, json({ draftId: draft.id, decision: "approve" }));
-      setSelected(null);
+      setAt(null);
       setJustApproved(next.id);
       onChanged(next);
     } catch (e) {
@@ -122,7 +125,6 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
     }
   };
 
-  const lines = draft.tailoredResume.split("\n");
   const moved = source ? movedUp(draft.tailoredResume, source) : new Set<string>();
   const focus = draft.focusSkills;
   const had = draft.id !== openedAs && before ? new Set(before.tailoredResume.split("\n").map((l) => l.trim())) : null;
@@ -156,7 +158,7 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
             const kind = paperKind(line, i);
             if (kind === "gap") return <div key={i} className="pl pl--gap" aria-hidden="true" />;
             const text = line.trim();
-            const isSelected = selected === text;
+            const isSelected = at === i;
             return (
               <button
                 key={`${i}:${text}`}
@@ -167,7 +169,7 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
                 data-new={(had && !had.has(text)) || undefined}
                 data-leaving={(isSelected && busy === "leave") || undefined}
                 onClick={(e) => {
-                  pick(isSelected ? null : text);
+                  pick(isSelected ? null : i);
                   // In one column the slate comes up over the page, so the line goes to the top.
                   if (!isSelected && matchMedia("(max-width: 980px)").matches) e.currentTarget.scrollIntoView({ block: "start", behavior: lessMotion() ? "auto" : "smooth" });
                 }}
@@ -199,9 +201,9 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
         </article>
       </div>
 
-      {selected ? (
+      {selected && at !== null ? (
         <LineBoard
-          key={selected}
+          key={at}
           line={selected}
           suggestion={wording}
           mood={mood}
@@ -209,8 +211,8 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
           error={error}
           onReword={() => reword(selected)}
           onKeep={() => setSuggestion(null)}
-          onUse={(next) => save("use", changeLine(draft.tailoredResume, selected, next))}
-          onLeaveOut={() => save("leave", changeLine(draft.tailoredResume, selected, null))}
+          onUse={(next) => save("use", changeLine(draft.tailoredResume, at, next))}
+          onLeaveOut={() => save("leave", changeLine(draft.tailoredResume, at, null))}
           onClose={() => pick(null)}
         />
       ) : (

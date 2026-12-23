@@ -99,11 +99,9 @@ export function movedUp(draft: string, source: string): Set<string> {
   return moved;
 }
 
-/** The draft with one line (matched trimmed, first occurrence) replaced, or left out when `next` is null. */
-export function changeLine(draft: string, line: string, next: string | null): string {
+/** The draft with the line at `at` replaced, or left out when `next` is null. */
+export function changeLine(draft: string, at: number, next: string | null): string {
   const lines = draft.split("\n");
-  const at = lines.findIndex((l) => l.trim() === line.trim());
-  if (at < 0) return draft;
   if (next === null) lines.splice(at, 1);
   else lines[at] = next;
   return lines.join("\n");

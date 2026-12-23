@@ -70,12 +70,12 @@ describe("movedUp", () => {
 describe("changeLine", () => {
   const text = "Name\n• Made Excel dashboards\n• Wrote SQL";
   it("replaces one line", () => {
-    expect(changeLine(text, "• Wrote SQL", "• Wrote SQL queries")).toBe("Name\n• Made Excel dashboards\n• Wrote SQL queries");
+    expect(changeLine(text, 2, "• Wrote SQL queries")).toBe("Name\n• Made Excel dashboards\n• Wrote SQL queries");
   });
   it("leaves a line out", () => {
-    expect(changeLine(text, "• Made Excel dashboards", null)).toBe("Name\n• Wrote SQL");
+    expect(changeLine(text, 1, null)).toBe("Name\n• Wrote SQL");
   });
-  it("changes nothing for a line it can't find", () => {
-    expect(changeLine(text, "• Led a team", null)).toBe(text);
+  it("changes the line pressed, and not another with the same words", () => {
+    expect(changeLine("Acme\nIntern\nZeta\nIntern", 3, null)).toBe("Acme\nIntern\nZeta");
   });
 });
