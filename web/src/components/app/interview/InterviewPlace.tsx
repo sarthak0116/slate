@@ -32,12 +32,12 @@ export function InterviewPlace() {
   const params = useSearchParams();
   const id = params.get("id");
   const router = useRouter();
-  // The session just started, so opening it needs no second request.
+  // The session just started, so opening it needs no second request. Dropped once it is open: opened again, it has moved on.
   const [held, setHeld] = useState<InterviewSession | null>(null);
 
   if (me.state !== "ready") return <InterviewSkeleton />;
   if (me.me.isAnonymous) return <GuestInterview />;
-  if (id) return <Session key={`${me.me.id}:${id}`} id={id} call={params.has("call")} token={me.token} initial={held?.id === id ? held : null} />;
+  if (id) return <Session key={`${me.me.id}:${id}`} id={id} call={params.has("call")} token={me.token} initial={held?.id === id ? held : null} onOpened={() => setHeld(null)} />;
   return (
     <Setup
       key={me.me.id}

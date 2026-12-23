@@ -31,7 +31,14 @@ const WAYS: [Way, string][] = [["call", "Video call"], ["voice", "Out loud"], ["
 const JSON_POST = { method: "POST", headers: { "content-type": "application/json" } };
 
 /** One session: a question, the answer, its review, then the next question. Ended, it is the feedback. */
-export function Session({ id, token, initial, call }: { id: string; token: string; initial: InterviewSession | null; call: boolean }) {
+export function Session({ id, token, initial, call, onOpened }: {
+  id: string;
+  token: string;
+  /** The session, when it was started just now. */
+  initial: InterviewSession | null;
+  call: boolean;
+  onOpened: () => void;
+}) {
   const [session, setSession] = useState<InterviewSession | null>(initial);
   const [feedback, setFeedback] = useState<InterviewFeedback | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -56,7 +63,11 @@ export function Session({ id, token, initial, call }: { id: string; token: strin
     setFeedback(r.feedback);
   }, [id, token]);
 
-  const held = initial !== null && attempt === 0;
+  const opened = useEffectEvent(onOpened);
+  useEffect(() => opened(), []);
+
+  const [given] = useState(initial !== null);
+  const held = given && attempt === 0;
   useEffect(() => {
     if (held) return;
     let live = true;

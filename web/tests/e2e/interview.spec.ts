@@ -77,3 +77,19 @@ test("interview: a session can be deleted, from the list and from its result", a
   await expect(page).toHaveURL(/\/app\/interview$/);
   await expect(page.getByText("They will be listed here")).toBeVisible();
 });
+
+test("interview: a session left part way opens again where it was", async ({ page }) => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  const listed = { id, role: "Data Analyst", mode: "text", ended: false, averageScore: 2, createdAt: "2026-12-20T10:00:00Z" };
+  await withAccount(page, "text", [], [], [listed]);
+  await page.goto("/app/interview");
+  await page.getByRole("radio", { name: "In writing" }).check();
+  await page.getByRole("button", { name: "Start the interview" }).click();
+  await page.getByLabel("Your answer").fill("I joined two tables and checked the totals.");
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 of 5");
+
+  await page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Interview" }).click();
+  await page.getByRole("region", { name: "Your sessions" }).getByRole("link", { name: /Data Analyst/ }).click();
+  await expect(page.getByText("Question 2 of 2")).toBeVisible();
+});
