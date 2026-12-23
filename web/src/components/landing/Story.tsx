@@ -173,7 +173,7 @@ export function Story() {
         },
       });
       tl.to(".say", { autoAlpha: 0, duration: 0.7 }, 0)
-        .to(".draw, .draw__hint, .pen", { autoAlpha: 0, duration: 0.5 }, 0)
+        .to(".draw__area, .draw__hint, .pen", { autoAlpha: 0, duration: 0.5 }, 0)
         .fromTo(slate.current, { left: 0, top: 0, width: wide, height: high, borderRadius: 0 }, { left: () => to().x, top: () => to().y, width: () => to().w, height: () => to().w, borderRadius: () => 25 * u(), duration: 3, ease: "power2.inOut" }, 0.2)
         .fromTo(".slate__board", { left: rim("--rim"), top: nav, right: rim("--rim"), bottom: rim("--ledge"), borderRadius: 26 }, { left: () => 11 * u(), top: () => 11 * u(), right: () => 11 * u(), bottom: () => 15 * u(), borderRadius: () => 15 * u(), duration: 3, ease: "power2.inOut" }, 0.2)
         .fromTo(face.current, { left: () => from().x, top: () => from().y, width: () => from().w, autoAlpha: 1 }, { left: () => 11 * u(), top: () => 11 * u(), width: () => 74 * u(), duration: 3, ease: "power2.inOut" }, 0.2)
