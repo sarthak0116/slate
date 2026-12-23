@@ -164,7 +164,7 @@ function ChalkStyles() {
 
   return (
     <fieldset className="styles">
-      <legend>How Chalk behaves</legend>
+      <legend>How Slate behaves</legend>
       {STYLES.map((s) => {
         const mood = s.id === acting ? AUDITION[step] : "idle";
         return (

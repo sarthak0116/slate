@@ -66,7 +66,7 @@ for (const part of ["top", "drafts", "interview", "promises", "questions", "cont
 test("Chalk is glad from the keyboard too, and holds its place under reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/signin");
-  const chalk = page.getByRole("button", { name: /^Chalk/ });
+  const chalk = page.getByRole("button", { name: /mascot/ });
   await settled(chalk);
   const home = await middle(chalk);
   await chalk.focus();
