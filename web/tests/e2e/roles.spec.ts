@@ -167,3 +167,23 @@ test.describe("a guest who is here already", () => {
     await expect(search).toHaveValue("data analyst");
   });
 });
+
+test("roles: a job that is edited is still the one aimed at", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/start"); // a guest of its own: the job it adds would show in other tests
+  await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/, SLOW);
+  await page.goto("/app/roles");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: /Check a job you found/ }).click(SLOW);
+  await main.getByLabel("Check a job you found").fill(POSTING);
+  await main.getByLabel("Job title").fill("Platform Trainee");
+  await main.getByLabel("Company or drive").fill("Campus drive");
+  await main.getByRole("button", { name: "Check my chances" }).click();
+  await main.getByRole("button", { name: "Aim at this role" }).click(SLOW);
+  await main.getByRole("button", { name: "Edit" }).click();
+  await main.getByLabel("Job title").fill("Platform Engineer");
+  await main.getByRole("button", { name: "Save changes" }).click(SLOW);
+  await expect(main.getByRole("heading", { name: "Platform Engineer", level: 2 })).toBeVisible(SLOW);
+  await expect(main.getByRole("button", { name: /Aiming at this role/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Resume and role" })).toContainText("Platform Engineer");
+});

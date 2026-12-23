@@ -8,7 +8,7 @@ import { matchMood } from "@/lib/chalk";
 import { bulletText } from "@/lib/drafts";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import { displayName, skillKey, skillName, sourceLines, type Resume } from "@/lib/resume";
-import { seenLabel, type MilestoneDto, type RoleCard } from "@/lib/roles";
+import { seenLabel, type MilestoneDto, type RoleCard, type TargetFullDto } from "@/lib/roles";
 import { getTarget, reviseTarget, roadmap, targetFromLink } from "@/lib/useRoles";
 import { Marked } from "../../Marks";
 import { Cross, Rule, Scribble, Tick } from "../Chalked";
@@ -77,9 +77,11 @@ export function RoleBoard({ card, token, resumeId, view, now, onClose, onAdded }
           token={token}
           card={card}
           onCancel={() => setEditing(false)}
-          onSaved={async (id) => {
+          onSaved={async (saved) => {
             setEditing(false);
-            await onAdded(id);
+            // An edit is a new version with an id of its own, and the aim goes with it.
+            if (aimed) setAim({ kind: "pasted", id: saved.id, title: saved.title, company: saved.organization });
+            await onAdded(saved.id);
           }}
         />
       ) : (
@@ -202,7 +204,7 @@ function EditJob({ token, card, onCancel, onSaved }: {
   token: string;
   card: RoleCard;
   onCancel: () => void;
-  onSaved: (id: string) => Promise<void>;
+  onSaved: (saved: TargetFullDto) => Promise<void>;
 }) {
   const [text, setText] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -224,8 +226,7 @@ function EditJob({ token, card, onCancel, onSaved }: {
       submitLabel="Save changes"
       onCancel={onCancel}
       onSubmit={async (body) => {
-        const saved = await reviseTarget(token, card.id, body);
-        await onSaved(saved.id);
+        await onSaved(await reviseTarget(token, card.id, body));
       }}
     />
   );
