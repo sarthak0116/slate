@@ -46,6 +46,12 @@ KNOWN_SKILLS: dict[str, tuple[str, ...]] = {
     "leadership": (),
 }
 
+# Nearly every listing names some of these, so they say little about which role fits. The same list is
+# in web/src/lib/roles.ts.
+SOFT_SKILLS = frozenset(
+    {"communication", "teamwork", "organisation", "problem solving", "responsibility", "leadership"}
+)
+
 MAX_LISTED_SKILLS = 64
 UNCERTAIN_REASON = "Negative, aspirational or instructional context; not counted without review."
 PLAIN_BLOCK_REASON = (

@@ -58,9 +58,10 @@ Slate never puts words in the user's mouth. Every claim in a draft must trace ba
 
 ### 4.2 Job matches
 
-- `GET /v1/jobs?query=&location=&resumeId=` returns job cards: title, company, location, deadline, url, `matchScore` (0-1), `matchedSkills`, `missingSkills`, a one-sentence `reason`, `freshness` (`active`, `stale`, `unknown`), `level` (`intern` or `entry`), `sourceName` and `postedAt`. Listings that are `closed` or `no_longer_listed` are hidden. At most 500 cards: best match first with a resume, newest first without.
+- `GET /v1/jobs?query=&location=&resumeId=` returns job cards: title, company, location, deadline, url, `matchScore` (0-1), `fitRank` (for sorting only), `matchedSkills`, `missingSkills`, a one-sentence `reason`, `freshness` (`active`, `stale`, `unknown`), `level` (`intern` or `entry`), `sourceName` and `postedAt`. Listings that are `closed` or `no_longer_listed` are hidden. At most 500 cards: best match first with a resume, newest first without.
 - Only India intern and entry-level listings are stored, by a refresh job (`python -m slate.feeds`) that is the only code talking to job sources.
 - Score and reason come from the same matched/missing split, so they always agree. Matching ignores case and whitespace; a repeated required skill counts once.
+- Best match first follows `fitRank`, not `matchScore`: a role naming one skill that the resume has ranks below one where it has 2 of 3, and soft skills count for a tenth of a tool.
 - Location matching handles aliases (Bangalore finds Bengaluru) and multi-city labels. "Remote, India" is not matched by a plain "Remote" search.
 - Same input, same scores.
 - Source: a curated sample set first, stored in the database (not hardcoded) so real sources can be added later.

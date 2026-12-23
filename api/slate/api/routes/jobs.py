@@ -24,6 +24,8 @@ class JobCard(ApiModel):
     url: str
     # The match fields are null when no resumeId is given: nothing was matched.
     match_score: float | None
+    # Orders roles by fit; not a number to show.
+    fit_rank: float | None
     matched_skills: list[str] | None
     missing_skills: list[str] | None
     reason: str | None
@@ -69,6 +71,7 @@ def search(
             deadline=c.deadline,
             url=c.url,
             match_score=c.match_score if matched else None,
+            fit_rank=c.fit_rank if matched else None,
             matched_skills=list(c.matched_skills) if matched else None,
             missing_skills=list(c.missing_skills) if matched else None,
             reason=c.reason if matched else None,

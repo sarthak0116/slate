@@ -5,7 +5,7 @@ import type { RoleCard } from "@/lib/roles";
 
 const role = (id: string, matched: string[], missing: string[]): RoleCard => ({
   kind: "listing", id, title: `Role ${id}`, company: "Acme", location: "", level: "intern",
-  matchScore: matched.length / (matched.length + missing.length || 1), matched, missing, reason: null,
+  matchScore: matched.length / (matched.length + missing.length || 1), fitRank: matched.length / (matched.length + missing.length + 2), matched, missing, reason: null,
   sourceName: "", freshness: "active", postedAt: null, deadline: null, url: null, label: null,
 });
 const draft = (over: Partial<DraftDto>) =>
@@ -44,6 +44,12 @@ describe("cards", () => {
     expect(nextSkill(CARDS, AIM)!.title).toBe("tableau");
     expect(nextSkill(CARDS, AIM)!.body).toContain("2 of 2");
     expect(nextSkill([role("a", ["sql"], [])], AIM)).toBeNull();
+  });
+  it("names a tool to learn before a soft skill more roles ask for", () => {
+    const cards = [role("a", [], ["communication", "excel"]), role("b", [], ["communication"])];
+    expect(nextSkill(cards, null)!.title).toBe("excel");
+    expect(nextSkill(cards, AIM)!.title).toBe("excel");
+    expect(nextSkill([cards[1]], null)!.title, "a soft skill when it is the only gap").toBe("communication");
   });
   it("counts stopped lines, and has no card without a draft or a scored session", () => {
     expect(claims([draft({ violations: [{ code: "x", line: "", detail: "" }] })])!.title).toBe("1 line stopped");

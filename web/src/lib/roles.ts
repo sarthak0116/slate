@@ -13,6 +13,8 @@ export type JobCardDto = {
   deadline: string | null;
   url: string;
   matchScore: number | null;
+  /** The API's order of fit. Only for sorting. */
+  fitRank: number | null;
   matchedSkills: string[] | null;
   missingSkills: string[] | null;
   reason: string | null;
@@ -34,6 +36,8 @@ export type TargetDto = {
   label: TargetLabel;
   createdAt: string;
   matchScore: number | null;
+  /** The API's order of fit. Only for sorting. */
+  fitRank: number | null;
   matchedSkills: string[] | null;
   missingSkills: string[] | null;
   reason: string | null;
@@ -46,7 +50,7 @@ export type RequirementsDto = {
   by: "model" | "rules";
 };
 
-export type TargetFullDto = Omit<TargetDto, "matchScore" | "matchedSkills" | "missingSkills" | "reason"> & {
+export type TargetFullDto = Omit<TargetDto, "matchScore" | "fitRank" | "matchedSkills" | "missingSkills" | "reason"> & {
   rawText: string;
   requirements: RequirementsDto | null;
 };
@@ -85,6 +89,8 @@ export type RoleCard = {
   location: string;
   level: Level | null;
   matchScore: number | null;
+  /** The API's order of fit. Only for sorting. */
+  fitRank: number | null;
   matched: string[];
   missing: string[];
   reason: string | null;
@@ -147,6 +153,7 @@ export function toCards(jobs: JobCardDto[], targets: TargetDto[]): RoleCard[] {
     location: j.location,
     level: j.level,
     matchScore: j.matchScore,
+    fitRank: j.fitRank,
     matched: j.matchedSkills ?? [],
     missing: j.missingSkills ?? [],
     reason: j.reason,
@@ -170,6 +177,7 @@ export function toCards(jobs: JobCardDto[], targets: TargetDto[]): RoleCard[] {
     location: "",
     level: null,
     matchScore: t.matchScore,
+    fitRank: t.fitRank,
     matched: t.matchedSkills ?? [],
     missing: t.missingSkills ?? [],
     reason: t.reason,
@@ -247,12 +255,15 @@ function time(value: string | null): number | null {
 
 export function sortCards(cards: RoleCard[], sort: Sort): RoleCard[] {
   const by: Record<Sort, (a: RoleCard, b: RoleCard) => number> = {
-    fit: (a, b) => desc(a.matchScore, b.matchScore),
+    fit: (a, b) => desc(a.fitRank, b.fitRank),
     newest: (a, b) => desc(time(a.postedAt), time(b.postedAt)),
     deadline: (a, b) => asc(time(a.deadline), time(b.deadline)),
   };
   return [...cards].sort((a, b) => by[sort](a, b) || tie(a, b));
 }
+
+/** Skills nearly every listing names. The same list as SOFT_SKILLS in api/slate/domain/skills.py. */
+export const SOFT_SKILLS = new Set(["communication", "teamwork", "organisation", "problem solving", "responsibility", "leadership"]);
 
 /** The skills missing from the most cards in view: each counted once per card, ignoring case. */
 export function mostMissing(cards: RoleCard[], n = 3): { skill: string; count: number }[] {

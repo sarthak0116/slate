@@ -20,7 +20,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
 from slate.domain.errors import DomainError
-from slate.domain.skills import normalize
+from slate.domain.skills import SOFT_SKILLS, normalize
 
 Freshness = Literal["active", "stale", "no_longer_listed", "unknown", "closed"]
 # What the latest refresh of the listing's source reported for it.
@@ -69,6 +69,8 @@ class Listing:
 @dataclass(frozen=True)
 class Match:
     match_score: float
+    # For ordering only, never shown: see _fit_rank.
+    fit_rank: float
     matched_skills: tuple[str, ...]
     missing_skills: tuple[str, ...]
     reason: str
@@ -84,6 +86,7 @@ class JobCard:
     deadline: str | None
     url: str
     match_score: float
+    fit_rank: float
     matched_skills: tuple[str, ...]
     missing_skills: tuple[str, ...]
     reason: str
@@ -110,7 +113,20 @@ def match(resume_skills: Iterable[str], listing: Listing) -> Match:
         (matched if key in have else missing).append(skill.strip())
     total = len(matched) + len(missing)
     score = round(len(matched) / total, 2) if total else 0.0
-    return Match(score, tuple(matched), tuple(missing), _reason(matched, missing))
+    return Match(
+        score, _fit_rank(matched, missing), tuple(matched), tuple(missing), _reason(matched, missing)
+    )
+
+
+def _fit_rank(matched: Sequence[str], missing: Sequence[str]) -> float:
+    """The share of skills matched, held back while there is little to go on: having 2 of 3 ranks above
+    having the only 1 a listing names. Soft skills count for a tenth of a tool."""
+
+    def weigh(skills: Sequence[str]) -> float:
+        return sum(0.1 if normalize(s) in SOFT_SKILLS else 1.0 for s in skills)
+
+    have = weigh(matched)
+    return round(have / (have + weigh(missing) + 2), 4)
 
 
 def _reason(matched: Sequence[str], missing: Sequence[str]) -> str:
@@ -239,6 +255,7 @@ def search_jobs(
                 deadline=item.deadline,
                 url=item.url,
                 match_score=m.match_score,
+                fit_rank=m.fit_rank,
                 matched_skills=m.matched_skills,
                 missing_skills=m.missing_skills,
                 reason=m.reason,
@@ -253,4 +270,4 @@ def search_jobs(
         cards.sort(key=lambda c: (c.source, c.source_id))
         cards.sort(key=lambda c: c.posted_at.timestamp() if c.posted_at else float("-inf"), reverse=True)
         return tuple(cards[:limit])
-    return tuple(sorted(cards, key=lambda c: (-c.match_score, c.source, c.source_id))[:limit])
+    return tuple(sorted(cards, key=lambda c: (-c.fit_rank, c.source, c.source_id))[:limit])

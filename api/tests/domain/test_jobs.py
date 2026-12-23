@@ -354,6 +354,31 @@ def test_sorted_by_score_then_identity() -> None:
     ]
 
 
+def test_more_evidence_ranks_above_a_perfect_match_on_one_skill() -> None:
+    listings = (
+        listing(["sql"], source_id="one_of_one"),
+        listing(["sql", "python", "tableau"], source_id="two_of_three"),
+        listing(["sql", "docker"], source_id="one_of_two"),
+        listing(["docker"], source_id="none"),
+    )
+    cards = search_jobs("", "", ["sql", "python"], listings, now=NOW)
+    assert ids(cards) == ["two_of_three", "one_of_one", "one_of_two", "none"]
+
+
+def test_soft_skills_count_for_less_than_tools() -> None:
+    listings = (
+        listing(["communication", "teamwork", "leadership"], source_id="soft"),
+        listing(["sql", "docker"], source_id="tool"),
+    )
+    skills = ["communication", "teamwork", "leadership", "sql"]
+    assert ids(search_jobs("", "", skills, listings, now=NOW)) == ["tool", "soft"]
+
+
+def test_nothing_matched_ranks_zero() -> None:
+    assert match([], listing(["python"])).fit_rank == 0.0
+    assert match(["python"], listing([])).fit_rank == 0.0
+
+
 def test_same_input_same_output_regardless_of_listing_order() -> None:
     first = search_jobs("", "", SKILLS, FAKE, now=NOW)
     assert first == search_jobs("", "", SKILLS, FAKE, now=NOW)

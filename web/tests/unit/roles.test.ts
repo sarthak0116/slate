@@ -29,6 +29,7 @@ function job(over: Partial<JobCardDto> = {}): JobCardDto {
     deadline: null,
     url: "https://e.com/j1",
     matchScore: 0.5,
+    fitRank: 0.25,
     matchedSkills: ["sql"],
     missingSkills: ["tableau"],
     reason: "Matches 1 of 2.",
@@ -53,6 +54,7 @@ function target(over: Partial<TargetDto> = {}): TargetDto {
     label: "user_pasted_not_verified",
     createdAt: "2026-12-13T00:00:00Z",
     matchScore: 0.7,
+    fitRank: 0.33,
     matchedSkills: ["excel"],
     missingSkills: ["power bi"],
     reason: "Matches 1 of 2.",
@@ -116,19 +118,19 @@ describe("closingThisWeek", () => {
 });
 
 describe("sortCards", () => {
-  const a = card({ id: "a", matchScore: 0.5, postedAt: "2026-12-01T00:00:00Z", deadline: "2027-01-10" });
-  const b = card({ id: "b", matchScore: 0.9, postedAt: null, deadline: null });
-  const c = card({ id: "c", matchScore: null, postedAt: "2026-12-10T00:00:00Z", deadline: "2026-12-20" });
+  const a = card({ id: "a", matchScore: 1, fitRank: 0.33, postedAt: "2026-12-01T00:00:00Z", deadline: "2027-01-10" });
+  const b = card({ id: "b", matchScore: 0.67, fitRank: 0.4, postedAt: null, deadline: null });
+  const c = card({ id: "c", matchScore: null, fitRank: null, postedAt: "2026-12-10T00:00:00Z", deadline: "2026-12-20" });
 
-  it("sorts by fit, newest and deadline with nulls last", () => {
+  it("sorts by the API's fit rank, newest and deadline with nulls last", () => {
     expect(sortCards([a, b, c], "fit").map((x) => x.id)).toEqual(["b", "a", "c"]);
     expect(sortCards([a, b, c], "newest").map((x) => x.id)).toEqual(["c", "a", "b"]);
     expect(sortCards([a, b, c], "deadline").map((x) => x.id)).toEqual(["c", "a", "b"]);
   });
 
   it("is stable on ties by kind then id", () => {
-    const x = card({ id: "x", matchScore: 0.5 });
-    const y = card({ id: "w", matchScore: 0.5 });
+    const x = card({ id: "x", fitRank: 0.25 });
+    const y = card({ id: "w", fitRank: 0.25 });
     expect(sortCards([x, y], "fit").map((z) => z.id)).toEqual(["w", "x"]);
   });
 });

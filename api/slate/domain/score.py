@@ -2,7 +2,7 @@
 lost point is named, so the number can be explained and acted on. Nothing here calls a model."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from slate.domain.resume import ParsedResume
 
@@ -69,10 +69,16 @@ _STRONG_IRREGULAR = {
 }
 
 
+# Under this many words a resume shows too little to be called good, whatever else it does right. The web
+# app calls 70 and up "good".
+_SHORT_WORDS = 150
+_SHORT_MAX_TOTAL = 69
+
+
 def score_resume(source_text: str, parsed: ParsedResume) -> Score:
     lines = [line.strip() for line in source_text.splitlines()]
     bullets = [_BULLET.sub("", line) for line in lines if _BULLET.match(line) and _BULLET.sub("", line)]
-    checks = (
+    checks: tuple[Check, ...] = (
         _contact(source_text),
         _sections(lines, parsed),
         _skills(parsed),
@@ -82,7 +88,13 @@ def score_resume(source_text: str, parsed: ParsedResume) -> Score:
         _length(source_text),
         _voice(source_text),
     )
-    return Score(sum(c.points for c in checks), checks)
+    total = sum(c.points for c in checks)
+    if len(source_text.split()) < _SHORT_WORDS and total > _SHORT_MAX_TOTAL:
+        # Charged to the length check, whose points go below zero, so the checks still add up to the total.
+        over = total - _SHORT_MAX_TOTAL
+        checks = tuple(replace(c, points=c.points - over) if c.id == "length" else c for c in checks)
+        total = _SHORT_MAX_TOTAL
+    return Score(total, checks)
 
 
 def _contact(text: str) -> Check:
@@ -169,7 +181,7 @@ def _length(text: str) -> Check:
     words = len(text.split())
     if 250 <= words <= 900:
         points, detail = 10, f"{words} words: a good length for one page."
-    elif 150 <= words < 250 or 900 < words <= 1200:
+    elif _SHORT_WORDS <= words < 250 or 900 < words <= 1200:
         points, detail = (
             5,
             f"{words} words." + (" Add more about what you did." if words < 250 else " Trim to one page."),
@@ -177,7 +189,7 @@ def _length(text: str) -> Check:
     else:
         points, detail = (
             0,
-            f"{words} words." + (" Too short to show your work." if words < 150 else " Too long."),
+            f"{words} words." + (" Too short to show your work." if words < _SHORT_WORDS else " Too long."),
         )
     return Check("length", "Length", points, 10, detail)
 

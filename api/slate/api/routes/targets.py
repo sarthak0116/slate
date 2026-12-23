@@ -43,6 +43,7 @@ class TargetListItem(ApiModel):
 class TargetListEntry(TargetListItem):
     # Fit against the given resume, for the newest version of each lineage only; null otherwise.
     match_score: float | None = None
+    fit_rank: float | None = None
     matched_skills: list[str] | None = None
     missing_skills: list[str] | None = None
     reason: str | None = None
@@ -177,6 +178,7 @@ def list_targets(
                 continue
             m = jobs.match(skills, domain.as_listing(stored.target))
             entry.match_score = m.match_score
+            entry.fit_rank = m.fit_rank
             entry.matched_skills = list(m.matched_skills)
             entry.missing_skills = list(m.missing_skills)
             entry.reason = m.reason

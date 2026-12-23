@@ -105,7 +105,13 @@ def test_list_is_newest_first_without_raw_text(client: TestClient) -> None:
     items = r.json()
     assert [i["id"] for i in items] == [second["id"], first["id"]]
     assert "rawText" not in items[0]
-    no_match = {"matchScore": None, "matchedSkills": None, "missingSkills": None, "reason": None}
+    no_match = {
+        "matchScore": None,
+        "fitRank": None,
+        "matchedSkills": None,
+        "missingSkills": None,
+        "reason": None,
+    }
     assert items[0] == {k: v for k, v in second.items() if k not in ("rawText", "requirements")} | no_match
 
 
@@ -149,6 +155,7 @@ def test_targets_with_resume_carry_match(client: TestClient) -> None:
     (item,) = listed(client, ASHA, resumeId=resume_id)
     assert item["matchedSkills"] == ["python", "sql"] and item["missingSkills"] == ["docker"]
     assert item["matchScore"] == 0.67 and item["reason"].startswith("Matches 2 of 3")
+    assert item["fitRank"] > 0
 
 
 def test_target_naming_no_skills_scores_zero_with_reason(client: TestClient) -> None:

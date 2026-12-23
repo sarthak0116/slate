@@ -89,6 +89,7 @@ def test_without_resume_match_fields_are_null(client: TestClient, engine: Engine
         "deadline": "2027-02-28",
         "url": "https://example.com/jobs/001",
         "matchScore": None,
+        "fitRank": None,
         "matchedSkills": None,
         "missingSkills": None,
         "reason": None,
@@ -117,10 +118,12 @@ def test_with_resume_matches_its_skills_best_first(client: TestClient, engine: E
     assert [(ids[c["id"]], c["matchScore"]) for c in cards] == [
         ("job_001", 0.5),
         ("job_004", 0.5),
+        ("job_005", 0.25),  # one of its gaps is a soft skill, so it ranks above job_002
         ("job_002", 0.25),
-        ("job_005", 0.25),
         ("job_003", 0.0),
     ]
+    ranks = [c["fitRank"] for c in cards]
+    assert ranks == sorted(ranks, reverse=True) and ranks[0] > ranks[-1] == 0.0
     first = cards[0]
     assert first["matchedSkills"] == ["python", "sql"]
     assert first["missingSkills"] == ["excel", "statistics"]
@@ -202,6 +205,7 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
         "deadline",
         "url",
         "matchScore",
+        "fitRank",
         "matchedSkills",
         "missingSkills",
         "reason",

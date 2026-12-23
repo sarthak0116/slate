@@ -2,7 +2,7 @@
 
 import type { DraftDto } from "./drafts";
 import type { InterviewListItem } from "./interview";
-import { mostMissing, shownScore, sortCards, type RoleCard } from "./roles";
+import { SOFT_SKILLS, mostMissing, shownScore, sortCards, type RoleCard } from "./roles";
 
 /** The role the person is aiming at, kept in the browser like the pinned resume. */
 export type Aim = { kind: RoleCard["kind"]; id: string; title: string; company: string };
@@ -150,11 +150,13 @@ export function practice(sessions: InterviewListItem[]): AgentCard | null {
   };
 }
 
-/** The next skill to learn: the aimed role's first gap, or the one the most roles in view ask for. */
+/** The next skill to learn: the aimed role's first gap, or the one the most roles in view ask for.
+ *  A tool comes before a soft skill. */
 export function nextSkill(cards: RoleCard[], aim: Aim | null): AgentCard | null {
   const aimed = aim ? cards.find((c) => c.kind === aim.kind && c.id === aim.id) : undefined;
   const counts = mostMissing(cards, Infinity);
-  const wanted = aimed ? counts.find((c) => aimed.missing.some((m) => m.trim().toLowerCase() === c.skill.toLowerCase())) : counts[0];
+  const gaps = aimed ? counts.filter((c) => aimed.missing.some((m) => m.trim().toLowerCase() === c.skill.toLowerCase())) : counts;
+  const wanted = gaps.find((c) => !SOFT_SKILLS.has(c.skill.toLowerCase())) ?? gaps[0];
   if (!wanted) return null;
   return {
     id: "roadmap",
