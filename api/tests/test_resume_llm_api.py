@@ -12,10 +12,10 @@ from slate.llm.client import FakeLLM, LLMUnavailable
 from tests.test_auth import bearer, make_settings
 
 TEXT = (
-    "Asha Verma\n\nSkills: Python, SQL\nBuilt dashboards in Power BI\n\n"
+    "Asha Verma\n\nSkills: Python, SQL\nBuilt dashboards in Looker\n\n"
     "Education\nB.Tech CSE, IIITM Gwalior, 2027\n"
 )
-POWER_BI = {"skills": [{"name": "Power BI", "quote": "Built dashboards in Power BI", "uncertain": False}]}
+LOOKER = {"skills": [{"name": "Looker", "quote": "Built dashboards in Looker", "uncertain": False}]}
 ASHA = bearer("dev:asha@example.com")
 GUEST = bearer("dev-guest:1")
 
@@ -38,20 +38,20 @@ def skills(data: dict[str, Any]) -> dict[str, str]:
 
 
 def test_model_skills_quoted_in_the_resume_are_added(migrated_url: str) -> None:
-    fake = FakeLLM([POWER_BI])
+    fake = FakeLLM([LOOKER])
     r = client_with(migrated_url, fake).post("/v1/resumes", json={"text": TEXT}, headers=ASHA)
     assert r.status_code == 201, r.text
     found = skills(r.json())
-    assert found["power bi"] == "model_quote"
+    assert found["looker"] == "model_quote"
     assert found["python"] == "known_phrase"
-    line = next(s["line"] for s in r.json()["skills"] if s["skill"] == "power bi")
-    assert TEXT.split("\n")[line] == "Built dashboards in Power BI"
+    line = next(s["line"] for s in r.json()["skills"] if s["skill"] == "looker")
+    assert TEXT.split("\n")[line] == "Built dashboards in Looker"
 
 
 def test_the_prompt_holds_the_resume_and_nothing_about_the_user(migrated_url: str) -> None:
-    fake = FakeLLM([POWER_BI])
+    fake = FakeLLM([LOOKER])
     client_with(migrated_url, fake).post("/v1/resumes", json={"text": TEXT}, headers=ASHA)
-    assert "Power BI" in fake.prompts[0]
+    assert "Looker" in fake.prompts[0]
     assert "asha@example.com" not in fake.prompts[0]
 
 
@@ -59,30 +59,30 @@ def test_model_failure_falls_back_to_the_rules(migrated_url: str) -> None:
     fake = FakeLLM([LLMUnavailable("timed out")])
     r = client_with(migrated_url, fake).post("/v1/resumes", json={"text": TEXT}, headers=ASHA)
     assert r.status_code == 201
-    assert "power bi" not in skills(r.json())
+    assert "looker" not in skills(r.json())
     assert "python" in skills(r.json())
 
 
 def test_no_key_means_no_model_call(migrated_url: str) -> None:
     r = client_with(migrated_url, None).post("/v1/resumes", json={"text": TEXT}, headers=ASHA)
     assert r.status_code == 201
-    assert "power bi" not in skills(r.json())
+    assert "looker" not in skills(r.json())
 
 
 def test_over_the_limit_falls_back_without_calling_the_model(migrated_url: str, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(llm_calls, "ACCOUNT_PER_HOUR", 1)
-    fake = FakeLLM([POWER_BI, POWER_BI])
+    fake = FakeLLM([LOOKER, LOOKER])
     client = client_with(migrated_url, fake)
     first = client.post("/v1/resumes", json={"text": TEXT}, headers=ASHA)
     second = client.post("/v1/resumes", json={"text": TEXT + "\n"}, headers=ASHA)
     assert first.status_code == second.status_code == 201
-    assert "power bi" in skills(first.json())
-    assert "power bi" not in skills(second.json())
+    assert "looker" in skills(first.json())
+    assert "looker" not in skills(second.json())
     assert len(fake.prompts) == 1
 
 
 def test_a_guest_over_the_resume_limit_spends_no_model_call(migrated_url: str) -> None:
-    fake = FakeLLM([POWER_BI, POWER_BI])
+    fake = FakeLLM([LOOKER, LOOKER])
     client = client_with(migrated_url, fake)
     assert client.post("/v1/resumes", json={"text": TEXT}, headers=GUEST).status_code == 201
     r = client.post("/v1/resumes", json={"text": TEXT}, headers=GUEST)
@@ -108,8 +108,8 @@ def test_model_text_never_reaches_the_response(migrated_url: str) -> None:
 
 
 INSIGHT = {
-    **POWER_BI,
-    "summary": "Strongest in Python, SQL and Power BI.",
+    **LOOKER,
+    "summary": "Strongest in Python, SQL and Looker.",
     "tips": ["Add a number to each bullet."],
 }
 

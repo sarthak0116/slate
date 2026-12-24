@@ -18,7 +18,16 @@ _NAMES = {
     "postgresql": "PostgreSQL",
     "javascript": "JavaScript",
     "typescript": "TypeScript",
+    "html": "HTML",
     "css": "CSS",
+    "mongodb": "MongoDB",
+    "mysql": "MySQL",
+    "tensorflow": "TensorFlow",
+    "numpy": "NumPy",
+    "pandas": "pandas",
+    "power bi": "Power BI",
+    "spring boot": "Spring Boot",
+    "google cloud": "Google Cloud",
     "pytorch": "PyTorch",
     "aws": "AWS",
 }
@@ -36,7 +45,7 @@ class JobContext:
 
 
 def _name(skill: str) -> str:
-    if skill in SOFT_SKILLS or " " in skill:
+    if skill not in _NAMES and (skill in SOFT_SKILLS or " " in skill):
         return skill
     return _NAMES.get(skill, skill[:1].upper() + skill[1:])
 

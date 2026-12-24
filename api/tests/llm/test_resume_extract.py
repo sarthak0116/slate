@@ -8,7 +8,7 @@ RESUME = "\n".join(
         "Skills: Python, SQL",
         "Experience",
         "Data Analyst at Acme Analytics, 8 months",
-        "Built dashboards in Power BI and cleaned data with pandas",
+        "Built dashboards in Looker and cleaned data with pandas",
         "Currently learning Kubernetes",
         "Education",
         "B.Tech Computer Science, IIITM Gwalior, 2025",
@@ -25,9 +25,9 @@ def run(reply: dict[str, object], text: str = RESUME):  # type: ignore[no-untype
 
 
 def test_keeps_a_skill_quoted_from_the_resume() -> None:
-    found = run({"skills": [skill("Power BI", "Built dashboards in Power BI")]})
+    found = run({"skills": [skill("Looker", "Built dashboards in Looker")]})
     assert [(s.skill, s.source, s.evidence) for s in found.skills] == [
-        ("power bi", "model_quote", "Built dashboards in Power BI")
+        ("looker", "model_quote", "Built dashboards in Looker")
     ]
 
 
@@ -37,7 +37,7 @@ def test_drops_a_quote_that_is_not_in_the_resume() -> None:
 
 
 def test_drops_a_skill_whose_name_is_not_in_its_quote() -> None:
-    found = run({"skills": [skill("Tableau", "Built dashboards in Power BI")]})
+    found = run({"skills": [skill("Tableau", "Built dashboards in Looker")]})
     assert found.skills == ()
 
 
@@ -144,7 +144,7 @@ def test_merge_keeps_rule_skills_and_adds_new_model_ones() -> None:
         {
             "skills": [
                 skill("Python", "Skills: Python, SQL"),
-                skill("Power BI", "Built dashboards in Power BI"),
+                skill("Looker", "Built dashboards in Looker"),
             ],
             "experience": [
                 {
@@ -159,7 +159,7 @@ def test_merge_keeps_rule_skills_and_adds_new_model_ones() -> None:
     merged = merge(parsed, found)
     by_name = {s.skill: s.source for s in merged.skills}
     assert by_name["python"] != "model_quote"  # the rule parser found it first
-    assert by_name["power bi"] == "model_quote"
+    assert by_name["looker"] == "model_quote"
     assert Experience("Data Analyst", "Acme Analytics", 8) in merged.experience
     assert merged.source_sha256 == parsed.source_sha256
 
@@ -268,7 +268,7 @@ def test_redaction_stays_fast_on_hostile_text() -> None:
         assert time.perf_counter() - start < 0.5
 
 
-GOOD_SUMMARY = "Data Analyst at Acme Analytics for 8 months, strongest in Python, SQL and Power BI."
+GOOD_SUMMARY = "Data Analyst at Acme Analytics for 8 months, strongest in Python, SQL and Looker."
 
 
 def test_keeps_a_summary_whose_numbers_and_names_are_in_the_resume() -> None:
