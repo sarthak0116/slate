@@ -45,7 +45,7 @@ async function guestWithResume(page: Page) {
   await expect(page.getByRole("region", { name: "Found on your resume" })).toBeVisible(SLOW);
 }
 
-test("roles: list, filters, a role on the slate, paste a job, fit check and plan", async ({ page }) => {
+test("roles: list, filters, a role on the slate, paste a job, fit check, a skill tried on and plan", async ({ page }) => {
   test.setTimeout(150_000);
   await guestWithResume(page);
   await page.goto("/app/roles");
@@ -93,37 +93,25 @@ test("roles: list, filters, a role on the slate, paste a job, fit check and plan
   await main.getByRole("button", { name: "Close" }).click();
   await expect(main.getByText("you pasted this")).toBeVisible();
   await main.getByRole("button", { name: /^Yours 1$/ }).click();
+
+  // Of its three skills only Docker is not on the resume: trying it on completes the role, taking it off undoes that.
+  const mine = main.locator("article.role");
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText("2 of 3");
+  const docker = main.getByRole("button", { name: /^Docker/ });
+  await docker.click();
+  await expect(docker).toHaveAttribute("aria-pressed", "true");
+  await expect(mine).toContainText("3 of 3 with it");
+  await expect(main.getByRole("heading", { name: "Docker completes 1 role" })).toBeVisible();
+  await main.getByRole("button", { name: "Take it off" }).click();
+  await expect(docker).toHaveAttribute("aria-pressed", "false");
+  await expect(mine).toContainText("2 of 3");
+
   await main.getByRole("button", { name: "Plan these skills" }).click();
   await expect(page.getByRole("dialog", { name: /Plan/ })).toContainText(/docker/i, SLOW);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   await expect(main.getByText("Jobs by")).toBeVisible();
-});
-
-test("roles: a missing skill tried on fills the role it completes, and comes off again", async ({ page }) => {
-  test.setTimeout(90_000);
-  await guestWithResume(page);
-  await page.goto("/app/roles");
-  const main = page.getByRole("main");
-  await main.getByRole("button", { name: /Check a job you found/ }).click(SLOW);
-  await main.getByLabel("Check a job you found").fill(POSTING); // of its three skills, only Docker is not on the resume
-  await main.getByLabel("Job title").fill("Data Engineer Trainee");
-  await main.getByLabel("Company or drive").fill("Campus drive");
-  await main.getByRole("button", { name: "Check my chances" }).click();
-  await main.getByRole("button", { name: "Close" }).click(SLOW);
-  await main.getByRole("button", { name: /^Yours 1$/ }).click();
-  const role = main.locator("article.role");
-  await expect(role).toContainText("2 of 3");
-
-  const docker = main.getByRole("button", { name: /^Docker/ });
-  await docker.click();
-  await expect(role).toContainText("3 of 3 with it");
-  await expect(main.getByRole("heading", { name: "Docker completes 1 role" })).toBeVisible();
-  await expect(docker).toHaveAttribute("aria-pressed", "true");
-
-  await main.getByRole("button", { name: "Take it off" }).click();
-  await expect(role).toContainText("2 of 3");
-  await expect(docker).toHaveAttribute("aria-pressed", "false");
 });
 
 test("roles: a LinkedIn link is refused with a paste hint", async ({ page }) => {

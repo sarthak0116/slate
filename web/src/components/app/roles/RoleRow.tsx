@@ -35,6 +35,7 @@ export function RoleRow({ card, now, i, open, focus, onOpen }: {
         <p>
           {[card.company, card.location].filter(Boolean).join(", ")}
           {card.level && <span className="tag">{LEVEL[card.level]}</span>}
+          {card.isNew && <span className="tag">New</span>}
         </p>
       </div>
       <div className="role__fit">

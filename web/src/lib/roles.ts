@@ -102,13 +102,16 @@ export type RoleCard = {
   label: TargetLabel | null;
   /** It asks for the skill being tried on, which counts as matched here (withSkill). */
   tried?: true;
+  /** It has come in since this person last looked (lib/seen.ts). */
+  isNew?: true;
 };
 
-export type Filter = "all" | "yours" | "intern" | "entry" | "remote" | "closing";
+export type Filter = "all" | "new" | "yours" | "intern" | "entry" | "remote" | "closing";
 export type Sort = "fit" | "newest" | "deadline";
 
 export const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
+  { id: "new", label: "New" },
   { id: "yours", label: "Yours" },
   { id: "intern", label: "Internships" },
   { id: "entry", label: "Entry" },
@@ -212,6 +215,8 @@ function matches(card: RoleCard, filter: Filter, now: Date): boolean {
   switch (filter) {
     case "all":
       return true;
+    case "new":
+      return !!card.isNew;
     case "yours":
       return card.kind === "pasted";
     case "intern":

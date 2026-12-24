@@ -1,6 +1,7 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import {
@@ -18,6 +19,7 @@ import {
   type Sort,
 } from "@/lib/roles";
 import { skillName } from "@/lib/resume";
+import { look, useFound } from "@/lib/seen";
 import { roadmap, useRoles } from "@/lib/useRoles";
 import { Marked } from "../../Marks";
 import { Scribble } from "../Chalked";
@@ -33,6 +35,7 @@ import { RolesBoard } from "./RolesBoard";
 const SEARCH_DELAY_MS = 350;
 const PLAN_TITLE: Record<Filter, string> = {
   all: "these roles",
+  new: "these new roles",
   yours: "your jobs",
   intern: "these internships",
   entry: "these entry roles",
@@ -57,12 +60,13 @@ type Sheet = { state: "loading" | "ready" | "error"; milestones: MilestoneDto[];
 export function RolesPlace() {
   const me = useMe();
   const pinned = usePinnedResume();
+  const params = useSearchParams();
   const [queryInput, setQueryInput] = useState("");
   const [locationInput, setLocationInput] = useState("");
   const query = useDebounced(queryInput.trim(), SEARCH_DELAY_MS);
   const location = useDebounced(locationInput.trim(), SEARCH_DELAY_MS);
   const roles = useRoles(query, location);
-  const [picked, setFilter] = useState<Filter | null>(null);
+  const [pick, setPick] = useState<{ sent: string | null; filter: Filter } | null>(null);
   const [sort, setSort] = useState<Sort>("fit");
   const [openId, setOpenId] = useState<string | null>(null);
   const [closedId, setClosedId] = useState<string | null>(null);
@@ -74,12 +78,23 @@ export function RolesPlace() {
   const [now] = useState(() => new Date());
 
   const loadedCards = roles.state === "ready" ? roles.cards : null;
-  const cards = useMemo(() => loadedCards ?? [], [loadedCards]);
+  // Without a search, every role there is is in front of them: what was not there the last time is new.
+  const userId = roles.state === "ready" ? roles.userId : null;
+  const searching = roles.state !== "ready" || roles.searching || query !== "" || location !== "";
+  useLayoutEffect(() => {
+    if (userId && loadedCards && !searching) look(userId, loadedCards);
+  }, [userId, loadedCards, searching]);
+  const found = useFound(userId);
+  const cards = useMemo(() => (loadedCards ?? []).map((c) => (found.has(c.id) ? { ...c, isNew: true as const } : c)), [loadedCards, found]);
   const hasResume = roles.state === "ready" && roles.resumeId !== null;
   const counts = useMemo(() => filterCounts(cards, now), [cards, now]);
-  // Until a filter is picked it is what they told Slate they hope for, if there is any of it.
+  // Until a filter is picked: the new ones, when Home sent them here for those, or what they told Slate they hope for. Being
+  // sent here again counts from the start: the place is kept as it was left.
+  const sent = params.get("show");
+  const setFilter = (filter: Filter) => setPick({ sent, filter });
   const goal = me.state === "ready" ? me.me.goal : null;
-  const filter = picked ?? (goal && goal !== "any" && counts[goal] > 0 ? goal : "all");
+  const start: Filter[] = [...(sent === "new" ? ["new" as const] : []), ...(goal && goal !== "any" ? [goal] : [])];
+  const filter = (pick?.sent === sent ? pick.filter : null) ?? start.find((f) => counts[f] > 0) ?? "all";
   const effectiveSort: Sort = hasResume ? sort : sort === "fit" ? "newest" : sort;
   const asTheyAre = useMemo(
     () => sortCards(applyFilter(cards, filter, now), effectiveSort),
@@ -166,7 +181,7 @@ export function RolesPlace() {
         </div>
 
         <div className="roles__show" role="group" aria-label="Show">
-            {FILTERS.map((f) => (
+            {FILTERS.filter((f) => f.id !== "new" || counts.new > 0).map((f) => (
               <button
                 key={f.id}
                 type="button"

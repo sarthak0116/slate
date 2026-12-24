@@ -6,12 +6,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useAim } from "@/lib/aim";
 import { apiFetch } from "@/lib/api";
 import type { Mood } from "@/lib/chalk";
-import { claims, matching, nextSkill, nextStep, practice, reading, STEPS, waiting, type AgentCard } from "@/lib/desk";
+import { arrived, claims, matching, nextSkill, nextStep, practice, reading, STEPS, waiting, type AgentCard } from "@/lib/desk";
 import { latestVersions, type DraftDto } from "@/lib/drafts";
 import type { InterviewListItem } from "@/lib/interview";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import type { Resume } from "@/lib/resume";
+import { useLastLook } from "@/lib/seen";
 import { useRoles } from "@/lib/useRoles";
 import { Marked } from "../../Marks";
 import { Scribble, Tick } from "../Chalked";
@@ -79,6 +80,8 @@ function Desk({
   const [work, setWork] = useState<Work | null>(null);
   const roles = useRoles("", "");
   const { aim } = useAim();
+  const seen = useLastLook(userId);
+  const [now] = useState(() => new Date());
   // The slip pointed at or focused: the words it rests on stay marked on the paper.
   const [pointed, setPointed] = useState<AgentCard["id"] | null>(null);
 
@@ -105,8 +108,9 @@ function Desk({
     if (!resume || !work) return null;
     const found = [cards && matching(cards, aim), claims(work.drafts), practice(work.sessions), cards && nextSkill(cards, aim)].filter((c) => c !== null);
     const slips = found.length < 4 ? [reading(resume.skills.map((s) => s.skill)), ...found] : found;
-    return { next: waiting(aim, work.drafts, guest), step: nextStep(aim, work.drafts), slips };
-  }, [resume, work, cards, aim, guest]);
+    const news = cards && arrived(cards, seen, now);
+    return { next: waiting(aim, work.drafts, guest), step: nextStep(aim, work.drafts), slips: news ? [news, ...slips].slice(0, 4) : slips };
+  }, [resume, work, cards, aim, guest, seen, now]);
 
   if (failed) return <Trouble onRetry={() => location.reload()}>Slate can&apos;t load your resume right now.</Trouble>;
   if (!resume || !said) return <HomeSkeleton />;

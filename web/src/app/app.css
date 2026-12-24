@@ -615,6 +615,9 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .slips { display: grid; gap: 22px; margin-top: 36px; }
 .slips li { animation: slip-in 560ms cubic-bezier(.3, 1.35, .5, 1) calc(380ms + var(--i) * 90ms) backwards; }
 @keyframes slip-in { from { transform: translateX(-104%); } }
+/* New roles knock twice once they are out. */
+.slip[data-agent="arrived"] { animation: knock 520ms ease-in-out 1400ms 2; }
+@keyframes knock { 45% { translate: var(--knock, 15px 0); } }
 .slip { position: relative; display: grid; align-content: center; gap: 4px; min-height: 138px; margin-left: -60px; padding: 16px 20px 16px 80px; border-radius: 22px; background: var(--sand); color: var(--rail-ink); font-size: 15px; line-height: 1.4; text-decoration: none; transition: transform 320ms cubic-bezier(.3, 1.5, .5, 1); --focus: var(--proof); }
 .slip b { font: 600 21px/1.15 var(--font-display); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .slip b::first-letter { text-transform: uppercase; }
@@ -637,7 +640,7 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   .home__desk { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .slips { grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 0; }
   .slips li { animation-name: row-in; }
-  .slip { min-height: 0; height: 100%; margin-left: 0; padding: 18px 20px; }
+  .slip { min-height: 0; height: 100%; margin-left: 0; padding: 18px 20px; --knock: 0 -8px; }
   .slip:is(:hover, :focus-visible) { transform: translateY(-4px); }
   .roles__search { grid-template-columns: minmax(0, 1fr) auto; }
   .roles__search input:first-child { grid-column: 1 / -1; }

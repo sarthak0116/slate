@@ -104,7 +104,7 @@ describe("filters", () => {
   });
 
   it("counts every filter", () => {
-    expect(filterCounts(cards, NOW)).toEqual({ all: 4, yours: 1, intern: 1, entry: 2, remote: 1, closing: 1 });
+    expect(filterCounts(cards, NOW)).toEqual({ all: 4, new: 0, yours: 1, intern: 1, entry: 2, remote: 1, closing: 1 });
   });
 });
 

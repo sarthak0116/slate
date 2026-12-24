@@ -2,7 +2,8 @@
 
 import type { DraftDto } from "./drafts";
 import type { InterviewListItem } from "./interview";
-import { SOFT_SKILLS, mostMissing, shownScore, sortCards, type RoleCard } from "./roles";
+import { SOFT_SKILLS, isWhole, mostMissing, shownScore, sortCards, type RoleCard } from "./roles";
+import { markNew, sinceWhen, type Seen } from "./seen";
 
 /** The role the person is aiming at, kept in the browser like the pinned resume. */
 export type Aim = { kind: RoleCard["kind"]; id: string; title: string; company: string };
@@ -10,7 +11,7 @@ export type Aim = { kind: RoleCard["kind"]; id: string; title: string; company: 
 export type Dot = "wait" | "proved" | "missing" | "ink";
 
 export type AgentCard = {
-  id: "waiting" | "reading" | "matching" | "claims" | "interview" | "roadmap";
+  id: "waiting" | "arrived" | "reading" | "matching" | "claims" | "interview" | "roadmap";
   dot: Dot;
   label: string;
   title: string;
@@ -119,6 +120,26 @@ export function matching(cards: RoleCard[], aim: Aim | null): AgentCard | null {
     body: !aimed ? `Your best fit: ${role.title}` : role.missing.length > 0 ? `Missing ${list(role.missing.slice(0, 3))}` : "Your resume shows every one",
     href: "/app/roles",
     skills: role.matched,
+  };
+}
+
+/** The roles that have come in since this person last looked at Roles. */
+export function arrived(cards: RoleCard[], seen: Seen | null, now: Date): AgentCard | null {
+  const fresh = sortCards(markNew(cards, seen).filter((c) => c.isNew), "fit");
+  if (!seen || fresh.length === 0) return null;
+  const whole = fresh.filter(isWhole);
+  const close = whole[0] ?? fresh.find((c) => c.matched.length > 0);
+  return {
+    id: "arrived",
+    dot: whole.length > 0 ? "proved" : "ink",
+    label: `Since ${sinceWhen(seen.at, now)}`,
+    title: `${fresh.length} new ${fresh.length === 1 ? "role" : "roles"}`,
+    body:
+      whole.length > 0 ? `You have every skill for ${fresh.length === 1 ? "it" : whole.length}`
+      : close ? `Closest to you: ${close.title}`
+      : `From ${list([...new Set(fresh.map((c) => c.company))].slice(0, 3))}`,
+    href: "/app/roles?show=new",
+    skills: close?.matched,
   };
 }
 
