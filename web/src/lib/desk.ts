@@ -3,6 +3,7 @@
 import { GOOD_SCORE } from "./chalk";
 import type { DraftDto } from "./drafts";
 import type { InterviewListItem } from "./interview";
+import { skillName } from "./resume";
 import { SOFT_SKILLS, isWhole, mostMissing, roleHref, shownScore, sortCards, type RoleCard } from "./roles";
 import { markNew, sinceWhen, type Seen } from "./seen";
 
@@ -140,7 +141,7 @@ export function matching(cards: RoleCard[], aim: Aim | null): AgentCard | null {
     dot: role.missing.length > 0 ? "missing" : "proved",
     label: "Roles",
     title: `${role.matched.length} of ${total} skills`,
-    body: !aimed ? `Your best fit: ${role.title}` : role.missing.length > 0 ? `Missing ${list(role.missing.slice(0, 3))}` : "Your resume shows every one",
+    body: !aimed ? `Your best fit: ${role.title}` : role.missing.length > 0 ? `Missing ${list(role.missing.slice(0, 3).map(skillName))}` : "Your resume shows every one",
     href: roleHref(role),
     skills: role.matched,
   };

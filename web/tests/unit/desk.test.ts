@@ -59,7 +59,7 @@ describe("waiting: one next step at a time", () => {
 
 describe("cards", () => {
   it("shows the aimed role, or the best fit without one", () => {
-    expect(matching(CARDS, AIM)).toMatchObject({ title: "1 of 3 skills", body: "Missing excel and tableau" });
+    expect(matching(CARDS, AIM)).toMatchObject({ title: "1 of 3 skills", body: "Missing Excel and Tableau" });
     expect(matching(CARDS, null)).toMatchObject({ title: "2 of 3 skills", body: "Your best fit: Role b", href: "/app/roles?role=b" });
   });
   it("shows no match card when no role can be compared", () => {
