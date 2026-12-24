@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import {
   FILTERS,
@@ -50,13 +51,14 @@ type Sheet = { state: "loading" | "ready" | "error"; milestones: MilestoneDto[];
 /** The Roles place: real entry-level and intern listings and the person's own jobs, best fit first. The one opened is told in
  *  full on the slate beside the list; on a phone the slate takes the list's place. */
 export function RolesPlace() {
+  const me = useMe();
   const pinned = usePinnedResume();
   const [queryInput, setQueryInput] = useState("");
   const [locationInput, setLocationInput] = useState("");
   const query = useDebounced(queryInput.trim(), SEARCH_DELAY_MS);
   const location = useDebounced(locationInput.trim(), SEARCH_DELAY_MS);
   const roles = useRoles(query, location);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [picked, setFilter] = useState<Filter | null>(null);
   const [sort, setSort] = useState<Sort>("fit");
   const [openId, setOpenId] = useState<string | null>(null);
   const [closedId, setClosedId] = useState<string | null>(null);
@@ -69,12 +71,15 @@ export function RolesPlace() {
   const loadedCards = roles.state === "ready" ? roles.cards : null;
   const cards = useMemo(() => loadedCards ?? [], [loadedCards]);
   const hasResume = roles.state === "ready" && roles.resumeId !== null;
+  const counts = useMemo(() => filterCounts(cards, now), [cards, now]);
+  // Until a filter is picked it is what they told Slate they hope for, if there is any of it.
+  const goal = me.state === "ready" ? me.me.goal : null;
+  const filter = picked ?? (goal && goal !== "any" && counts[goal] > 0 ? goal : "all");
   const effectiveSort: Sort = hasResume ? sort : sort === "fit" ? "newest" : sort;
   const inView = useMemo(
     () => sortCards(applyFilter(cards, filter, now), effectiveSort),
     [cards, filter, now, effectiveSort],
   );
-  const counts = useMemo(() => filterCounts(cards, now), [cards, now]);
   // The open card always shows: a job just added may rank beyond the first page.
   const page = useMemo(() => {
     const first = inView.slice(0, shown);

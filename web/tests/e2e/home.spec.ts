@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { startGuest } from "./guest";
 
 const RESUME = ["Priya Raman", "EXPERIENCE", "Data Intern, Zeta Analytics (6 months)", "• Built weekly SQL reports for 4 teams", "SKILLS", "Python, SQL"].join("\n");
 const SLOW = { timeout: 20_000 };
@@ -7,8 +8,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test("home: a resume and an aimed role put the agents to work, and signing out forgets the role", async ({ page }) => {
   test.setTimeout(150_000);
-  await page.goto("/start");
-  await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/, SLOW);
+  await startGuest(page);
   await page.getByRole("button", { name: "Paste the text instead" }).click();
   await page.getByLabel("Resume text").fill(RESUME);
   await page.getByRole("button", { name: "Read my resume" }).click();

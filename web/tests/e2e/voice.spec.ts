@@ -178,7 +178,7 @@ test("interview: not yet holds a hands-free answer, and reading can be turned of
   await page.goto("/app/interview");
   await page.getByRole("radio", { name: "Out loud" }).check();
   await page.getByRole("button", { name: "Start the interview" }).click();
-  await page.getByRole("button", { name: "Chalk’s voice" }).click();
+  await page.getByRole("button", { name: "Slate’s voice" }).click();
   await page.getByRole("menuitemradio", { name: "Off" }).click();
   await expect(page.getByRole("button", { name: "Hands-free" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Read it again" })).toHaveCount(0);
@@ -233,7 +233,7 @@ test("interview: a natural voice reads, and this device's voice takes over when 
 
   speech.works = false;
   await expect.poll(() => readAloud(page), { timeout: 20_000 }).toEqual(["Thank you. How would you check a dataset?"]);
-  await page.getByRole("button", { name: "Chalk’s voice" }).click();
+  await page.getByRole("button", { name: "Slate’s voice" }).click();
   await expect(page.getByText("Asha can’t speak right now")).toBeVisible();
 });
 
@@ -243,7 +243,7 @@ test("interview: the voice can be changed in the middle, and the question is rea
   const speech = await naturalVoices(page);
   await page.goto("/app/interview?id=11111111-1111-4111-8111-111111111111");
   await expect.poll(() => speech.asked).toEqual([{ position: 0, part: "question", voice: "Asha" }]);
-  const voice = page.getByRole("button", { name: "Chalk’s voice" });
+  const voice = page.getByRole("button", { name: "Slate’s voice" });
   await expect(voice).toHaveText(/Asha/);
   await voice.click();
   await expect(page.getByRole("menuitemradio", { name: "Asha" })).toBeFocused();

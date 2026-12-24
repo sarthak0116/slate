@@ -6,6 +6,7 @@ import { useGrow } from "@/lib/grow";
 import { useMe } from "@/lib/me";
 import { forgetAims } from "@/lib/aim";
 import { createBrowserSupabase } from "@/lib/supabase/client";
+import { firstName, rememberWelcomed } from "@/lib/welcome";
 import { actorFor, STYLES, useChalkStyle, type Mood, type Style } from "@/lib/chalk";
 import { Face } from "../Face";
 import { useMedia } from "../gl/theme";
@@ -103,7 +104,7 @@ export function AccountMenu() {
         onClick={(e) => setOpen(!open, open ? undefined : e.currentTarget)}
       >
         <span className="account__face" data-guest={guest ? "" : undefined} aria-hidden="true">
-          {guest ? "G" : name.charAt(0).toUpperCase()}
+          {(firstName(me.me.name ?? "") || name).charAt(0).toUpperCase()}
         </span>
         <span className="sr-only">Account: {name}</span>
       </button>
@@ -160,7 +161,7 @@ function ChalkStyles() {
 
   return (
     <fieldset className="styles">
-      <legend>How Chalk behaves</legend>
+      <legend>How Slate behaves</legend>
       {STYLES.map((s) => {
         const mood = s.id === acting ? AUDITION[step] : "idle";
         return (
@@ -189,12 +190,13 @@ function ChalkStyles() {
 }
 
 /** Ends the session, then a full load drops every client state (the shell's `/v1/me` answer, caches). */
-async function signOut() {
+export async function signOut() {
   const auth = createBrowserSupabase().auth;
   // A failed global sign-out (network, 5xx) returns an error and keeps the session: end it in this browser anyway.
   const { error } = await auth.signOut();
   if (error) await auth.signOut({ scope: "local" });
   forgetAims();
+  rememberWelcomed(false);
   window.location.assign(window.location.origin); // not router.push: a full load is the point
 }
 

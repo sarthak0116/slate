@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startGuest } from "./guest";
 
 // Runs against whatever listings the API has: run `uv run python -m slate.feeds` against its database
 // first (real listings, no samples). Assertions check behaviour, not particular companies; the job the
@@ -37,8 +38,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function guestWithResume(page: Page) {
-  await page.goto("/start");
-  await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/, SLOW);
+  await startGuest(page);
   await page.getByRole("button", { name: "Paste the text instead" }).click();
   await page.getByLabel("Resume text").fill(RESUME);
   await page.getByRole("button", { name: "Read my resume" }).click();

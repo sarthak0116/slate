@@ -1,5 +1,12 @@
 import { ApiError } from "./api";
 
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
+export const RESUME_LIMITS = "It takes a PDF up to 5 MB and 20 pages, or the text pasted in.";
+export const MAX_RESUME_CHARS = 200_000;
+
+/** Whether a file can be read as a resume, before it is sent. */
+export const readablePdf = (f: File) => (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")) && f.size <= MAX_PDF_BYTES;
+
 /** The API's error from an upload's status and body, with the same messages `apiFetch` gives. */
 export function uploadError(status: number, body: string): ApiError {
   if (status === 0) return new ApiError(0, "network", "Slate can't reach its server right now.");

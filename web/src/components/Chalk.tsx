@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import gsap from "gsap";
 import { actorFor, nowSaid, onSaid, useChalkStyle, type Actor, type Mood, type Said } from "@/lib/chalk";
 import { lessMotion } from "@/lib/grow";
+import { curve, type Point } from "@/lib/smile";
 import { useMedia } from "./gl/theme";
 
 const DOZE_MS = 45_000;
@@ -55,6 +56,26 @@ export const FACES: Record<Actor, Record<Mood, ReactNode>> = {
     held: <><Line d="M37 40l11 3" w={3.8} /><Eye x={43} y={53} r={7} /><Eye x={77} y={49} r={9.5} /><Line d="M50 76q5-5 10 0t10 0" w={4.4} /></>,
   },
 };
+
+/* The two moods that smile, without their mouths. */
+const EYES: Record<Actor, Partial<Record<Mood, ReactNode>>> = {
+  calm: {
+    idle: <><Eye x={44} y={55} /><Eye x={76} y={55} /></>,
+    happy: <><Shut x={44} y={54} up /><Shut x={76} y={54} up /></>,
+  },
+  playful: {
+    idle: <><Eye x={43} y={52} r={8} /><Eye x={77} y={52} r={8} /></>,
+    happy: <><Shut x={43} y={52} up /><Shut x={77} y={52} up /></>,
+  },
+  cheeky: {
+    idle: <><Line d="M69 40q8-6 15-1" w={3.8} /><Eye x={44} y={55} /><Eye x={76} y={54} /></>,
+    happy: <><Shut x={43} y={51} up /><Eye x={77} y={50} r={7.5} /><Line d="M69 36q8-6 15-1" w={3.8} /></>,
+  },
+};
+
+/** The face for a mood that smiles, with the smile somebody drew when they met Slate (components/welcome). */
+export const ownFace = (actor: Actor, mood: Mood, smile: Point[]): ReactNode =>
+  EYES[actor][mood] && <>{EYES[actor][mood]}<Line d={curve(smile)} w={5} /></>;
 
 /* ------------------------------------------------------------ the acting */
 /** The strokes of a listening face: the person's own voice, the newest reading on the right, or without one a steady

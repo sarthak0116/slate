@@ -1,8 +1,7 @@
-import { expect, test as setup } from "@playwright/test";
-import { GUEST_STATE } from "./guest";
+import { test as setup } from "@playwright/test";
+import { GUEST_STATE, startGuest } from "./guest";
 
 setup("start one guest for the run", async ({ page }) => {
-  await page.goto("/start");
-  await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/);
+  await startGuest(page);
   await page.context().storageState({ path: GUEST_STATE });
 });

@@ -30,8 +30,9 @@ export const viewport: Viewport = {
   ],
 };
 
-// Theme before first paint: saved choice, else the system setting.
-const boot = `(function(){try{var t=localStorage.getItem('slate-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}var d=document.documentElement;d.dataset.theme=t;d.dataset.tone=t}catch(e){}})();`;
+// Before the first paint: the theme (saved choice, else the system setting), and whether Slate has met whoever uses this
+// browser (lib/welcome.ts).
+const boot = `(function(){try{var t=localStorage.getItem('slate-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}var d=document.documentElement;d.dataset.theme=t;d.dataset.tone=t;if(localStorage.getItem('slate-welcomed'))d.dataset.welcomed=''}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -80,7 +80,7 @@ const WAYS: { way: Way; name: string; icon: string; what: string; start: string 
     way: "call",
     name: "Video call",
     icon: "M3 7.5h11.5v9.5H3zM14.5 11l6-3.5v9l-6-3.5",
-    what: "Chalk asks aloud and listens, with your camera on. No video is recorded.",
+    what: "Slate asks aloud and listens, with your camera on. No video is recorded.",
     start: "Start the video call",
   },
   {
@@ -175,7 +175,7 @@ function Setup({ token, onStarted }: { token: string; onStarted: (s: InterviewSe
         </fieldset>
         <div className="iv__start" data-still>
           {error && <p className="is-bad" role="alert">{error}</p>}
-          {noWords && way !== "text" && <p className="bit__hint">{NO_WORDS} Here, Chalk asks aloud and you type.</p>}
+          {noWords && way !== "text" && <p className="bit__hint">{NO_WORDS} Here, Slate asks aloud and you type.</p>}
           <button type="button" className="sl-btn sl-btn--big" onClick={start} disabled={busy}>{busy ? "Getting your questions ready…" : begin}</button>
         </div>
       </Slate>

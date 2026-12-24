@@ -3,7 +3,9 @@ import { MeGate, MeProvider } from "@/lib/me";
 import { PinnedResumeProvider } from "@/lib/pinnedResume";
 import { AccountMenuProvider } from "@/components/app/AccountMenu";
 import { TopBar } from "@/components/app/TopBar";
+import { WelcomeGate } from "@/components/welcome/Gate";
 import "../app.css";
+import "../welcome.css";
 
 export const metadata: Metadata = {
   title: { template: "%s · Slate", default: "Slate" },
@@ -17,18 +19,20 @@ export const viewport: Viewport = {
   ],
 };
 
-/** The app: the sand rail, and under it one slate and the papers it reads (DESIGN.md, App). */
+/** The app: the sand rail, and under it one slate and the papers it reads (DESIGN.md, App). New people are welcomed first. */
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <MeProvider>
       <PinnedResumeProvider>
         <AccountMenuProvider>
-          <div className="sl">
-            <TopBar />
-            <main className="sl-main" id="place" tabIndex={-1}>
-              <MeGate>{children}</MeGate>
-            </main>
-          </div>
+          <WelcomeGate>
+            <div className="sl">
+              <TopBar />
+              <main className="sl-main" id="place" tabIndex={-1}>
+                <MeGate>{children}</MeGate>
+              </main>
+            </div>
+          </WelcomeGate>
         </AccountMenuProvider>
       </PinnedResumeProvider>
     </MeProvider>

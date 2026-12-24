@@ -31,11 +31,11 @@ export function VoicePick({ aloud }: { aloud: Aloud }) {
         <svg viewBox="0 0 24 24" className="chk" aria-hidden="true">
           <path d={now === "off" ? "M4 9.5v5h3.5l5 4v-13l-5 4zM16.5 9.5l5 5M21.5 9.5l-5 5" : "M4 9.5v5h3.5l5 4v-13l-5 4zM16 9q2.2 3 0 6M18.8 6.5q4 5.5 0 11"} />
         </svg>
-        <span><span className="sr-only">Chalk’s voice: </span>{failed ? "Device voice" : options.find((o) => o.id === now)?.label}</span>
+        <span><span className="sr-only">Slate’s voice: </span>{failed ? "Device voice" : options.find((o) => o.id === now)?.label}</span>
         <Chevron />
       </button>
       {mounted && (
-        <div ref={menu} className="ctx__list" role="menu" aria-label="Chalk’s voice" inert={!open}>
+        <div ref={menu} className="ctx__list" role="menu" aria-label="Slate’s voice" inert={!open}>
           {failed && <p className="vox__note">{failed} can’t speak right now, so your device’s voice reads.</p>}
           {options.map(({ id, label }) => (
             <button

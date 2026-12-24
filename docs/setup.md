@@ -64,7 +64,7 @@ TOKEN=$(curl -s -X POST "$SUPABASE_URL/auth/v1/signup" \
   -H "apikey: $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 curl -s localhost:8000/v1/me -H "Authorization: Bearer $TOKEN"
-# {"id":"<uuid>","email":null,"isAnonymous":true}
+# {"id":"<uuid>","email":null,"isAnonymous":true,"welcomed":false,"name":null,"goal":null,"smile":null}
 ```
 
 The `users` table in slate-dev now has one row for that guest.
