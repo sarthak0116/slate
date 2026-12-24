@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useAim } from "@/lib/aim";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
@@ -24,6 +24,7 @@ import { Slate } from "../Slate";
 import { Marked } from "../../Marks";
 import { NO_WORDS } from "./Answer";
 import { ConfirmDelete } from "./ConfirmDelete";
+import { ON_THE_LINE, ScoreLine } from "./ScoreLine";
 import { Session } from "./Session";
 
 /** The Interview place: one session (`?id=`), or the form that starts one beside the sessions so far. */
@@ -192,6 +193,7 @@ function Past({ token }: { token: string }) {
   const [asking, setAsking] = useState<string | null>(null); // the session that may be deleted
   const [kept, setKept] = useState<string | null>(null); // so that its button has the focus again
   const [gone, setGone] = useState(false);
+  const [over, setOver] = useState<string | null>(null); // the one pointed at in the list, for the line
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     let live = true;
@@ -215,20 +217,26 @@ function Past({ token }: { token: string }) {
       </div>
     );
   }
-  const trends = progressByRole(list).filter((r) => r.scores[0].toFixed(1) !== r.scores.at(-1)!.toFixed(1));
+  const trends = progressByRole(list).filter((r) => r.sessions.length > 1);
   return (
     <section className="iv__side" aria-labelledby="past-h">
       <h2 id="past-h" ref={title} tabIndex={-1}>Your sessions</h2>
       <p className="sr-only" role="status">{gone && "Session deleted."}</p>
-      {trends.map(({ role, scores }) => (
-        <p key={role}>
-          {role}: {scores[0].toFixed(1)} the first time, {scores[scores.length - 1].toFixed(1)} the last, over {scores.length}{" "}
-          sessions.
-        </p>
-      ))}
+      {trends.map(({ role, sessions }, i) => {
+        const [first, last] = [sessions[0], sessions[sessions.length - 1]].map((s) => s.averageScore.toFixed(1));
+        return (
+          <Fragment key={role}>
+            <p>
+              {role}: {first === last ? `${last} the first time and the last` : `${first} the first time, ${last} the last`}, over {sessions.length} sessions.
+              {i === 0 && sessions.length > ON_THE_LINE && ` The line is the last ${ON_THE_LINE}.`}
+            </p>
+            {i === 0 && <ScoreLine sessions={sessions} over={over} />}
+          </Fragment>
+        );
+      })}
       <ul className="past">
         {(all ? list : list.slice(0, SHOWN)).map((s, i) => (
-          <li key={s.id} style={{ "--i": Math.min(i, 10) } as React.CSSProperties}>
+          <li key={s.id} style={{ "--i": Math.min(i, 10) } as React.CSSProperties} onPointerEnter={() => setOver(s.id)} onPointerLeave={() => setOver(null)}>
             {asking === s.id ? (
               <ConfirmDelete
                 id={s.id}

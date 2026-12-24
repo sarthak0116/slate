@@ -7,11 +7,15 @@ import { findNatural, useAloud, type Sound } from "@/lib/aloud";
 import { ApiError, apiBlob, apiFetch } from "@/lib/api";
 import {
   answeredTurns,
+  sinceLast,
+  soFar,
   topicName,
   type InterviewEnd,
   type InterviewFeedback,
+  type InterviewListItem,
   type InterviewSession,
   type InterviewTurn,
+  type Scored,
   type Way,
 } from "@/lib/interview";
 import type { DeliveryMetrics } from "@/lib/voice";
@@ -26,6 +30,7 @@ import { InterviewSkeleton } from "./InterviewPlace";
 import { SpokenAnswer, TypedAnswer } from "./Answer";
 import { Call } from "./Call";
 import { ConfirmDelete } from "./ConfirmDelete";
+import { ScoreLine } from "./ScoreLine";
 
 const WAYS: [Way, string][] = [["call", "Video call"], ["voice", "Out loud"], ["text", "In writing"]];
 const JSON_POST = { method: "POST", headers: { "content-type": "application/json" } };
@@ -41,6 +46,7 @@ export function Session({ id, token, initial, call, onOpened }: {
 }) {
   const [session, setSession] = useState<InterviewSession | null>(initial);
   const [feedback, setFeedback] = useState<InterviewFeedback | null>(null);
+  const [history, setHistory] = useState<Scored[]>([]); // this one and those before it for the role, once it is scored
   const [failed, setFailed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,6 +65,8 @@ export function Session({ id, token, initial, call, onOpened }: {
   const end = useCallback(async () => {
     // Ending an ended session changes nothing: it answers with the same feedback again.
     const r = await apiFetch<InterviewEnd>(`/v1/interview/${id}/end`, token, { method: "POST" });
+    const list = await apiFetch<InterviewListItem[]>("/v1/interview", token).catch(() => []); // the score can stand alone
+    setHistory(soFar(list, id));
     setSession(r.session);
     setFeedback(r.feedback);
   }, [id, token]);
@@ -121,7 +129,7 @@ export function Session({ id, token, initial, call, onOpened }: {
   }
   // The last answer ends the interview, and its review is still on the desk.
   if (!session || (session.ended && !feedback && reviewing === null)) return <InterviewSkeleton />;
-  if (feedback) return <Feedback session={session} feedback={feedback} head={head} token={token} />;
+  if (feedback) return <Feedback session={session} feedback={feedback} history={history} head={head} token={token} />;
 
   const question = session.currentQuestion;
   const way = picked ?? (call ? "call" : session.mode);
@@ -377,9 +385,10 @@ function Turns({ turns }: { turns: InterviewTurn[] }) {
   );
 }
 
-function Feedback({ session, feedback: f, head, token }: {
+function Feedback({ session, feedback: f, history, head, token }: {
   session: InterviewSession;
   feedback: InterviewFeedback;
+  history: Scored[];
   head: React.RefObject<HTMLHeadingElement | null>;
   token: string;
 }) {
@@ -415,6 +424,13 @@ function Feedback({ session, feedback: f, head, token }: {
           </>
         }
       >
+        {!none && history.length > 0 && (
+          <section className="bit">
+            <h2 className="since">{sinceLast(history.map((s) => s.averageScore)) ?? "Your first for this role"}</h2>
+            {history.length === 1 && <p className="bit__hint">The next one draws a line from here.</p>}
+            <ScoreLine sessions={history} circled={session.id} />
+          </section>
+        )}
         {f.weakAreas.length > 0 && (
           <section className="bit">
             <h2>Comes back first next time</h2>

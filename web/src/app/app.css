@@ -428,6 +428,36 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .iv[data-beside] { grid-template-columns: minmax(0, 800fr) minmax(0, 520fr); }
 .iv__side { display: grid; gap: 14px; justify-items: start; min-width: 0; font-size: 17px; line-height: 1.45; }
 .iv__side h2 { font-size: 30px; line-height: 1.1; }
+.slab .bit h2.since { font-size: clamp(25px, 2.3vw, 33px); line-height: 1.1; }
+/* Scores as one line, on a slate ruled from 0 to 5. It is drawn from the first to the last, and each point lands as the line gets to it. */
+.line { --dot: 13px; --step: 24px; --under: var(--ground); --at: 260ms; --draw: 760ms; --above: max(10px, 40px - (1 - var(--high)) * 5 * var(--step)); position: relative; width: 100%; padding: var(--above) 26px 32px 40px; font-variant-numeric: tabular-nums; }
+.slab .line { --step: 29px; --under: var(--board); --at: 1400ms; --above: max(14px, 52px - (1 - var(--high)) * 5 * var(--step)); }
+.line__plot { position: relative; height: calc(var(--step) * 5); }
+.line__plot::before { content: ""; position: absolute; inset: 0 -26px -1px -18px; background: repeating-linear-gradient(currentColor 0 1px, transparent 1px var(--step)); opacity: .22; }
+.line::before, .line::after { position: absolute; left: 0; font-size: 15px; line-height: 1; opacity: .8; translate: 0 -50%; }
+.line::before { content: "5"; top: var(--above); }
+.line::after { content: "0"; bottom: 32px; translate: 0 50%; }
+.line svg:not(.mk__ink) { position: absolute; left: 0; bottom: 0; width: calc(var(--end) * 100%); height: 100%; overflow: visible; animation: along var(--draw) linear var(--at) backwards; }
+.line polyline { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+@keyframes along { from { clip-path: inset(-20px 100% -20px -8px); } to { clip-path: inset(-20px -8px -20px -8px); } }
+.line a { position: absolute; left: calc(var(--x) * 100%); bottom: calc(var(--y) * 100%); display: grid; place-items: center; width: 36px; height: 36px; margin: 0 0 -18px -18px; color: inherit; text-decoration: none; }
+.line[data-many] { --dot: 9px; }
+.line a::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 50%; corner-shape: round; background: currentColor; box-shadow: 0 0 0 calc(var(--dot) / 4.5) var(--under); transition: scale 220ms cubic-bezier(.3, 1.8, .5, 1); animation: land 380ms cubic-bezier(.3, 1.9, .5, 1) calc(var(--at) + var(--t) * var(--draw)) backwards; }
+@keyframes land { from { scale: 0; } }
+.line a:is(:hover, [data-over]) { z-index: 1; }
+.line a:is(:hover, [data-over])::before { scale: 1.45; }
+.line :is(b, time) { position: absolute; white-space: nowrap; opacity: 0; transition: opacity 140ms; }
+.line b { bottom: calc(100% - 4px); padding: 1px 3px; border-radius: 6px; background: var(--under); font: 600 20px/1 var(--font-display); letter-spacing: -.02em; }
+/* The line leaves the first to the right and comes to the last from the left, so their numbers stand on the other side. */
+.line [data-end="first"] b { right: 50%; }
+.line [data-end="last"] b { left: 50%; }
+.line [data-end="last"] b:has(.mk) { left: calc(50% + 8px); }
+.line [data-end] b { background: none; }
+.line time { top: calc(var(--y) * 5 * var(--step) + 28px); font-size: 15px; line-height: 1; }
+.line a:is([data-end], :hover, [data-over]) :is(b, time) { opacity: 1; }
+.line a[data-end] :is(b, time) { animation: late-word 260ms ease-out calc(var(--at) + var(--t) * var(--draw) + 80ms) backwards; }
+@keyframes late-word { from { opacity: 0; } }
+.line .mk__ink { stroke: var(--chalk); left: -.75em; width: calc(100% + 1.5em); height: 1.9em; margin-top: -.95em; animation: draw-in 360ms ease-in-out calc(var(--at) + var(--draw) + 160ms) both; }
 .past { width: 100%; border-top: 1px solid var(--hair); }
 .past li { animation: row-in 460ms cubic-bezier(.3, 1.2, .5, 1) calc(var(--i, 0) * 45ms + 260ms) backwards; }
 .past li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--hair); }

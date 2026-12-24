@@ -124,15 +124,34 @@ export function scoreLabel(average: number | null): string {
   return average === null ? "No answers" : `${average.toFixed(1)} of 5`;
 }
 
+export type Scored = InterviewListItem & { averageScore: number };
+const isScored = (s: InterviewListItem): s is Scored => s.ended && s.averageScore !== null;
+
 /** Each role's ended, scored sessions, oldest first: how practice on it is going. Most practised role first. */
-export function progressByRole(list: InterviewListItem[]): { role: string; scores: number[] }[] {
-  const byRole = new Map<string, { role: string; scores: number[] }>();
-  for (const s of [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
-    if (!s.ended || s.averageScore === null) continue;
+export function progressByRole(list: InterviewListItem[]): { role: string; sessions: Scored[] }[] {
+  const byRole = new Map<string, { role: string; sessions: Scored[] }>();
+  for (const s of list.filter(isScored).sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const key = s.role.toLowerCase();
-    const row = byRole.get(key) ?? { role: s.role, scores: [] };
-    row.scores.push(s.averageScore);
+    const row = byRole.get(key) ?? { role: s.role, sessions: [] };
+    row.sessions.push(s);
     byRole.set(key, row);
   }
-  return [...byRole.values()].sort((a, b) => b.scores.length - a.scores.length);
+  return [...byRole.values()].sort((a, b) => b.sessions.length - a.sessions.length);
+}
+
+/** A session, after the scored ones for its role that came before it, oldest first. */
+export function soFar(list: InterviewListItem[], id: string): Scored[] {
+  const sessions = progressByRole(list).find((r) => r.sessions.some((s) => s.id === id))?.sessions ?? [];
+  return sessions.slice(0, sessions.findIndex((s) => s.id === id) + 1);
+}
+
+/** How the newest score compares with the one before it, counted from the scores as they are shown. */
+export function sinceLast(scores: number[]): string | null {
+  const tenths = scores.map((s) => Math.round(Number(s.toFixed(1)) * 10));
+  const [now, before] = [tenths[tenths.length - 1], tenths.slice(0, -1)];
+  if (!before.length) return null;
+  const by = now - before[before.length - 1];
+  if (by === 0) return "The same as last time";
+  const best = before.length > 1 && now > Math.max(...before) ? "Your best yet, " : "";
+  return `${best}${Math.abs(by) / 10} ${by > 0 ? "more" : "less"} than last time`;
 }
