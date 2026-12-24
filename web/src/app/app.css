@@ -389,10 +389,20 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .pl[data-new] { animation: line-new 1.6s ease-out; }
 @keyframes line-new { 0%, 55% { background: var(--sand); } }
 .pl[data-leaving] { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--red); }
-.draft__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 30px; padding-top: 22px; border-top: 1px solid rgb(20 20 20 / .18); font-size: 16px; line-height: 1.4; }
+.draft__foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px 24px; margin-top: 30px; padding-top: 22px; border-top: 1px solid rgb(20 20 20 / .18); font-size: 16px; line-height: 1.4; }
+.draft__foot > :first-child { display: grid; justify-items: start; gap: 16px; padding-bottom: 6px; }
 .draft__foot b { display: block; font-size: 18px; font-weight: 600; }
-.draft__foot .mk { margin: 6px 22px; font: 600 26px/1.2 var(--font-display); letter-spacing: -.03em; }
-.draft__foot .mk__ink { stroke: var(--proof); left: -.7em; width: calc(100% + 1.4em); height: 2em; margin-top: -1em; animation: draw-in 620ms ease-in-out both; }
+/* The stamp stands at the foot of the page. Approved, there is its ink, and the stamp is put away. */
+.stand { position: relative; display: grid; justify-items: center; align-items: end; width: 160px; min-height: 158px; }
+.stand > * { grid-area: 1 / 1; }
+.stand__stamp { width: 124px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 12px 10px rgb(20 20 20 / .2)); transition: translate 200ms var(--ease-out), rotate 200ms var(--ease-out); }
+.stand__stamp svg { display: block; width: 100%; overflow: visible; }
+.stand__stamp:disabled { cursor: default; }
+@media (hover: hover) { .draft__foot:has(.sl-btn:hover) .stand__stamp:enabled, .stand__stamp:enabled:hover { translate: 0 -8px; rotate: -4deg; } }
+.stand[data-approved] .stand__stamp { visibility: hidden; }
+.stand__ink { display: grid; justify-items: center; margin-bottom: 18px; padding: 8px 14px 10px; border: 5px solid var(--proof); border-radius: 14px; font: 700 25px/1.16 var(--font-display); letter-spacing: -.03em; color: var(--proof); transform: rotate(-7deg); visibility: hidden; }
+.stand__ink small { font-size: 15px; line-height: 1; letter-spacing: -.01em; }
+.stand[data-approved] .stand__ink { visibility: visible; }
 .lock { white-space: normal; line-height: 1.2; }
 .lock svg { flex: none; width: 17px; }
 .slab .lock { color: var(--rail-ink); background: var(--chalk); box-shadow: 0 4px 0 color-mix(in oklab, var(--chalk) 62%, var(--board)); }
@@ -703,7 +713,11 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   .planner__in { padding: 24px 20px 28px; }
   .sheets { padding-left: 14px; }
   .sheets a { flex: none; }
-  .draft__foot .sl-btn { width: 100%; }
+  .draft__foot { column-gap: 8px; }
+  .stand { width: 124px; min-height: 122px; }
+  .stand__stamp { width: 96px; }
+  .stand__ink { margin-bottom: 14px; padding: 6px 10px 8px; border-width: 4px; border-radius: 11px; font-size: 20px; }
+  .stand__ink small { font-size: 13px; }
   .slips { grid-template-columns: minmax(0, 1fr); }
   .steps { gap: 10px 22px; font-size: 16px; }
   .tally { gap: 7px; }
