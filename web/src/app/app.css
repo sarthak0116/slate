@@ -344,12 +344,11 @@ html:root[data-theme="dark"] .roles__list .sl-btn--ink { color: var(--rail-ink);
 .scale .mk__ink { stroke: var(--chalk); left: -.8em; width: calc(100% + 1.6em); height: 2.3em; margin-top: -1.15em; animation: draw-in 460ms ease-in-out 260ms both; }
 .holdback { max-width: 60ch; font-size: 18px; line-height: 1.45; }
 .holdback b { color: var(--coral); }
-.plan { display: grid; gap: 14px; width: 100%; max-width: 64ch; }
+.sl .plan { display: grid; gap: 14px; justify-items: stretch; width: 100%; max-width: 64ch; } /* .sl, or the kit's own .plan takes the gap away */
 .plan li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; align-items: baseline; }
 .plan b { font-size: 18px; font-weight: 600; }
 .plan small { font-size: 15px; color: var(--chalk-2); }
 .plan li > span { grid-column: 1 / -1; font-size: 16px; line-height: 1.45; color: var(--chalk-2); }
-.plan.late { gap: 14px; }
 .gaplist { display: grid; width: 100%; }
 .gaplist button { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto; gap: 16px; align-items: center; width: 100%; min-height: 40px; padding: 4px 0; border: 0; background: none; font: 400 17px/1.4 var(--font-text); color: inherit; text-align: left; cursor: pointer; }
 .gaplist b { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: rgb(247 242 230 / .4); }

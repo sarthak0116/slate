@@ -88,6 +88,7 @@ test("roles: list, filters, a role on the slate, paste a job, fit check, a skill
   await expect(main.getByText("Stretch", { exact: true }).first()).toBeVisible(SLOW);
   await expect(main.getByText("You meet 1 of 2 minimum qualifications")).toBeVisible();
   await expect(main.getByText("What's holding you back:")).toBeVisible();
+  await expect(main.locator(".plan"), "the kit has a .plan too, which must not win").toHaveCSS("row-gap", "14px");
   await expect(main.getByText(/not a hiring prediction/)).toBeVisible();
 
   await main.getByRole("button", { name: "Close" }).click();
@@ -109,6 +110,8 @@ test("roles: list, filters, a role on the slate, paste a job, fit check, a skill
 
   await main.getByRole("button", { name: "Plan these skills" }).click();
   await expect(page.getByRole("dialog", { name: /Plan/ })).toContainText(/docker/i, SLOW);
+  const ends = await page.locator("dialog .plan > li").evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().right)));
+  expect(new Set(ends).size, "the weeks stand in one column").toBe(1);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   await expect(main.getByText("Jobs by")).toBeVisible();
