@@ -7,13 +7,17 @@ import {
   FILTERS,
   applyFilter,
   filterCounts,
+  isWhole,
+  mostMissing,
   planTicket,
   sortCards,
+  withSkill,
   type Filter,
   type MilestoneDto,
   type RoleCard,
   type Sort,
 } from "@/lib/roles";
+import { skillName } from "@/lib/resume";
 import { roadmap, useRoles } from "@/lib/useRoles";
 import { Marked } from "../../Marks";
 import { Scribble } from "../Chalked";
@@ -23,7 +27,7 @@ import { Trouble } from "../Trouble";
 import { PasteBoard } from "./PasteBoard";
 import { PlanSheet } from "./PlanSheet";
 import { RoleBoard } from "./RoleBoard";
-import { RoleRow } from "./RoleRow";
+import { RoleRows } from "./RoleRows";
 import { RolesBoard } from "./RolesBoard";
 
 const SEARCH_DELAY_MS = 350;
@@ -64,6 +68,7 @@ export function RolesPlace() {
   const [closedId, setClosedId] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
   const [shown, setShown] = useState(PAGE);
+  const [trying, setTrying] = useState<string | null>(null); // a missing skill, to see the roles with it
   const [sheet, setSheet] = useState<Sheet>(null);
   const [plans] = useState(planTicket); // a closed or replaced sheet ignores its late answer
   const [now] = useState(() => new Date());
@@ -76,10 +81,14 @@ export function RolesPlace() {
   const goal = me.state === "ready" ? me.me.goal : null;
   const filter = picked ?? (goal && goal !== "any" && counts[goal] > 0 ? goal : "all");
   const effectiveSort: Sort = hasResume ? sort : sort === "fit" ? "newest" : sort;
-  const inView = useMemo(
+  const asTheyAre = useMemo(
     () => sortCards(applyFilter(cards, filter, now), effectiveSort),
     [cards, filter, now, effectiveSort],
   );
+  const gaps = useMemo(() => (hasResume ? mostMissing(asTheyAre, 5) : []), [asTheyAre, hasResume]);
+  const tried = gaps.some((g) => g.skill === trying) ? trying : null; // another search may not ask for it
+  const inView = useMemo(() => (tried ? withSkill(asTheyAre, tried) : asTheyAre), [asTheyAre, tried]);
+  const more = inView.filter(isWhole).length - asTheyAre.filter(isWhole).length;
   // The open card always shows: a job just added may rank beyond the first page.
   const page = useMemo(() => {
     const first = inView.slice(0, shown);
@@ -172,12 +181,19 @@ export function RolesPlace() {
             ))}
         </div>
 
+        {gaps.length > 0 && (
+          <div className="roles__tried" data-on={tried ? "" : undefined}>
+            <label htmlFor="tried">What if your resume showed</label>
+            <select id="tried" value={tried ?? ""} onChange={(e) => setTrying(e.target.value || null)}>
+              <option value="">one more skill?</option>
+              {gaps.map((g) => <option key={g.skill} value={g.skill}>{skillName(g.skill)}</option>)}
+            </select>
+            {tried && <button type="button" className="word" onClick={() => setTrying(null)}>Take it off</button>}
+            <p role="status">{tried && (more > 0 ? `That completes ${more} more, first in the list.` : "That completes none by itself.")}</p>
+          </div>
+        )}
         {/* A new filter or order deals the rows out again. */}
-        <div className="roles__rows" key={`${filter}:${effectiveSort}`} aria-busy={roles.searching}>
-          {visible.map((card, i) => (
-            <RoleRow key={card.id} card={card} now={now} i={i % PAGE} open={openId === card.id} focus={closedId === card.id} onOpen={() => show(openId === card.id ? null : card.id)} />
-          ))}
-        </div>
+        <RoleRows key={`${filter}:${effectiveSort}`} cards={visible} page={PAGE} now={now} busy={roles.searching} openId={openId} closedId={closedId} onOpen={(id) => show(openId === id ? null : id)} />
 
         {inView.length === 0 && !roles.searching && <Empty cards={cards} query={query} location={location} />}
         {inView.length > shown && (
@@ -199,7 +215,7 @@ export function RolesPlace() {
       ) : open ? (
         <RoleBoard key={open.id} card={open} token={roles.token} resumeId={roles.resumeId} view={view} now={now} onClose={() => show(null)} onAdded={added} />
       ) : (
-        <RolesBoard cards={inView} hasResume={hasResume} onPlan={openPlan} />
+        <RolesBoard cards={asTheyAre} hasResume={hasResume} gaps={gaps} tried={tried} more={more} onTry={setTrying} onPlan={openPlan} />
       )}
 
       {sheet && pinned.state === "ready" && (

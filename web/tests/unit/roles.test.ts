@@ -6,6 +6,7 @@ import {
   closingThisWeek,
   filterCounts,
   isCurrent,
+  isWhole,
   looksLikeLink,
   mostMissing,
   planTicket,
@@ -13,6 +14,7 @@ import {
   shownScore,
   sortCards,
   toCards,
+  withSkill,
   type JobCardDto,
   type RoleCard,
   type TargetDto,
@@ -209,5 +211,34 @@ describe("isCurrent", () => {
     expect(isCurrent(tag, { ...tag, resumeId: "r2" })).toBe(false);
     expect(isCurrent(tag, { ...tag, userId: "u2" })).toBe(false);
     expect(isCurrent(tag, { ...tag, query: "dat" })).toBe(false);
+  });
+});
+
+describe("a skill tried on", () => {
+  const card = (id: string, matchedSkills: string[], missingSkills: string[]) => toCards([job({ id, matchedSkills, missingSkills })], [])[0];
+  const CARDS = [card("two-short", ["sql"], ["excel", "tableau"]), card("one-short", ["sql"], ["Tableau"]), card("whole", ["sql"], []), card("only-that", [], ["tableau"])];
+
+  it("is whole when the resume shows every skill named, and a role that names none is not", () => {
+    expect(CARDS.map(isWhole)).toEqual([false, false, true, false]);
+    expect(isWhole(card("names-none", [], []))).toBe(false);
+  });
+
+  it("puts the roles it completes first and leaves the others in their order", () => {
+    expect(withSkill(CARDS, "tableau").map((c) => c.id)).toEqual(["one-short", "only-that", "two-short", "whole"]);
+  });
+
+  it("counts as shown on each role that asks for it, and only there", () => {
+    const next = withSkill(CARDS, "tableau");
+    expect(next.map((c) => [c.matched.length, c.missing, c.tried])).toEqual([
+      [2, [], true],
+      [1, [], true],
+      [2, ["excel"], true],
+      [1, [], undefined],
+    ]);
+  });
+
+  it("leaves the real roles as they were", () => {
+    withSkill(CARDS, "tableau");
+    expect(CARDS[1].missing).toEqual(["Tableau"]);
   });
 });

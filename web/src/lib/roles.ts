@@ -100,6 +100,8 @@ export type RoleCard = {
   deadline: string | null;
   url: string | null;
   label: TargetLabel | null;
+  /** It asks for the skill being tried on, which counts as matched here (withSkill). */
+  tried?: true;
 };
 
 export type Filter = "all" | "yours" | "intern" | "entry" | "remote" | "closing";
@@ -282,6 +284,20 @@ export function mostMissing(cards: RoleCard[], n = 3): { skill: string; count: n
   return [...counts.values()]
     .sort((a, b) => b.count - a.count || a.skill.toLowerCase().localeCompare(b.skill.toLowerCase()))
     .slice(0, n);
+}
+
+/** The resume shows every skill the role names. */
+export const isWhole = (card: RoleCard) => card.matched.length > 0 && card.missing.length === 0;
+
+/** The roles as they would be if the resume showed `skill` too: first the ones it completes, then the others in their order. */
+export function withSkill(cards: RoleCard[], skill: string): RoleCard[] {
+  const key = skill.trim().toLowerCase();
+  const next = cards.map((card) => {
+    const missing = card.missing.filter((m) => m.trim().toLowerCase() !== key);
+    return missing.length === card.missing.length ? card : { ...card, matched: [...card.matched, skill], missing, tried: true as const };
+  });
+  const completed = (card: RoleCard) => !!card.tried && isWhole(card);
+  return [...next.filter(completed), ...next.filter((card) => !completed(card))];
 }
 
 /** "careers page, posted today", "via Adzuna, posted 2 days ago", "you pasted this". */

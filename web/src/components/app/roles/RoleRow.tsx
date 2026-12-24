@@ -23,6 +23,7 @@ export function RoleRow({ card, now, i, open, focus, onOpen }: {
   }, [focus]);
   const [have, all] = [card.matched.length, card.matched.length + card.missing.length];
   const strokes = Math.min(all, MOST_STROKES);
+  const on = Math.round((have / all) * strokes);
   return (
     <article className="role" data-open={open || undefined} style={{ "--i": Math.min(i, 14) } as React.CSSProperties}>
       <div className="role__name">
@@ -40,9 +41,9 @@ export function RoleRow({ card, now, i, open, focus, onOpen }: {
         {all > 0 && (
           <span className="role__of">
             <span className="strokes" aria-hidden="true">
-              {Array.from({ length: strokes }, (_, n) => <i key={n} data-on={n < Math.round((have / all) * strokes) || undefined} />)}
+              {Array.from({ length: strokes }, (_, n) => <i key={n} data-on={n < on || undefined} data-tried={(card.tried && n === on - 1) || undefined} />)}
             </span>
-            <b>{have} of {all}</b>
+            <span><b>{have} of {all}</b>{card.tried && " with it"}</span>
             <span className="sr-only"> skills on your resume</span>
           </span>
         )}
