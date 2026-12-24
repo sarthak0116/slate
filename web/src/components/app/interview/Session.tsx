@@ -19,7 +19,7 @@ import {
   type Way,
 } from "@/lib/interview";
 import type { DeliveryMetrics } from "@/lib/voice";
-import { scoreMood, useChalkMood } from "@/lib/chalk";
+import { GOOD_SCORE, scoreMood, useChalkMood } from "@/lib/chalk";
 import { useCamera } from "@/lib/useCamera";
 import type { Talk } from "@/lib/useSpokenTurn";
 import { Marked } from "../../Marks";
@@ -196,7 +196,7 @@ export function Session({ id, token, initial, call, onOpened }: {
         <Slate
           face="beside"
           mood={scoreMood(score)}
-          joy={score >= 3.5 && step}
+          joy={score >= GOOD_SCORE && step}
           write={step}
           say={
             <>
@@ -408,7 +408,7 @@ function Feedback({ session, feedback: f, history, head, token }: {
         face="beside"
         className={none ? "slab--half" : ""}
         mood={none ? "idle" : scoreMood(f.averageScore)}
-        joy={f.averageScore >= 3.5 && session.id}
+        joy={f.averageScore >= GOOD_SCORE && session.id}
         write="feedback"
         say={
           <>

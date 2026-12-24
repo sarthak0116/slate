@@ -109,15 +109,17 @@ function Desk({
     const found = [cards && matching(cards, aim), claims(work.drafts), practice(work.sessions), cards && nextSkill(cards, aim)].filter((c) => c !== null);
     const slips = found.length < 4 ? [reading(resume.skills.map((s) => s.skill)), ...found] : found;
     const news = cards && arrived(cards, seen, now);
-    return { next: waiting(aim, work.drafts, guest), step: nextStep(aim, work.drafts), slips: news ? [news, ...slips].slice(0, 4) : slips };
+    const url = cards?.find((c) => c.kind === aim?.kind && c.id === aim.id)?.url;
+    return { next: waiting(aim, work.drafts, work.sessions, guest, url), step: nextStep(aim, work.drafts, work.sessions), slips: news ? [news, ...slips].slice(0, 4) : slips };
   }, [resume, work, cards, aim, guest, seen, now]);
 
   if (failed) return <Trouble onRetry={() => location.reload()}>Slate can&apos;t load your resume right now.</Trouble>;
   if (!resume || !said) return <HomeSkeleton />;
 
+  const ready = said.step === STEPS.length;
   // Chalk shows what the slip pointed at has found.
   const about = said.slips.find((c) => c.id === pointed);
-  const mood: Mood = !about ? "idle" : about.id === "interview" ? "listening" : SHOWS[about.dot];
+  const mood: Mood = !about ? (ready ? "happy" : "idle") : about.id === "interview" ? "listening" : SHOWS[about.dot];
   const lit = about?.skills ?? null;
 
   return (
@@ -131,7 +133,14 @@ function Desk({
           <>
             <h1>{said.next.title}</h1>
             <p className="slab__lead">{said.next.body}</p>
-            <Link className="sl-btn sl-btn--big" href={said.next.href}>{said.next.action}</Link>
+            {said.next.href.startsWith("/") ? (
+              <Link className="sl-btn sl-btn--big" href={said.next.href}>{said.next.action}</Link>
+            ) : (
+              <div className="slab__row">
+                <a className="sl-btn sl-btn--big" href={said.next.href} target="_blank" rel="noopener noreferrer">{said.next.action}</a>
+                <Link className="word" href="/app/roles">Aim at another role</Link>
+              </div>
+            )}
           </>
         }
       >

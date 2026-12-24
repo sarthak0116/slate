@@ -1,5 +1,6 @@
 /** What Home's slate and slips say. Each is made only from what the API returned: no value, no slip. */
 
+import { GOOD_SCORE } from "./chalk";
 import type { DraftDto } from "./drafts";
 import type { InterviewListItem } from "./interview";
 import { SOFT_SKILLS, isWhole, mostMissing, roleHref, shownScore, sortCards, type RoleCard } from "./roles";
@@ -45,17 +46,27 @@ const list = (words: string[]) =>
 const draftFor = (drafts: DraftDto[], aim: Aim) =>
   drafts.find((d) => (aim.kind === "listing" ? d.jobId : d.targetId) === aim.id);
 
-/** The way to an application, and how far along it the person is: the index of the step that is next. */
-export const STEPS = ["Resume", "Role", "Draft", "Approve", "Practise"] as const;
-
-export function nextStep(aim: Aim | null, drafts: DraftDto[]): number {
-  if (!aim) return 1;
-  const draft = draftFor(drafts, aim);
-  return !draft ? 2 : draft.status === "draft" ? 3 : 4;
+/** The best interview for the role aimed at, as its score is shown. An interview for a job is kept under the job's title. */
+function bestInterview(aim: Aim, sessions: InterviewListItem[]): number | null {
+  const scores = sessions.filter((s) => s.ended && s.role.toLowerCase() === aim.title.toLowerCase()).flatMap((s) => s.averageScore ?? []);
+  return scores.length > 0 ? Number(Math.max(...scores).toFixed(1)) : null;
 }
 
-/** The one thing that needs the person: a role, then a draft for it, then its approval, then practice. */
-export function waiting(aim: Aim | null, drafts: DraftDto[], guest: boolean): AgentCard {
+/** The way to an application, and how far along it the person is: the index of the step that is next, or their number when
+ *  every step is done. */
+export const STEPS = ["Resume", "Role", "Draft", "Approve", "Practise"] as const;
+
+export function nextStep(aim: Aim | null, drafts: DraftDto[], sessions: InterviewListItem[]): number {
+  if (!aim) return 1;
+  const draft = draftFor(drafts, aim);
+  if (!draft) return 2;
+  if (draft.status === "draft") return 3;
+  return (bestInterview(aim, sessions) ?? 0) < GOOD_SCORE ? 4 : STEPS.length;
+}
+
+/** The one thing that needs the person: a role, then a draft for it, then its approval, then practice until it goes well.
+ *  Then they are ready: what is left is the job's own page (`url`), and the next role. */
+export function waiting(aim: Aim | null, drafts: DraftDto[], sessions: InterviewListItem[], guest: boolean, url: string | null = null): AgentCard {
   const base = { id: "waiting", dot: "wait", label: "Waiting for you" } as const;
   if (!aim) {
     return {
@@ -85,10 +96,22 @@ export function waiting(aim: Aim | null, drafts: DraftDto[], guest: boolean): Ag
       action: "Open the draft",
     };
   }
+  const best = bestInterview(aim, sessions);
+  if (best !== null && best >= GOOD_SCORE) {
+    return {
+      ...base,
+      title: `You’re ready for ${aim.title}`,
+      body: `Your draft is approved, and your best interview for it is ${best.toFixed(1)} of 5. Apply, then aim at the next one.`,
+      href: url ?? "/app/roles",
+      action: !url ? "Aim at another role" : aim.kind === "listing" ? "Open listing" : "Open posting",
+    };
+  }
   return {
     ...base,
-    title: `Practise for ${aim.title}`,
-    body: "Answer interview questions out loud or in writing, and see what to fix.",
+    title: best === null ? `Practise for ${aim.title}` : `Practise again for ${aim.title}`,
+    body:
+      best === null ? "Answer interview questions out loud or in writing, and see what to fix."
+      : `Your best interview for it is ${best.toFixed(1)} of 5. At ${GOOD_SCORE} you are ready.`,
     href: "/app/interview",
     action: "Open Interview",
   };
