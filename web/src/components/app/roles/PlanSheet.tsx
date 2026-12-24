@@ -80,8 +80,8 @@ export function Milestones({ milestones }: { milestones: MilestoneDto[] }) {
             Asked for in {m.demand} roles.
             {m.resources.map((r, j) => (
               <span key={j}>
-                {j > 0 ? ", " : " Start with "}
-                {r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer">{r.label}</a> : r.label}
+                {j > 0 ? ", " : r.url ? " Start with " : " "}
+                {r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer">{r.label}</a> : `${r.label}.`}
               </span>
             ))}
           </span>

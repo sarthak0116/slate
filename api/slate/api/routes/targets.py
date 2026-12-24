@@ -168,12 +168,12 @@ def list_targets(
         if resume is None:
             raise ApiError(404, "not_found", "Resume not found.")
         skills = [e.skill for e in resume.parsed.skills]
-        newest: set[uuid.UUID] = set()
+        newest: dict[uuid.UUID, TargetListEntry] = {}
         for entry in out:  # newest first, so the first of each lineage is its latest version
-            if entry.root_id in newest:
-                continue
-            newest.add(entry.root_id)
-            stored = targets.get(session, principal.id, entry.id)
+            newest.setdefault(entry.root_id, entry)
+        found = targets.get_many(session, principal.id, [entry.id for entry in newest.values()])
+        for entry in newest.values():
+            stored = found.get(entry.id)
             if stored is None:
                 continue
             m = jobs.match(skills, domain.as_listing(stored.target))

@@ -15,6 +15,7 @@ from pypdf import PdfReader
 
 from slate.domain.errors import DomainError
 from slate.domain.skills import SkillEvidence, UncertainSkill, extract_skills, find_known_skills
+from slate.domain.text import is_storable
 
 MAX_PDF_BYTES = 5_000_000
 MAX_PDF_PAGES = 20
@@ -166,11 +167,9 @@ def parse_text(text: str) -> ParsedResume:
         raise ResumeError("resume_too_short", "Resume text is empty or too short to parse.")
     if len(text) > MAX_RESUME_CHARS:
         raise ResumeError("resume_too_long", "Resume text is too long (200,000 characters max).")
-    try:
-        source = text.encode("utf-8")
-    except UnicodeEncodeError as exc:
-        message = "Resume text contains characters that are not valid text."
-        raise ResumeError("resume_unreadable", message) from exc
+    if not is_storable(text):
+        raise ResumeError("resume_unreadable", "Resume text contains characters that are not valid text.")
+    source = text.encode("utf-8")
     clean = strip_template_tips(text)
     lines = [line.strip() for line in clean.splitlines() if line.strip()]
     if not lines:
@@ -278,7 +277,8 @@ def extract_pdf_text(data: bytes) -> str:
         raise
     except Exception as exc:
         raise ResumeError("resume_unreadable", "Could not read that file as a PDF.") from exc
-    text = "\n".join(chunks)
+    # Some fonts give null characters for letters they do not name. Postgres cannot store them.
+    text = "\n".join(chunks).replace("\x00", "")
     if len(text.strip()) < MIN_RESUME_CHARS:
         raise ResumeError(
             "pdf_no_text", "No selectable text found in that PDF, and scanned images are not supported."

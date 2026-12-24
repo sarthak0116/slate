@@ -1,3 +1,4 @@
+import json
 import uuid
 from collections.abc import Iterator
 from typing import Any
@@ -14,6 +15,7 @@ from slate.domain.claims import HONEST_LIMITS
 from slate.domain.drafts import content_sha256
 from slate.llm.client import FakeLLM, LLMUnavailable
 from tests.domain.test_drafts import CLEAN_REPLY
+from tests.queries import counted
 from tests.test_auth import bearer, make_settings
 from tests.test_jobs_api import ASHA, BEN, GUEST, job_ids
 
@@ -583,3 +585,33 @@ def test_reword_of_another_users_draft_is_404(app: FastAPI, client: TestClient) 
     draft = new_draft(client, mode="rearranged")
     with_llm(app, {"line": "Asha Verma"})
     error(reword(client, draft["id"], "Asha Verma", BEN), 404, "not_found")
+
+
+def test_more_drafts_take_no_more_queries(client: TestClient, engine: Engine) -> None:
+    resume_id = new_draft(client)["resumeId"]
+    job = list(job_ids(engine).values())
+    ok(
+        client.post(
+            "/v1/drafts", json={"resumeId": resume_id, "jobId": job[0], "mode": "template"}, headers=ASHA
+        )
+    )
+    with counted() as few:
+        assert client.get("/v1/drafts", headers=ASHA).is_success
+    new_draft(client)
+    ok(
+        client.post(
+            "/v1/drafts", json={"resumeId": resume_id, "jobId": job[1], "mode": "template"}, headers=ASHA
+        )
+    )
+    with counted() as many:
+        listed = client.get("/v1/drafts", headers=ASHA).json()
+    assert len(listed) == 4 and len(many) == len(few)
+
+
+def test_an_edit_the_database_cannot_hold_is_refused(client: TestClient) -> None:
+    draft = new_draft(client)
+    headers = ASHA | {"Content-Type": "application/json"}
+    for bad in ("\x00", "\ud83d"):
+        body = json.dumps({"tailoredResume": draft["tailoredResume"], "coverNote": f"Hello {bad}"})
+        r = client.post(f"/v1/drafts/{draft['id']}/edit", content=body, headers=headers)
+        error(r, 422, "draft_unreadable")

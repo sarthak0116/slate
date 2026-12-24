@@ -32,7 +32,7 @@ export const PetFace = forwardRef<HTMLButtonElement, FaceProps & { hand: ReturnT
   const shown = feel ?? mood;
   const who = feel || !actor ? actorFor(style, shown) : actor;
   return (
-    <button ref={ref} type="button" className={`pet ${className}`.trim()} data-mood={shown} data-actor={who} aria-label="Pet Slate" {...bind}>
+    <button ref={ref} type="button" className={`pet ${className}`.trim()} data-mood={shown} data-actor={who} aria-label="Slate’s mascot" {...bind}>
       <Face actor={who} mood={shown} still={still} smile={smile} frames={feel ? undefined : frames} />
       <Rays />
     </button>
@@ -48,7 +48,7 @@ export function PetFigure({ className = "", joy, actor, ...figure }: Omit<React.
   const mood = feel ?? figure.mood;
   useJoy(cheer, joy, 60);
   return (
-    <button ref={button} type="button" className={`pet pet--whole ${className}`.trim()} data-mood={mood} aria-label="Pet Slate" {...bind}>
+    <button ref={button} type="button" className={`pet pet--whole ${className}`.trim()} data-mood={mood} aria-label="Slate’s mascot" {...bind}>
       <ChalkFigure {...figure} still={figure.still || reduced} actor={feel || !actor ? actorFor(style, mood) : actor} mood={mood} frames={feel ? undefined : figure.frames} />
       <Rays />
     </button>

@@ -410,7 +410,7 @@ export function Welcome({ token, onDone }: { token: string; onDone: (me: Me) => 
           )}
           {(asks || scene === "goal") && <button type="button" className="wl__turn wl__turn--skip" onClick={() => go(step + 1)}>Skip</button>}
           <div ref={seat} className="wl__seat">
-            <button ref={pet} type="button" className="pet wl__pet" data-mood={hand.feel ?? "idle"} aria-label="Pet Slate" tabIndex={asks ? -1 : undefined} {...(asks ? {} : hand.bind)}>
+            <button ref={pet} type="button" className="pet wl__pet" data-mood={hand.feel ?? "idle"} aria-label="Slate’s mascot" tabIndex={asks ? -1 : undefined} {...(asks ? {} : hand.bind)}>
               <WelcomeFace ref={face} smile={smile} asks={asks && !drawing} happy={hand.feel === "happy"} worn={worn} />
               <Rays />
             </button>

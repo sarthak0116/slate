@@ -129,6 +129,7 @@ export function Slate({ mood, say, face = "over", write = "", joy, children, cla
     const ctx = gsap.context(() => {
       if (lessMotion()) return;
       const parts = gsap.utils.toArray<HTMLElement>(".slab__say > *, .slab__in > :not(.slab__head)").filter((p) => p.offsetParent && !p.hasAttribute("data-still") && said.get(p) !== p.textContent);
+      if (!parts.length) return;
       const tl = gsap.timeline({ delay: wait, onComplete: () => parts.forEach((p) => said.set(p, p.textContent)) });
       const mark = (p: HTMLElement, at: string) => {
         const inks = p.querySelectorAll(".mk__ink, .chk");

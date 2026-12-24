@@ -193,21 +193,29 @@ def merge(parsed: ParsedResume, found: ModelExtraction) -> ParsedResume:
         if u.skill not in skills:
             uncertain.setdefault(u.skill, u)
 
-    def history_key(*fields: str) -> tuple[str, ...]:
-        return tuple(normalize(f) for f in fields)
+    def alike(a: str, b: str) -> bool:
+        a, b = normalize(a), normalize(b)
+        return a in b or b in a
 
-    seen_edu = {history_key(e.degree, e.institute) for e in parsed.education}
     education = list(parsed.education)
     for edu in found.education:
-        if history_key(edu.degree, edu.institute) not in seen_edu:
-            seen_edu.add(history_key(edu.degree, edu.institute))
+        # The rules keep the degree word ("B.TECH"), the model its subject too ("B.Tech CSE"): one degree.
+        # A line without a comma gives the rules no institute, so it is taken from the model.
+        same = (
+            i
+            for i, e in enumerate(education)
+            if alike(e.degree, edu.degree) and alike(e.institute, edu.institute)
+        )
+        known = next(same, None)
+        if known is None:
             education.append(edu)
+        elif not education[known].institute:
+            education[known] = replace(education[known], institute=edu.institute)
     experience = list(parsed.experience)
 
     def same_job(a: Experience, b: Experience) -> bool:
         # The rules keep the role word ("Intern"), the model the full title ("Data Intern"): one job.
-        ta, tb = normalize(a.title), normalize(b.title)
-        return normalize(a.org) == normalize(b.org) and (ta in tb or tb in ta)
+        return normalize(a.org) == normalize(b.org) and alike(a.title, b.title)
 
     for job in found.experience:
         if not any(same_job(job, known) for known in experience):

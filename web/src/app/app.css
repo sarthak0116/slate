@@ -107,7 +107,7 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 /* What can be done about it stays in reach under it. */
 .slab__acts { position: sticky; z-index: 2; bottom: -40px; display: grid; gap: 12px; width: 100%; margin-top: auto; padding: 18px 0 40px; background: var(--board); }
 .slab__acts::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 34px; background: linear-gradient(transparent, var(--board)); pointer-events: none; }
-.slab__acts .slab__row { gap: 8px 22px; }
+.slab__acts .slab__row { align-items: baseline; gap: 8px 22px; }
 .slab a:not([class]) { color: var(--chalk); text-underline-offset: 5px; }
 /* What comes later than the rest of the board rises in turn. */
 .late { display: grid; gap: 26px; justify-items: start; width: 100%; }
@@ -196,6 +196,8 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 .sign [name="code"] { height: 68px; font: 600 34px/1 var(--font-display); letter-spacing: .28em; font-variant-numeric: tabular-nums; }
 .guest { display: grid; justify-items: start; gap: 12px; margin-top: 8px; }
 .guest .first__note { max-width: 44ch; }
+.captcha { width: 100%; max-width: 368px; }
+.captcha:empty { display: none; }
 /* The chalk runs along the lines and down the page. */
 .scanner { max-height: calc(100svh - var(--nav) - 190px); overflow: hidden; }
 .scanner::after { content: ""; position: absolute; inset: auto 0 0; height: 80px; background: linear-gradient(transparent, var(--sheet)); }
@@ -217,7 +219,7 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 .paper { isolation: isolate; }
 /* What is picked on paper turns to sand and reaches the slate. */
 .is-selected { background: var(--sand); color: var(--rail-ink); border-radius: 12px 0 0 12px; margin-inline: -12px calc(-1 * var(--pad)); padding-inline: 12px var(--pad); }
-.is-selected::after { content: ""; position: absolute; left: calc(100% - 1px); top: 0; bottom: 0; width: calc(var(--gap) + 24px); background: var(--sand); transform-origin: 0 50%; animation: reach 300ms cubic-bezier(.3, 1.2, .5, 1) both; }
+.is-selected::after { content: ""; position: absolute; left: calc(100% - 1px); top: 0; bottom: 0; width: calc(var(--gap) + 24px); background: var(--sand); transform-origin: 0 50%; animation: reach 300ms cubic-bezier(.3, 1.2, .5, 1) backwards; }
 @keyframes reach { from { transform: scaleX(0); } }
 .score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
 .slab .score { font-size: clamp(26px, 2.3vw, 33px); letter-spacing: -.03em; }
@@ -273,7 +275,7 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 .roles__show button:hover { text-decoration: underline; text-underline-offset: 6px; }
 .roles__show button[aria-pressed="true"] { font-weight: 600; text-decoration: none; }
 .roles__show .mk__ink { stroke: var(--ok); animation: draw-in 300ms ease-in-out both; }
-.roles__search select { width: auto; padding-right: 10px; cursor: pointer; }
+.sl .roles__search select { width: auto; padding-right: 42px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' fill='none' stroke='%2317302f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2.5c1.5 1.5 3 3.5 5 5 1.5-1.5 3.5-3 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; cursor: pointer; }
 .roles__rows { width: 100%; border-top: 1px solid var(--hair); }
 .role { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; min-height: 78px; padding: 13px 0; border-bottom: 1px solid var(--hair); transition: padding 320ms cubic-bezier(.3, 1.4, .5, 1), background-color 120ms; animation: row-in 460ms cubic-bezier(.3, 1.2, .5, 1) calc(var(--i) * 32ms) backwards; }
 @keyframes row-in { from { opacity: 0; transform: translateY(26px); } }
@@ -301,7 +303,7 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 @keyframes stroke-hop { 45% { transform: translateY(-5px); } }
 /* The open one is paper, and reaches the slate. */
 .role[data-open] { padding-inline: 20px; border-radius: 16px 0 0 16px; border-color: transparent; background: var(--sheet); color: var(--sheet-ink); --ok: #0f5257; --short: var(--red); }
-.role[data-open]::after { content: ""; position: absolute; left: calc(100% - 1px); top: 0; bottom: 0; width: calc(var(--gap) + 24px); background: var(--sheet); transform-origin: 0 50%; animation: reach 320ms cubic-bezier(.3, 1.2, .5, 1) both; }
+.role[data-open]::after { content: ""; position: absolute; left: calc(100% - 1px); top: 0; bottom: -1px; width: calc(var(--gap) + 24px); background: var(--sheet); transform-origin: 0 50%; animation: reach 320ms cubic-bezier(.3, 1.2, .5, 1) backwards; }
 html:root[data-theme="dark"] .roles__list .sl-btn--ink { color: var(--rail-ink); background: var(--chalk); box-shadow: 0 4px 0 color-mix(in oklab, var(--chalk) 60%, var(--ground)); }
 .roles__empty { font-size: 18px; line-height: 1.45; }
 .roles__foot { display: grid; gap: 4px; font-size: 15px; line-height: 1.4; }
@@ -452,6 +454,7 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .slab h1.h1--call { font-size: clamp(25px, 2.35vw, 36px); line-height: 1.12; letter-spacing: -.03em; text-wrap: pretty; }
 .call .call__you { --pad: 14px; grid-area: 1 / 2; align-self: start; display: grid; gap: 10px; margin: 0; padding-block: 14px 12px; }
 .call__you > :is(video, p) { width: 100%; height: clamp(180px, 38svh, 460px); border-radius: 4px; background: var(--sheet-ink); }
+@media (min-width: 981px) { .call:has(textarea) .call__you > :is(video, p) { height: clamp(140px, 26svh, 460px); } } /* or the bar covers the button under a typed answer */
 .call__you video { display: block; object-fit: cover; transform: scaleX(-1); }
 .call__you > p { display: grid; place-items: center; padding: 20px; font-size: 18px; text-align: center; color: var(--sheet); }
 .call__you figcaption { font-size: 15px; color: var(--sheet-2); }
@@ -650,6 +653,10 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   .pick__ways .pick__one:has(:checked) { box-shadow: inset 0 -4px 0 var(--wood), inset 0 0 0 6px var(--sand), inset 0 -12px 0 var(--sand); }
   .pick__ways svg.chk { width: 36px; height: 36px; }
   .iv__start .sl-btn { width: 100%; }
+  /* Two rows: how the call goes and its end, then the rest. */
+  .call__acts { display: contents; }
+  .call__now { order: -2; flex-basis: calc(100% - 130px); }
+  .call__acts .sl-btn--line { order: -1; }
   .paper { --pad: 24px; padding-block: 30px; }
   .paper, .roles__list, .iv__side { margin-inline: 0; }
   .roles__list, .iv__side { padding-inline: 8px; }

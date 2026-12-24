@@ -173,13 +173,13 @@ export function RolesPlace() {
         </div>
 
         {/* A new filter or order deals the rows out again. */}
-        <div className="roles__rows" key={`${filter}:${effectiveSort}`}>
+        <div className="roles__rows" key={`${filter}:${effectiveSort}`} aria-busy={roles.searching}>
           {visible.map((card, i) => (
             <RoleRow key={card.id} card={card} now={now} i={i % PAGE} open={openId === card.id} focus={closedId === card.id} onOpen={() => show(openId === card.id ? null : card.id)} />
           ))}
         </div>
 
-        {inView.length === 0 && <Empty cards={cards} query={query} location={location} />}
+        {inView.length === 0 && !roles.searching && <Empty cards={cards} query={query} location={location} />}
         {inView.length > shown && (
           <button type="button" className="sl-btn sl-btn--ink" onClick={() => setShown((n) => n + PAGE)}>
             Show more ({inView.length - shown} left)

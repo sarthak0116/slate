@@ -94,6 +94,8 @@ def test_review_without_explicit_confirmation_is_refused(parsed: ParsedResume, f
         ([], [], ["x" * 71], "invalid_skill"),
         ([], [], ["one two three four five six"], "invalid_skill"),
         ([], [], ["   "], "invalid_skill"),
+        ([], [], ["python\x00"], "invalid_skill"),
+        ([], [], ["python \ud83d"], "invalid_skill"),
         ([], [], ["I use SQL every day"], "invalid_skill"),
         ([], [], ["x"] * 65, "too_many_skills"),
         (["sql"], [], [], "skill_not_on_resume"),

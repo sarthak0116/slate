@@ -348,3 +348,21 @@ def test_merge_counts_one_job_once_when_titles_differ_in_detail() -> None:
         ("Intern", "Zeta Analytics"),
         ("Analyst", "Other Co"),
     ]
+
+
+def test_merge_counts_one_degree_once_when_its_words_differ_in_detail() -> None:
+    parsed = parse_text(
+        "Priya\nEducation\nB.Tech CSE, IIITM Gwalior, 2025\nM.Tech in AI | IIT Delhi | 2027\nSkills: SQL\n"
+    )
+    found = ModelExtraction(
+        education=(
+            Education("B.Tech CSE", "IIITM Gwalior", 2025),
+            Education("M.Tech in AI", "IIT Delhi", 2027),
+            Education("M.Tech", "IIITM Gwalior", 2026),
+        ),
+    )
+    assert merge(parsed, found).education == (
+        Education("B.TECH", "IIITM Gwalior, 2025", 2025),
+        Education("M.TECH", "IIT Delhi", 2027),  # the rules found no school on this line
+        Education("M.Tech", "IIITM Gwalior", 2026),
+    )

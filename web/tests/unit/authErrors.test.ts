@@ -14,6 +14,10 @@ describe("authMessage", () => {
     expect(authMessage({ code: "over_email_send_rate_limit" })).toBe(text);
   });
 
+  it("explains a failed CAPTCHA", () => {
+    expect(authMessage({ code: "captcha_failed", status: 400 })).toBe("We couldn't check that you're human. Try again.");
+  });
+
   it("explains Google not being set up", () => {
     expect(authMessage({ message: "Unsupported provider: provider is not enabled" })).toBe("Google sign-in is not set up yet");
   });

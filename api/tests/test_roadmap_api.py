@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from slate.api.app import create_app
+from tests.queries import counted
 from tests.test_auth import make_settings
 from tests.test_jobs_api import ASHA, BEN, GUEST, create_resume, job_ids
 from tests.test_targets_api import BODY, create_target
@@ -176,3 +177,14 @@ def test_openapi_is_camel_case(client: TestClient) -> None:
         "demand",
     }
     assert set(schemas["Roadmap"]["properties"]) == {"milestones"}
+
+
+def test_more_roles_take_no_more_queries(client: TestClient, engine: Engine) -> None:
+    resume_id = create_resume(client, ASHA)
+    jobs = list(job_ids(engine).values())
+    pasted = [create_target(client, ASHA)["id"] for _ in range(3)]
+    with counted() as few:
+        assert roadmap(client, ASHA, resumeId=resume_id, jobIds=jobs[:1], targetIds=pasted[:1]).is_success
+    with counted() as many:
+        assert roadmap(client, ASHA, resumeId=resume_id, jobIds=jobs, targetIds=pasted).is_success
+    assert len(jobs) > 1 and len(many) == len(few)

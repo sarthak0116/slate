@@ -1,12 +1,14 @@
 """Resume versions. Every query takes the owner's id and filters by it."""
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.orm import Session, aliased
 
 from slate.db.models import Resume, ResumeSkill, User
 from slate.domain.resume import Education, Experience, ParsedResume, SectionPreview
@@ -96,6 +98,21 @@ def latest(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> StoredRe
         .limit(1)
     ).first()
     return None if row is None else _stored(row)
+
+
+def newest_of(
+    session: Session, user_id: uuid.UUID, resume_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, StoredResume]:
+    """For each version, the newest version of its lineage, in one query."""
+    given = aliased(Resume)
+    statement = (
+        select(given.id, Resume)
+        .join(Resume, (Resume.root_id == given.root_id) & (Resume.user_id == given.user_id))
+        .where(given.id.in_(list(resume_ids)), given.user_id == user_id)
+        .order_by(given.id, Resume.version.desc())
+        .ext(distinct_on(given.id))
+    )
+    return {resume_id: _stored(row) for resume_id, row in session.execute(statement)}
 
 
 def lineage_ids(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> set[uuid.UUID]:

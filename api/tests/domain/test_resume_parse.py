@@ -521,3 +521,9 @@ def test_lone_surrogate_is_a_resume_error() -> None:
         parse_text("Jane\ud800 Python, SQL and Git")
     assert caught.value.code == "resume_unreadable"
     assert caught.value.message.endswith(".")
+
+
+def test_null_character_is_a_resume_error() -> None:
+    with pytest.raises(ResumeError) as caught:
+        parse_text("Asha Verma\nSkills: Python, SQL\x00\n")
+    assert caught.value.code == "resume_unreadable"
