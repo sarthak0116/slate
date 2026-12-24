@@ -196,7 +196,7 @@ export function displayName(skill: string, text: string | undefined): string {
   return match ? match[0] : skill;
 }
 
-const CASED = ["SQL", "FastAPI", "PostgreSQL", "JavaScript", "TypeScript", "CSS", "HTML", "PyTorch", "AWS", "API", "Power BI", "GitHub", "MySQL", "NumPy", "TensorFlow"];
+const CASED = ["SQL", "FastAPI", "PostgreSQL", "JavaScript", "TypeScript", "CSS", "HTML", "PyTorch", "AWS", "API", "Power BI", "GitHub", "MySQL", "NumPy", "TensorFlow", "MongoDB", "Spring Boot", "Google Cloud", "pandas"];
 
 /** A skill no line of the resume names, written the way people write it: the API's names are all lower case. */
 export function skillName(skill: string): string {

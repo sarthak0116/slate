@@ -23,10 +23,50 @@ def test_normalize_ignores_case_and_whitespace() -> None:
         ("Postgres, React.js, C++ and Amazon Web Services", {"postgresql", "react", "c++", "aws"}),
         ("GitHub, JavaScript and cashiering", {"javascript"}),
         ("Maths, English, Business Management, Sport", set()),
+        (
+            "Go, Kubernetes, MongoDB, Node.js, Kafka and Python required",
+            {"go", "kubernetes", "mongodb", "node.js", "kafka", "python"},
+        ),
+        (
+            "HTML5, Angular, Power BI, C#, C/C++, Linux, Python or R, GCP",
+            {"html", "angular", "power bi", "c#", "c", "c++", "linux", "python", "r", "google cloud"},
+        ),
     ],
 )
 def test_aliases_line_wraps_spelling_and_boundaries(text: str, expected: set[str]) -> None:
     assert {e.skill for e in find_known_skills(text)} == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You will excel at building relationships and react quickly to change.",
+        "Excel in a fast-paced environment.",
+        "The ability to excel under pressure.",
+        "You react to problems before they grow.",
+        "Be ready to go, always on the go.",
+        "Grade C, plan B and R & D work.",
+    ],
+)
+def test_everyday_words_are_not_skills(text: str) -> None:
+    assert find_known_skills(text) == []
+
+
+@pytest.mark.parametrize(
+    "text, skill",
+    [
+        ("Reports in Excel and Tableau", "excel"),
+        ("Moved the app from Angular to React.", "react"),
+        ("Built it with React", "react"),
+        ("Services in Golang", "go"),
+        ("Skills: Go", "go"),
+        ("Skills: C, Python", "c"),
+        ("Java, Ruby, C, C++ or Perl", "c"),
+        ("Skills: R", "r"),
+    ],
+)
+def test_the_same_words_count_when_they_name_a_skill(text: str, skill: str) -> None:
+    assert skill in {e.skill for e in extract_skills(text)[0]}
 
 
 def test_known_phrase_evidence_records_source_and_matched_text() -> None:
