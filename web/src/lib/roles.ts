@@ -269,6 +269,19 @@ export function sortCards(cards: RoleCard[], sort: Sort): RoleCard[] {
   return [...cards].sort((a, b) => by[sort](a, b) || tie(a, b));
 }
 
+/** The role the resume fits best, if any role asks for a skill it shows. */
+export const bestFit = (cards: RoleCard[]): RoleCard | null => sortCards(cards.filter((c) => c.matched.length > 0), "fit")[0] ?? null;
+
+/** How far the resume covers what a role asks for, in words. */
+export function fitWords({ matched, missing }: Pick<RoleCard, "matched" | "missing">): string {
+  const [have, all] = [matched.length, matched.length + missing.length];
+  if (all === 1) return `The one skill it names is ${have ? "" : "not "}on your resume.`;
+  return `${have === all ? "All" : have} ${have === all ? all : `of its ${all}`} skills ${have === 1 ? "is" : "are"} on your resume.`;
+}
+
+/** Opens Roles with this one told on its slate. */
+export const roleHref = (card: RoleCard) => `/app/roles?role=${encodeURIComponent(card.id)}`;
+
 /** Skills nearly every listing names. The same list as SOFT_SKILLS in api/slate/domain/skills.py. */
 export const SOFT_SKILLS = new Set(["communication", "teamwork", "organisation", "problem solving", "responsibility", "leadership"]);
 

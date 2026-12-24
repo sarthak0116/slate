@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { countAt } from "@/lib/motion";
 
-const COUNT_MS = 1400;
+const COUNT_MS = 2300;
 const band = (total: number) => (total >= 85 ? "strong" : total >= 70 ? "good" : total >= 50 ? "fair" : "needs work");
 
 /** The score, as large as anything on the slate. On a fresh read it counts up from 0 while the resume is read. */

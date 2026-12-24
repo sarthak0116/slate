@@ -2,7 +2,7 @@
 
 import type { DraftDto } from "./drafts";
 import type { InterviewListItem } from "./interview";
-import { SOFT_SKILLS, isWhole, mostMissing, shownScore, sortCards, type RoleCard } from "./roles";
+import { SOFT_SKILLS, isWhole, mostMissing, roleHref, shownScore, sortCards, type RoleCard } from "./roles";
 import { markNew, sinceWhen, type Seen } from "./seen";
 
 /** The role the person is aiming at, kept in the browser like the pinned resume. */
@@ -118,7 +118,7 @@ export function matching(cards: RoleCard[], aim: Aim | null): AgentCard | null {
     label: "Roles",
     title: `${role.matched.length} of ${total} skills`,
     body: !aimed ? `Your best fit: ${role.title}` : role.missing.length > 0 ? `Missing ${list(role.missing.slice(0, 3))}` : "Your resume shows every one",
-    href: "/app/roles",
+    href: roleHref(role),
     skills: role.matched,
   };
 }

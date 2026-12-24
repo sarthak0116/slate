@@ -3,8 +3,10 @@ import {
   VERDICT_LABEL,
   VERDICT_ORDER,
   applyFilter,
+  bestFit,
   closingThisWeek,
   filterCounts,
+  fitWords,
   isCurrent,
   isWhole,
   looksLikeLink,
@@ -84,6 +86,23 @@ describe("toCards", () => {
     const [c] = toCards([job({ matchScore: null, matchedSkills: null, missingSkills: null, reason: null })], []);
     expect(c).toMatchObject({ matchScore: null, matched: [], missing: [], reason: null });
   });
+});
+
+describe("bestFit: where a resume gets the person", () => {
+  const fits = (id: string, fitRank: number | null, matchedSkills: string[], missingSkills: string[]) => toCards([job({ id, fitRank, matchScore: fitRank, matchedSkills, missingSkills })], [])[0];
+  it("is the role that fits best", () => expect(bestFit([fits("a", 0.2, ["sql"], ["excel"]), fits("b", 0.6, ["sql"], [])])!.id).toBe("b"));
+  it("is nothing when no role asks for a skill the resume shows", () => {
+    expect(bestFit([fits("a", 0, [], ["excel"]), fits("b", null, [], [])])).toBeNull();
+    expect(bestFit([])).toBeNull();
+  });
+});
+
+it("says how far a resume covers a role, in words that fit the numbers", () => {
+  const words = (have: number, short: number) => fitWords({ matched: Array(have).fill("a"), missing: Array(short).fill("b") });
+  expect(words(4, 1)).toBe("4 of its 5 skills are on your resume.");
+  expect(words(1, 2)).toBe("1 of its 3 skills is on your resume.");
+  expect(words(3, 0)).toBe("All 3 skills are on your resume.");
+  expect(words(1, 0)).toBe("The one skill it names is on your resume.");
 });
 
 describe("filters", () => {

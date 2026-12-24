@@ -119,6 +119,20 @@ export function RolesPlace() {
     [inView],
   );
 
+  // Sent here for one role, it is told at once. The address then forgets it, so that being sent for it again tells it again.
+  const asked = params.get("role");
+  const [answered, setAnswered] = useState<string | null>(null);
+  if (asked !== answered) {
+    setAnswered(asked);
+    if (asked) {
+      setPasting(false);
+      setOpenId(asked);
+    }
+  }
+  useEffect(() => {
+    if (asked) history.replaceState(null, "", window.location.pathname);
+  }, [asked]);
+
   // In one column the slate takes the place of the list, from the top of the page.
   const telling = openId !== null || pasting;
   useEffect(() => {

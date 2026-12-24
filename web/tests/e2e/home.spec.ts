@@ -14,6 +14,11 @@ test("home: a resume and an aimed role put the agents to work, new roles are tol
   await page.getByRole("button", { name: "Read my resume" }).click();
   await expect(page.getByRole("region", { name: "Found on your resume" })).toBeVisible({ timeout: 40_000 });
 
+  // The reading ends on the role the resume fits best, and opens it.
+  await page.getByRole("link", { name: /fits you best/ }).click(SLOW);
+  await expect(page.locator('.role[data-open="true"]')).toHaveCount(1, SLOW);
+  await page.getByRole("button", { name: "Close" }).click();
+
   const nav = page.getByRole("navigation", { name: "Places" });
   await nav.getByRole("link", { name: "Home" }).click();
   await expect(page.locator('[data-agent="waiting"]')).toContainText("Pick a role to aim at", SLOW);
