@@ -282,5 +282,255 @@
         "url": null
       }
     ]
+  },
+  "html": {
+    "title": "HTML basics",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "MDN: Structuring content with HTML",
+        "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content"
+      }
+    ]
+  },
+  "node.js": {
+    "title": "Node.js basics",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Node.js: Introduction",
+        "url": "https://nodejs.org/en/learn/getting-started/introduction-to-nodejs"
+      }
+    ]
+  },
+  "angular": {
+    "title": "Angular essentials",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "Angular tutorials",
+        "url": "https://angular.dev/tutorials"
+      }
+    ]
+  },
+  "django": {
+    "title": "Build a site with Django",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "Official Django tutorial",
+        "url": "https://docs.djangoproject.com/en/stable/intro/tutorial01/"
+      }
+    ]
+  },
+  "flask": {
+    "title": "Build an app with Flask",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Official Flask tutorial",
+        "url": "https://flask.palletsprojects.com/en/stable/tutorial/"
+      }
+    ]
+  },
+  "spring boot": {
+    "title": "Build a service with Spring Boot",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "Spring guides",
+        "url": "https://spring.io/guides"
+      }
+    ]
+  },
+  "mongodb": {
+    "title": "MongoDB basics",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "MongoDB University",
+        "url": "https://learn.mongodb.com/"
+      }
+    ]
+  },
+  "mysql": {
+    "title": "MySQL basics",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "W3Schools MySQL tutorial",
+        "url": "https://www.w3schools.com/mysql/"
+      }
+    ]
+  },
+  "redis": {
+    "title": "Redis basics",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Redis documentation",
+        "url": "https://redis.io/docs/latest/"
+      }
+    ]
+  },
+  "kafka": {
+    "title": "Kafka basics",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Apache Kafka introduction",
+        "url": "https://kafka.apache.org/intro"
+      }
+    ]
+  },
+  "kubernetes": {
+    "title": "Kubernetes basics",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Kubernetes Basics tutorial",
+        "url": "https://kubernetes.io/docs/tutorials/kubernetes-basics/"
+      }
+    ]
+  },
+  "linux": {
+    "title": "Linux command line",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Ubuntu: The Linux command line for beginners",
+        "url": "https://ubuntu.com/tutorials/command-line-for-beginners"
+      }
+    ]
+  },
+  "go": {
+    "title": "Go basics",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "A Tour of Go",
+        "url": "https://go.dev/tour/"
+      }
+    ]
+  },
+  "c": {
+    "title": "C fundamentals",
+    "etaWeeks": 4,
+    "resources": [
+      {
+        "label": "CS50x, week 1: C",
+        "url": "https://cs50.harvard.edu/x/weeks/1/"
+      }
+    ]
+  },
+  "c#": {
+    "title": "C# fundamentals",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "Microsoft Learn: C#",
+        "url": "https://learn.microsoft.com/en-us/dotnet/csharp/tour-of-csharp/"
+      }
+    ]
+  },
+  "r": {
+    "title": "R for data analysis",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "R for Data Science",
+        "url": "https://r4ds.hadley.nz/"
+      }
+    ]
+  },
+  "kotlin": {
+    "title": "Kotlin basics",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Kotlin tour",
+        "url": "https://kotlinlang.org/docs/kotlin-tour-welcome.html"
+      }
+    ]
+  },
+  "power bi": {
+    "title": "Power BI reports",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Microsoft Learn: Power BI",
+        "url": "https://learn.microsoft.com/en-us/training/powerplatform/power-bi"
+      }
+    ]
+  },
+  "machine learning": {
+    "title": "Machine learning fundamentals",
+    "etaWeeks": 4,
+    "resources": [
+      {
+        "label": "Google Machine Learning Crash Course",
+        "url": "https://developers.google.com/machine-learning/crash-course"
+      }
+    ]
+  },
+  "tensorflow": {
+    "title": "TensorFlow basics",
+    "etaWeeks": 3,
+    "resources": [
+      {
+        "label": "TensorFlow tutorials",
+        "url": "https://www.tensorflow.org/tutorials"
+      }
+    ]
+  },
+  "pandas": {
+    "title": "Data work with pandas",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "pandas getting started tutorials",
+        "url": "https://pandas.pydata.org/docs/getting_started/intro_tutorials/index.html"
+      }
+    ]
+  },
+  "numpy": {
+    "title": "NumPy basics",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "NumPy for absolute beginners",
+        "url": "https://numpy.org/doc/stable/user/absolute_beginners.html"
+      }
+    ]
+  },
+  "azure": {
+    "title": "Azure fundamentals",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Microsoft Learn: Azure",
+        "url": "https://learn.microsoft.com/en-us/training/azure/"
+      }
+    ]
+  },
+  "google cloud": {
+    "title": "Google Cloud fundamentals",
+    "etaWeeks": 2,
+    "resources": [
+      {
+        "label": "Google Cloud: Get started",
+        "url": "https://docs.cloud.google.com/docs/get-started"
+      }
+    ]
+  },
+  "selenium": {
+    "title": "Browser tests with Selenium",
+    "etaWeeks": 1,
+    "resources": [
+      {
+        "label": "Selenium: Getting started",
+        "url": "https://www.selenium.dev/documentation/webdriver/getting_started/"
+      }
+    ]
   }
 }

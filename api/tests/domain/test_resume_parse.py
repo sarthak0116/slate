@@ -100,7 +100,7 @@ def test_localized_section_is_not_name_after_title(heading: str) -> None:
     "heading, items",
     [
         ("Skills", ["Wound care", "Medication administration", "Patient assessment"]),
-        ("Technical Skills", ["Kubernetes", "Terraform", "Rust"]),
+        ("Technical Skills", ["Ansible", "Terraform", "Rust"]),
         ("Compétences", ["soins infirmiers", "gestion des stocks"]),
         ("कौशल", ["ग्राहक सेवा", "लेखा"]),
         ("技能", ["客户服务", "库存管理"]),
@@ -152,7 +152,7 @@ def test_retail_resume_is_not_collapsed_to_one_fixture_skill() -> None:
     "heading, items",
     [
         ("Skills", ["wound care", "medication administration", "patient assessment"]),
-        ("Technical Skills", ["Kubernetes", "Terraform", "Rust"]),
+        ("Technical Skills", ["Ansible", "Terraform", "Rust"]),
         ("Key Skills", ["welding", "CNC machining", "blueprint reading"]),
         ("Professional Skills", ["copyediting", "SEO", "storyboarding"]),
         ("Compétences", ["soins infirmiers", "gestion de stock"]),

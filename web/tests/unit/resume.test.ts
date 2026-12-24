@@ -223,6 +223,6 @@ describe("revealOrder", () => {
 
 describe("skillName", () => {
   it("writes a skill the way people do", () => {
-    expect(["sql", "tableau", "problem solving", "fastapi"].map(skillName)).toEqual(["SQL", "Tableau", "Problem solving", "FastAPI"]);
+    expect(["sql", "tableau", "problem solving", "fastapi", "google cloud"].map(skillName)).toEqual(["SQL", "Tableau", "Problem solving", "FastAPI", "Google Cloud"]);
   });
 });

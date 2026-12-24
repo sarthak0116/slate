@@ -26,7 +26,32 @@ KNOWN_SKILLS: dict[str, tuple[str, ...]] = {
     "javascript": (),
     "react": ("react.js", "reactjs"),
     "typescript": (),
-    "css": (),
+    "html": ("html5",),
+    "css": ("css3",),
+    "node.js": ("nodejs", "node js"),
+    "angular": ("angularjs",),
+    "django": (),
+    "flask": (),
+    "spring boot": ("springboot",),
+    "mongodb": ("mongo db",),
+    "mysql": (),
+    "redis": (),
+    "kafka": (),
+    "kubernetes": ("k8s",),
+    "linux": (),
+    "go": ("golang",),
+    "c": ("c programming", "c language", "embedded c", "c/c++", "c, c++"),
+    "c#": (),
+    "r": ("r programming", "rstudio", "python/r", "r/python"),
+    "kotlin": (),
+    "power bi": ("powerbi",),
+    "machine learning": (),
+    "tensorflow": (),
+    "pandas": (),
+    "numpy": (),
+    "azure": (),
+    "google cloud": ("gcp",),
+    "selenium": (),
     "pytorch": (),
     "tableau": (),
     "java": (),
@@ -44,6 +69,17 @@ KNOWN_SKILLS: dict[str, tuple[str, ...]] = {
     "responsibility": ("take responsibility",),
     "coaching": ("assistant coach",),
     "leadership": (),
+}
+
+# Skills that are also everyday words or letters: these patterns replace the plain name, so "excel at",
+# "react quickly" and "ready to go" are not skills. Aliases still match as written.
+_AMBIGUOUS = {
+    "excel": r"(?<!you )(?<!will )(?<!can )(?<!who )(?<!ability to )(?<!strive to )(?<!want to )"
+    r"(?<!opportunity to )excel(?! (?:at|in|as|when|within|under)\b)",
+    "react": r"(?<!quickly )(?<!you )react(?! (?:to|quickly|swiftly|promptly|calmly|fast)\b)",
+    "go": r"(?<!to )(?<!the )(?<!a )(?<!s )(?<!-)go(?=\s*(?:[,/;|)]|$)| (?:programming|developer)\b)",
+    "c": r"(?:(?<=java, )|(?<=python, )|(?<=c\+\+, )|^)c(?=\s*(?:[,;|)]|$))",
+    "r": r"(?:(?<=python, )|(?<=python or )|(?<=python and )|(?<=sql, )|^)r(?=\s*(?:[,;|).]|$)| (?:and|or) )",
 }
 
 # Nearly every listing names some of these, so they say little about which role fits. The same list is
@@ -86,8 +122,14 @@ def _phrase_pattern(phrase: str) -> re.Pattern[str]:
     return re.compile(r"(?<![\w+#])" + re.escape(phrase).replace(r"\ ", r"[\s-]+") + r"(?![\w+#])")
 
 
+def _name_pattern(skill: str) -> re.Pattern[str]:
+    if skill in _AMBIGUOUS:
+        return re.compile(r"(?<![\w+#])(?:" + _AMBIGUOUS[skill] + r")(?![\w+#])")
+    return _phrase_pattern(skill)
+
+
 _CATALOG = tuple(
-    (skill, tuple(_phrase_pattern(p) for p in (skill, *aliases)))
+    (skill, (_name_pattern(skill), *(_phrase_pattern(p) for p in aliases)))
     for skill, aliases in sorted(KNOWN_SKILLS.items())
 )
 
