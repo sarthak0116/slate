@@ -99,6 +99,8 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
+`NEXT_PUBLIC_CONTACT_EMAIL` is the address on the privacy and terms pages. Set it before a public build; without it the pages say that it is not set.
+
 `NEXT_PUBLIC_API_URL` defaults to `http://localhost:8000`. The API's `CORS_ORIGINS` must include the web origin (`http://localhost:3000` by default).
 
 ### Supabase dashboard
