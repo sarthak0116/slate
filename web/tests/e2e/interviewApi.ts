@@ -42,7 +42,7 @@ export async function withAccount(page: Page, mode: "text" | "voice", started: u
     // The headless test browser has no speech recognition behind the API it exposes, and dies when asked about it.
     Object.assign(window, { SpeechRecognition: undefined, webkitSpeechRecognition: undefined });
   });
-  await page.route("**/v1/me", (r) => reply(r, { id: "22222222-2222-4222-8222-222222222222", email: "asha@example.com", isAnonymous: false }));
+  await page.route("**/v1/me", (r) => reply(r, { id: "22222222-2222-4222-8222-222222222222", email: "asha@example.com", isAnonymous: false, welcomed: true }));
   await page.route("**/v1/speech", (r) => reply(r, { voices: natural }));
   await page.route("**/v1/interview**", (r) => reply(r, past));
   await page.route("**/v1/interview/**", async (route) => {

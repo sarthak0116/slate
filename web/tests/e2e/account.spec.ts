@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { GUEST_STATE } from "./guest";
+import { GUEST_STATE, startGuest } from "./guest";
 
 const openMenu = async (page: Page) => {
   await page.getByRole("button", { name: /Account:/ }).click();
@@ -17,8 +17,7 @@ const idIn = async (page: Page) => {
 
 test("sign out ends the session, and the next guest is someone else", async ({ page }) => {
   // Two new guests: the sign-out has to revoke this one, so it can't be the shared guest.
-  await page.goto("/start");
-  await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/);
+  await startGuest(page);
   const oldId = await idIn(page);
   expect(oldId).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -29,8 +28,7 @@ test("sign out ends the session, and the next guest is someone else", async ({ p
   await page.goto("/app");
   await expect(page).toHaveURL(/\/signin$/);
 
-  await page.goto("/start");
-  await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/);
+  await startGuest(page);
   await expect(page.getByRole("button", { name: "Account: Guest" })).toBeVisible();
   const newId = await idIn(page);
   expect(newId).not.toBe(oldId);

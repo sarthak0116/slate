@@ -39,7 +39,7 @@ export function Close() {
       <div className="ln-wrap close__rail">
         <p>© 2026 Slate</p>
         <nav aria-label="Footer">
-          <a href="#fit">Fit</a><a href="#drafts">Drafts</a><a href="#interview">Interview</a><a href="#promises">Promises</a><a href="#questions">Questions</a><a href="/signin">Sign in</a>
+          <a href="#fit">Fit</a><a href="#drafts">Drafts</a><a href="#interview">Interview</a><a href="#promises">Promises</a><a href="#questions">Questions</a><a href="/signin">Sign in</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>
         </nav>
       </div>
       <Stick className="pen" />

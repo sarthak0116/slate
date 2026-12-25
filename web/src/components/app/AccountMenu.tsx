@@ -4,8 +4,10 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { authMessage } from "@/lib/authErrors";
 import { useGrow } from "@/lib/grow";
 import { useMe } from "@/lib/me";
+import { forgetLooks } from "@/lib/seen";
 import { forgetAims } from "@/lib/aim";
 import { createBrowserSupabase } from "@/lib/supabase/client";
+import { firstName, rememberWelcomed } from "@/lib/welcome";
 import { actorFor, STYLES, useChalkStyle, type Mood, type Style } from "@/lib/chalk";
 import { Face } from "../Face";
 import { useMedia } from "../gl/theme";
@@ -107,7 +109,7 @@ export function AccountMenu() {
         onClick={(e) => setOpen(!open, open ? undefined : e.currentTarget)}
       >
         <span className="account__face" data-guest={guest ? "" : undefined} aria-hidden="true">
-          {guest ? "G" : name.charAt(0).toUpperCase()}
+          {(firstName(me.me.name ?? "") || name).charAt(0).toUpperCase()}
         </span>
         <span className="sr-only">Account: {name}</span>
       </button>
@@ -193,12 +195,14 @@ function ChalkStyles() {
 }
 
 /** Ends the session, then a full load drops every client state (the shell's `/v1/me` answer, caches). */
-async function signOut() {
+export async function signOut() {
   const auth = createBrowserSupabase().auth;
   // A failed global sign-out (network, 5xx) returns an error and keeps the session: end it in this browser anyway.
   const { error } = await auth.signOut();
   if (error) await auth.signOut({ scope: "local" });
   forgetAims();
+  forgetLooks();
+  rememberWelcomed(false);
   window.location.assign(window.location.origin); // not router.push: a full load is the point
 }
 

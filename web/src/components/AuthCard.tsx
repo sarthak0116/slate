@@ -170,6 +170,7 @@ export function AuthCard() {
             <a className="sl-btn sl-btn--line" href="/start">Continue as guest</a>
             <div className="captcha" ref={guestCheck} />
             <p className="first__note">Use Slate now without an account. Add an email or Google later and keep everything.</p>
+            <p className="first__note">By using Slate, you agree to the <a href="/terms">terms</a>. The <a href="/privacy">privacy page</a> says what Slate keeps.</p>
           </div>
         </>
       }

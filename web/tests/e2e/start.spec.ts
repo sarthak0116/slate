@@ -39,8 +39,7 @@ for (const viewport of SIZES) {
       await page.goto("/");
       await page.getByRole("banner").getByRole("link", { name: "Start with your resume" }).click();
       await expect(page).toHaveURL(/\/app\/resume$/);
-      const menu = await openAccountMenu(page);
-      await expect(menu.getByText("Guest", { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Hi, I’m Slate." }), "Slate meets them first").toBeVisible({ timeout: 20_000 });
     });
   });
 }

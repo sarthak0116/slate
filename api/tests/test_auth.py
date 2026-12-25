@@ -16,6 +16,8 @@ from slate.api.auth import Principal, require_account
 from slate.settings import Settings
 
 NS = uuid.UUID("6f1c9a52-8d7e-4b3a-9c2f-1e5d7a9b3c41")
+# Nobody here has been welcomed yet.
+NEW = {"welcomed": False, "name": None, "goal": None, "smile": None}
 SUPABASE_URL = "https://proj.supabase.co"
 
 
@@ -79,13 +81,14 @@ def test_dev_token(dev_client: TestClient) -> None:
         "id": str(uuid.uuid5(NS, "asha@example.com")),
         "email": "asha@example.com",
         "isAnonymous": False,
+        **NEW,
     }
 
 
 def test_dev_guest(dev_client: TestClient) -> None:
     r = dev_client.get("/v1/me", headers=bearer("dev-guest:7"))
     assert r.status_code == 200
-    assert r.json() == {"id": str(uuid.uuid5(NS, "guest:7")), "email": None, "isAnonymous": True}
+    assert r.json() == {"id": str(uuid.uuid5(NS, "guest:7")), "email": None, "isAnonymous": True, **NEW}
 
 
 def test_dev_refused_when_supabase_set(migrated_url: str) -> None:
@@ -138,7 +141,7 @@ def test_jwt_valid(migrated_url: str, rsa_key: rsa.RSAPrivateKey) -> None:
     client = jwt_client(migrated_url, FakeJwks(rsa_key.public_key()))
     r = client.get("/v1/me", headers=bearer(sign(rsa_key, sub=sub)))
     assert r.status_code == 200
-    assert r.json() == {"id": sub, "email": "asha@example.com", "isAnonymous": False}
+    assert r.json() == {"id": sub, "email": "asha@example.com", "isAnonymous": False, **NEW}
 
 
 def test_jwt_issued_slightly_in_the_future(migrated_url: str, rsa_key: rsa.RSAPrivateKey) -> None:

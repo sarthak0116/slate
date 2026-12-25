@@ -40,7 +40,26 @@ def test_upgrade_creates_users(engine: Engine) -> None:
         "is_anonymous": ("boolean", "NO"),
         "created_at": ("timestamp with time zone", "NO"),
         "last_seen_at": ("timestamp with time zone", "NO"),
+        "welcomed_at": ("timestamp with time zone", "YES"),
+        "name": ("text", "YES"),
+        "born_on": ("date", "YES"),
+        "gender": ("text", "YES"),
+        "goal": ("text", "YES"),
+        "smile": ("jsonb", "YES"),
     }
+
+
+def test_whoever_was_here_before_the_welcome_is_not_welcomed_again(engine: Engine, migrated_url: str) -> None:
+    config = alembic_config(migrated_url)
+    command.downgrade(config, "0015_interview_follow_ups")
+    with engine.begin() as connection:
+        connection.execute(text("insert into users (id, is_anonymous) values (gen_random_uuid(), true)"))
+    command.upgrade(config, "head")
+    with engine.begin() as connection:
+        connection.execute(text("insert into users (id, is_anonymous) values (gen_random_uuid(), true)"))
+        welcomed = connection.execute(text("select welcomed_at is not null from users order by created_at"))
+        assert list(welcomed.scalars()) == [True, False]
+        connection.execute(text("delete from users"))
 
 
 def test_users_hidden_from_other_roles(engine: Engine) -> None:

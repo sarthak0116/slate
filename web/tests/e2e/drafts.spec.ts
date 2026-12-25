@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { startGuest } from "./guest";
 
 // A guest pastes a job, drafts their resume for it, and leaves a line out. Rewording needs the model, so
 // it is covered by the API's tests, not here.
@@ -30,8 +31,7 @@ test.beforeEach(async ({ page }) => {
 
 test("drafts: rearrange the resume for a pasted job, leave a line out, and find one tab for it", async ({ page }) => {
   test.setTimeout(150_000);
-  await page.goto("/start");
-  await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/, SLOW);
+  await startGuest(page);
   await page.getByRole("button", { name: "Paste the text instead" }).click();
   await page.getByLabel("Resume text").fill(RESUME);
   await page.getByRole("button", { name: "Read my resume" }).click();

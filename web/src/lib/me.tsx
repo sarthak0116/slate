@@ -1,14 +1,27 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Trouble } from "@/components/app/Trouble";
 import { ApiError, apiFetch } from "./api";
+import { SmileContext, type Point } from "./smile";
 import { createBrowserSupabase } from "./supabase/client";
+import type { Goal } from "./welcome";
 
-export type Me = { id: string; email: string | null; isAnonymous: boolean };
+export type Me = {
+  id: string;
+  email: string | null;
+  isAnonymous: boolean;
+  /** False until Slate has met this person (components/welcome). */
+  welcomed?: boolean;
+  name?: string | null;
+  goal?: Goal | null;
+  /** The mouth they drew on Slate's face. */
+  smile?: Point[] | null;
+};
 export type MeState = { state: "loading" } | { state: "ready"; me: Me; token: string } | { state: "error"; retry: () => void };
 
 const MeContext = createContext<MeState>({ state: "loading" });
+const UpdateMe = createContext<(me: Me) => void>(() => {});
 
 /** Who the app thinks you are: the API's `/v1/me` for the session's current access token. */
 export function MeProvider({ children }: { children: React.ReactNode }) {
@@ -80,11 +93,24 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <MeContext value={state}>{children}</MeContext>;
+  const update = useCallback((me: Me) => setState((was) => (was.state === "ready" && was.me.id === me.id ? { ...was, me } : was)), []);
+
+  return (
+    <MeContext value={state}>
+      <UpdateMe value={update}>
+        <SmileContext value={(state.state === "ready" && state.me.smile) || null}>{children}</SmileContext>
+      </UpdateMe>
+    </MeContext>
+  );
 }
 
 export function useMe(): MeState {
   return useContext(MeContext);
+}
+
+/** Puts in what the API has just answered about this person, without asking again. */
+export function useUpdateMe(): (me: Me) => void {
+  return useContext(UpdateMe);
 }
 
 /** The place's content, shown while `/v1/me` answers (each place shows its own loading state and nothing private

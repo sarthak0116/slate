@@ -100,13 +100,18 @@ export type RoleCard = {
   deadline: string | null;
   url: string | null;
   label: TargetLabel | null;
+  /** It asks for the skill being tried on, which counts as matched here (withSkill). */
+  tried?: true;
+  /** It has come in since this person last looked (lib/seen.ts). */
+  isNew?: true;
 };
 
-export type Filter = "all" | "yours" | "intern" | "entry" | "remote" | "closing";
+export type Filter = "all" | "new" | "yours" | "intern" | "entry" | "remote" | "closing";
 export type Sort = "fit" | "newest" | "deadline";
 
 export const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
+  { id: "new", label: "New" },
   { id: "yours", label: "Yours" },
   { id: "intern", label: "Internships" },
   { id: "entry", label: "Entry" },
@@ -210,6 +215,8 @@ function matches(card: RoleCard, filter: Filter, now: Date): boolean {
   switch (filter) {
     case "all":
       return true;
+    case "new":
+      return !!card.isNew;
     case "yours":
       return card.kind === "pasted";
     case "intern":
@@ -262,6 +269,19 @@ export function sortCards(cards: RoleCard[], sort: Sort): RoleCard[] {
   return [...cards].sort((a, b) => by[sort](a, b) || tie(a, b));
 }
 
+/** The role the resume fits best, if any role asks for a skill it shows. */
+export const bestFit = (cards: RoleCard[]): RoleCard | null => sortCards(cards.filter((c) => c.matched.length > 0), "fit")[0] ?? null;
+
+/** How far the resume covers what a role asks for, in words. */
+export function fitWords({ matched, missing }: Pick<RoleCard, "matched" | "missing">): string {
+  const [have, all] = [matched.length, matched.length + missing.length];
+  if (all === 1) return `The one skill it names is ${have ? "" : "not "}on your resume.`;
+  return `${have === all ? "All" : have} ${have === all ? all : `of its ${all}`} skills ${have === 1 ? "is" : "are"} on your resume.`;
+}
+
+/** Opens Roles with this one told on its slate. */
+export const roleHref = (card: RoleCard) => `/app/roles?role=${encodeURIComponent(card.id)}`;
+
 /** Skills nearly every listing names. The same list as SOFT_SKILLS in api/slate/domain/skills.py. */
 export const SOFT_SKILLS = new Set(["communication", "teamwork", "organisation", "problem solving", "responsibility", "leadership"]);
 
@@ -282,6 +302,20 @@ export function mostMissing(cards: RoleCard[], n = 3): { skill: string; count: n
   return [...counts.values()]
     .sort((a, b) => b.count - a.count || a.skill.toLowerCase().localeCompare(b.skill.toLowerCase()))
     .slice(0, n);
+}
+
+/** The resume shows every skill the role names. */
+export const isWhole = (card: RoleCard) => card.matched.length > 0 && card.missing.length === 0;
+
+/** The roles as they would be if the resume showed `skill` too: first the ones it completes, then the others in their order. */
+export function withSkill(cards: RoleCard[], skill: string): RoleCard[] {
+  const key = skill.trim().toLowerCase();
+  const next = cards.map((card) => {
+    const missing = card.missing.filter((m) => m.trim().toLowerCase() !== key);
+    return missing.length === card.missing.length ? card : { ...card, matched: [...card.matched, skill], missing, tried: true as const };
+  });
+  const completed = (card: RoleCard) => !!card.tried && isWhole(card);
+  return [...next.filter(completed), ...next.filter((card) => !completed(card))];
 }
 
 /** "careers page, posted today", "via Adzuna, posted 2 days ago", "you pasted this". */

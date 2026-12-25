@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startGuest } from "./guest";
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -43,8 +44,7 @@ for (const viewport of SIZES) {
 
     test("a guest pastes a resume, sees each skill's line, reviews it and switches versions", async ({ page }) => {
       test.setTimeout(120_000);
-      await page.goto("/start");
-      await expect(page, "Supabase refused a guest (its anonymous sign-in limit?)").toHaveURL(/\/app\/resume$/, SLOW);
+      await startGuest(page);
 
       // Empty: paste the text.
       await expect(page.getByRole("heading", { name: "Start with your resume" })).toBeVisible(SLOW);
@@ -64,7 +64,7 @@ for (const viewport of SIZES) {
 
       // Slate's read: the score first, then every check as a fix or as already there.
       const verdict = page.getByRole("region", { name: "Slate's read" });
-      await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100, / })).toBeVisible(SLOW);
+      await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100, / }), "the reading is told from the top").toBeInViewport(SLOW);
       // Once reading ends, every check is either a fix or already there.
       await expect(verdict).toHaveAttribute("aria-busy", "false", SLOW);
       await expect(verdict.locator(".passed li, .fix").first()).toBeVisible();
@@ -144,7 +144,7 @@ for (const viewport of SIZES) {
     test("a file that is not a PDF is refused before it is sent", async ({ page }) => {
       const posts: string[] = [];
       page.on("request", (r) => r.method() === "POST" && r.url().includes("/v1/resumes") && posts.push(r.url()));
-      await page.goto("/start");
+      await startGuest(page);
       await expect(page.getByRole("heading", { name: "Start with your resume" })).toBeVisible(SLOW);
       await page.locator(".drop__input").setInputFiles({ name: "resume.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
       await expect(page.getByRole("main").getByRole("alert")).toContainText("PDF up to 5 MB");

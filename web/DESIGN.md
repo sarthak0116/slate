@@ -120,14 +120,14 @@ Motion is strong, and it is always an object doing its job. GSAP runs it.
 
 - **The slate travels.** Between places it goes from where it stood to where it stands next and changes size on the way. When what it says changes, it grows or shrinks to fit.
 - **The chalk writes.** The stick leaves its ledge and writes each new headline line by line; marks are then drawn, and the rest rises in. Only what changed is written again.
-- **Paper is handled.** Sheets drop in, moved lines fly to their new place, a wrong code shakes the sheet, and a new step turns it over.
+- **Paper is handled.** Sheets drop in, moved lines fly to their new place, skills fly from the resume to the board, a wrong code shakes the sheet, and a new step turns it over.
 - **Menus and dialogs** follow `src/lib/grow.ts`: they grow out of what opened them in 240ms on `cubic-bezier(.2, .8, .2, 1)` and shrink back in 120ms on `cubic-bezier(.4, 0, 1, 1)`.
 - **Reduced motion** shows everything finished and in place. Chalk still changes its face.
 - Do not animate with CSS transforms an element that `usePet` moves: GSAP leaves `translate: none` on it. Wrap it, as `Perched` does.
 
 ## Chalk
 
-Slate's mascot and icon: a school writing slate in a sand-wood frame with a face drawn in chalk. `Face.tsx` draws the face, `Chalk.tsx` the whole figure with its feet and its stick, `Pet.tsx` makes either one something to press, and `src/lib/pet.ts` is the hand on it. The icon (`src/app/icon.svg`, `ChalkMark`) is its face on `#1f5552`, one drawing for both themes.
+Slate's mascot and icon: a school writing slate in a sand-wood frame with a face drawn in chalk. Chalk is its name in the code and in these notes only. Everything people read calls it Slate. `Face.tsx` draws the face, `Chalk.tsx` the whole figure with its feet and its stick, `Pet.tsx` makes either one something to press, and `src/lib/pet.ts` is the hand on it. The icon (`src/app/icon.svg`, `ChalkMark`) is its face on `#1f5552`, one drawing for both themes.
 
 - **On every page.** In the app and on sign-in the board is Chalk, with its face on it. On the landing page it is the first screen, then the figure beside each section.
 - **It can be pressed and pulled.** A press, or Enter, makes it happy: it jumps, beams and throws up a little chalk dust. A pull gives easily at first and never past 130px (`REACH`); let go, and it springs back, happy. In the app the whole slate comes along. On a touch screen a vertical swipe still scrolls the page.
@@ -162,6 +162,26 @@ Rules for changing it:
 - The words of the first screen must stay on the board from 360 by 640 up, for a line of any allowed length. `tests/e2e/landing.spec.ts` measures it.
 - Every claim on the page is something Slate does. The resume and the letter are examples and belong to a made-up student.
 
+## Welcome
+
+**Direction:** approved by the owner on 2026-12-23 from a clickable mockup, after five rounds. It is the first thing a new person sees after signing in, at whichever page of the app they arrive (`src/components/welcome/Gate.tsx`). Nobody sees it twice.
+
+One slate fills the screen, with two eyes and no smile. The visitor draws the smile, and at the end the screen shrinks and turns out to have been Slate all along. The smile is kept: it is the mouth Slate has in the app for that person, when it is idle and when it is happy.
+
+1. **Hello.** Draw the smile. Slate says what was drawn for what it is (a frown is "Grumpy. I like it."), and never refuses one.
+2. **About you.** Three lines to finish: a name, a date of birth, a gender. Each next line opens by itself. All three are needed. "Prefer not to say" is an answer.
+3. **What you hope for.** An internship, a first job, or not sure yet. Slate tries on a graduation cap, a tie or a raised brow. Roles opens on it. It can be skipped.
+4. **Your resume.** A sheet to drop a PDF on, which Slate eats, or the text pasted in. It can be skipped.
+
+Rules:
+
+- **Short, and one small thing a screen.** It is a welcome and not a tour: it explains no feature.
+- **18 or older.** Someone younger is told so kindly and turned away, and nothing they said is sent or kept. The rule is in `api/slate/domain/welcome.py` and `src/lib/welcome.ts`.
+- The date of birth and gender are stored and never sent back to the browser.
+- **The words move by objects.** The chalk writes each headline and the duster wipes it, left to right going on and right to left going back. `stage.ts` moves things; the components only say what is there.
+- The marks at the bottom are the steps, as a tally, and each can be pressed. The resume draws the stroke through them.
+- The picture to save is drawn in the browser (`picture.ts`) and sent nowhere.
+
 ## App
 
 **Direction:** approved by the owner on 2026-12-23 from Figma screens (file "Slate app"). One slate on every place, saying one thing, beside what is yours. The guest's first screen, the waiting states and the messages when something fails were designed in code.
@@ -172,11 +192,11 @@ Rules for changing it:
 
 The places:
 
-1. **Home.** The slate says the next step and holds the only big button. Beside it lies the pinned resume with a slip behind it for each result Slate has. A slip appears only when there is a real value for it; pointing at one marks the words it rests on. Before a resume: "Start with your resume", with the drop sheet right there.
-2. **Resume.** The paper, and Slate's read: the score, the fixes by what each is worth, the skills. Picking a skill marks its line. Reviewing skills strikes them out in chalk.
-3. **Roles.** A list with the skills you have as tally strokes. The slate says how many roles you already have every skill for, then the role you open: each skill with the line that proves it. A job you paste goes on a sheet of paper.
-4. **Drafts.** Each draft is a sheet with a tab, the newest open. Lines that moved up say so. Pick a line to have it reworded: words you did not write are circled in coral. Approving is what unlocks "Save as PDF".
-5. **Interview.** To begin, there is one menu for the role in sand wood, three small slates for how to answer, of which the picked one has the wooden frame and a chalk line under its name, and one button to start. Chalk's voice is a small menu during the interview, beside the other controls, and opens upwards. Then one question at a time on the slate, with only what the step needs: a button to start speaking, then the words as they are heard, then the paper to check and send. How to answer and the way out share the last line. The score is in tally strokes, with each rule met or not, and one thing to try next. The page says that scores follow fixed rules. On a video call, Chalk fills the slate with the question under it, your camera and your words are on paper beside it, and a sand bar holds the clock, what is happening now and the way out. On a phone your camera is a small print in the corner of the slate. No score shows until the call ends.
+1. **Home.** The slate says the next step and holds the only big button. Beside it lies the pinned resume with a slip behind it for each result Slate has. A slip appears only when there is a real value for it; pointing at one marks the words it rests on. Roles that have come in since the person last looked at Roles come first, and that slip knocks twice. The steps have an end: once an interview for the role is 3.5 of 5 or better, Slate says they are ready, opens the job's own page and offers the next role. Before a resume: "Start with your resume", with the drop sheet right there.
+2. **Resume.** The paper, and Slate's read: the score, the fixes by what each is worth, the skills. Picking a skill marks its line. Reviewing skills strikes them out in chalk. The first time a resume is read, each skill flies from its line to the board and turns from ink to chalk over the frame. The reading ends with what the score has gained since the last resume and a slip with the role it fits best, which opens that role.
+3. **Roles.** A list with the skills you have as tally strokes. The slate says how many roles you already have every skill for, then the role you open: each skill with the line that proves it. A missing skill can be tried on: the roles it completes gain a hollow stroke and slide up, until it is taken off. It never counts as on the resume. A job you paste goes on a sheet of paper.
+4. **Drafts.** Each draft is a sheet with a tab, the newest open. Lines that moved up say so. Pick a line to have it reworded: words you did not write are circled in coral. Approving is what unlocks "Save as PDF", and it is done with the landing page's rubber stamp, which stands on the draft: it comes down once the approval is saved, and leaves its ink.
+5. **Interview.** To begin, there is one menu for the role in sand wood, three small slates for how to answer, of which the picked one has the wooden frame and a chalk line under its name, and one button to start. Slate's voice is a small menu during the interview, beside the other controls, and opens upwards. Then one question at a time on the slate, with only what the step needs: a button to start speaking, then the words as they are heard, then the paper to check and send. How to answer and the way out share the last line. The score is in tally strokes, with each rule met or not, and one thing to try next. A role's scores are points on one chalk line, the newest circled, and a result says how it compares with the last. The page says that scores follow fixed rules. On a video call, Chalk fills the slate with the question under it, your camera and your words are on paper beside it, and a sand bar holds the clock, what is happening now and the way out. On a phone your camera is a small print in the corner of the slate. No score shows until the call ends.
 
 **Sign-in** is the slate with one sheet of paper on it: Google, or an email and then its code. "Continue as guest" is on the board, never behind a tab.
 

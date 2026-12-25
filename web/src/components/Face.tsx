@@ -3,10 +3,12 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import type { Actor, Mood, Said } from "@/lib/chalk";
-import { FACES, moveBars, moveMouth } from "./Chalk";
+import type { Point } from "@/lib/smile";
+import { FACES, moveBars, moveMouth, ownFace } from "./Chalk";
 
-/** Chalk's face alone, as large as the board it is drawn on. The same drawings as Chalk.tsx. */
-export const Face = forwardRef<SVGSVGElement, { actor: Actor; mood: Mood; still: boolean; frames?: Said["frames"]; className?: string }>(function Face({ actor, mood, still, frames, className = "" }, ref) {
+/** Chalk's face alone, as large as the board it is drawn on. The same drawings as Chalk.tsx; `smile` is the mouth this
+ *  person drew for it. */
+export const Face = forwardRef<SVGSVGElement, { actor: Actor; mood: Mood; still: boolean; frames?: Said["frames"]; smile?: Point[] | null; className?: string }>(function Face({ actor, mood, still, frames, smile, className = "" }, ref) {
   const gaze = useRef<SVGGElement>(null);
   const face = useRef<SVGGElement>(null);
 
@@ -49,7 +51,7 @@ export const Face = forwardRef<SVGSVGElement, { actor: Actor; mood: Mood; still:
 
   return (
     <svg ref={ref} className={`face ${className}`} viewBox="23 23 74 70" aria-hidden="true">
-      <g ref={gaze}><g ref={face} key={`${actor}-${mood}`}>{FACES[actor][mood]}</g></g>
+      <g ref={gaze}><g ref={face} key={`${actor}-${mood}`}>{(smile && ownFace(actor, mood, smile)) || FACES[actor][mood]}</g></g>
     </svg>
   );
 });

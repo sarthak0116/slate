@@ -1,17 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { sourceLines, type Resume } from "@/lib/resume";
-import { uploadWithProgress } from "@/lib/upload";
+import { MAX_RESUME_CHARS, readablePdf, RESUME_LIMITS, uploadWithProgress } from "@/lib/upload";
+import { givenResume, takeResume } from "@/lib/welcome";
 import { useAccountMenu } from "../AccountMenu";
 import { Scribble } from "../Chalked";
 import { Slate } from "../Slate";
 import { Scanner } from "./Scanner";
 
-const MAX_PDF_BYTES = 5 * 1024 * 1024;
-const MAX_TEXT_CHARS = 200_000;
-const LIMITS = "It takes a PDF up to 5 MB and 20 pages, or the text pasted in.";
 const GUEST_NOTE = "Guests keep one resume. Sign in to keep more.";
 
 type Mode = "pdf" | "text";
@@ -32,7 +30,7 @@ export function NewResume({
   const { openUpgrade } = useAccountMenu();
   const [mode, setMode] = useState<Mode>("pdf");
   const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(() => givenResume() !== null); // the welcome may have been given one
   const [uploaded, setUploaded] = useState<number | null>(null); // share of the PDF sent, while it uploads
   const [readingText, setReadingText] = useState<string | null>(null); // the text being read, once known
   const [error, setError] = useState<{ message: string; guestLimit: boolean } | null>(null);
@@ -40,9 +38,8 @@ export function NewResume({
 
   const choose = (f: File | null) => {
     if (!f || sending) return;
-    const pdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
-    if (!pdf || f.size > MAX_PDF_BYTES) {
-      setError({ message: `Slate can't read that file. ${LIMITS}`, guestLimit: false });
+    if (!readablePdf(f)) {
+      setError({ message: `Slate can't read that file. ${RESUME_LIMITS}`, guestLimit: false });
       return;
     }
     void read(f);
@@ -60,6 +57,7 @@ export function NewResume({
   const read = async (from: File | string) => {
     setSending(true);
     setError(null);
+    scrollTo(0, 0); // on a phone the button is far down, and all that follows starts at the top
     try {
       let resume: Resume;
       if (typeof from !== "string") {
@@ -75,6 +73,7 @@ export function NewResume({
         setReadingText(from);
         resume = await readResume(from);
       }
+      scrollTo(0, 0);
       await onCreated(resume);
     } catch (err) {
       const api = err instanceof ApiError ? err : new ApiError(0, "unknown", "Something went wrong. Try again.");
@@ -85,6 +84,13 @@ export function NewResume({
       setReadingText(null);
     }
   };
+
+  const readGiven = useEffectEvent(() => {
+    const resume = givenResume();
+    takeResume();
+    if (resume !== null) void read(resume);
+  });
+  useEffect(() => readGiven(), []);
 
   if (sending) {
     return (
@@ -180,7 +186,7 @@ export function NewResume({
           }}
         >
           <label htmlFor="resume-text">Resume text</label>
-          <textarea id="resume-text" autoFocus value={text} maxLength={MAX_TEXT_CHARS} onChange={(e) => setText(e.target.value)} placeholder="Paste all of it. Slate sorts out the lines." />
+          <textarea id="resume-text" autoFocus value={text} maxLength={MAX_RESUME_CHARS} onChange={(e) => setText(e.target.value)} placeholder="Paste all of it. Slate sorts out the lines." />
           <button type="submit" className="sl-btn sl-btn--ink" disabled={!text.trim()}>Read my resume</button>
         </form>
       )}

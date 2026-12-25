@@ -15,9 +15,15 @@ const boxOf = (el: Element): Box => {
   return { left, top, width, height };
 };
 
-/* Where the app's one slate last stood, so that it travels from there to where it stands next. */
-let stood: { frame: Box; face: Box; path: string; at: number } | null = null;
+/* Where the app's one slate last stood, so that it travels from there to where it stands next. `far` when it was not in
+   its place yet: then its next words wait until it is. */
+let stood: { frame: Box; face: Box; path: string; at: number; far: boolean } | null = null;
 const TRAVEL_WITHIN_MS = 5_000;
+
+/** The welcome's slate becomes the app's: the next one to appear comes from there. */
+export function comeFrom(frame: Element, face: Element) {
+  stood = { frame: boxOf(frame), face: boxOf(face), path: location.pathname, at: performance.now(), far: true };
+}
 
 /** Shows the first `lines` lines of a block (2.4 is two lines and four tenths of the third), as if just written. */
 function written(lines: number, line: number, width: number): string {
@@ -59,7 +65,7 @@ export function Slate({ mood, say, face = "over", write = "", joy, children, cla
     const from = came.current;
     const ctx = gsap.context(() => {
       if (lessMotion()) return;
-      el.dataset.travel = ""; // while it is on its way, nothing clips its face (app.css)
+      el.dataset.travel = from !== "nowhere" && from?.far ? "far" : ""; // while it is on its way, nothing clips its face (app.css)
       gsap.delayedCall(0.7, () => delete el.dataset.travel);
       if (from === "nowhere" || !from) {
         gsap.from(el, { y: 70, duration: 0.65, ease: "back.out(1.5)", clearProps: "transform" });
@@ -83,7 +89,7 @@ export function Slate({ mood, say, face = "over", write = "", joy, children, cla
     }, el);
     return () => {
       const seen = { frame: boxOf(box), face: boxOf(eyes) };
-      if (seen.frame.width) stood = { ...seen, path: location.pathname, at: performance.now() };
+      if (seen.frame.width) stood = { ...seen, path: location.pathname, at: performance.now(), far: "travel" in el.dataset };
       ctx.revert();
       delete el.dataset.travel;
     };
@@ -119,7 +125,7 @@ export function Slate({ mood, say, face = "over", write = "", joy, children, cla
     const el = root.current!;
     const said = known.current;
     const trip = came.current !== "nowhere" ? came.current : null;
-    const wait = !first.current || trip?.path === location.pathname ? 0 : trip ? 0.36 : 0.2;
+    const wait = !first.current ? 0 : trip?.far ? 0.62 : trip?.path === location.pathname ? 0 : trip ? 0.36 : 0.2;
     const ctx = gsap.context(() => {
       if (lessMotion()) return;
       const parts = gsap.utils.toArray<HTMLElement>(".slab__say > *, .slab__in > :not(.slab__head)").filter((p) => p.offsetParent && !p.hasAttribute("data-still") && said.get(p) !== p.textContent);

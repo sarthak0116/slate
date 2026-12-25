@@ -7,10 +7,13 @@ import type { Mood } from "@/lib/chalk";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import { nextVersion, sourceLines, type Resume, type ResumeListItem } from "@/lib/resume";
+import { useRoles } from "@/lib/useRoles";
 import { Rule, Scribble } from "../Chalked";
 import { Blank } from "../Sheet";
 import { Slate } from "../Slate";
 import { Trouble } from "../Trouble";
+import { BestFit } from "./BestFit";
+import { Caught } from "./Caught";
 import { NewResume } from "./NewResume";
 import { Paper } from "./Paper";
 import { Review } from "./Review";
@@ -111,6 +114,19 @@ function ResumeView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeId, attempt]);
 
+  const roles = useRoles("", "");
+  // The resume uploaded before this one (the list is newest first), to say how far the score has come.
+  const lastId = fresh && resume ? list.find((r) => r.rootId !== resume.rootId)?.id : undefined;
+  const [last, setLast] = useState<number | null>(null);
+  useEffect(() => {
+    if (!lastId) return;
+    let live = true;
+    fetchResume(lastId).then((r) => live && setLast(r.score.total), () => {});
+    return () => {
+      live = false;
+    };
+  }, [lastId, fetchResume]);
+
   const lines = resume ? sourceLines(resume.sourceText) : [];
   const reveal = useReveal(fresh && resume !== null, lines.length);
 
@@ -165,11 +181,18 @@ function ResumeView({
           write={reveal.done ? "read" : "reading"}
           aria-label="Slate's read"
           aria-busy={!reveal.done}
-          say={<Score total={resume.score.total} count={fresh} />}
-        >
-          <Summary resume={resume} reading={!reveal.done} type={fresh} onDone={() => setTyped(true)} />
-          {reveal.done && (
+          joy={fresh && reveal.done && resume.skills.length > 0 && "read"}
+          say={
             <>
+              <Score total={resume.score.total} count={fresh} />
+              {reveal.done && last !== null && <Since by={resume.score.total - last} />}
+            </>
+          }
+        >
+          {reveal.done ? (
+            <>
+              <Summary resume={resume} type={fresh} onDone={() => setTyped(true)} />
+              <BestFit roles={roles} lands={fresh} />
               <Checks resume={resume} />
               <div className="slab__row">
                 <button type="button" className="sl-btn" onClick={() => setReviewing(true)}>
@@ -184,11 +207,22 @@ function ResumeView({
               {(typed || !resume.insight?.summary) && <Ideas tips={resume.insight?.tips ?? []} />}
               <History resume={resume} />
             </>
+          ) : (
+            <>
+              <p className="slab__lead">Slate is reading your resume…</p>
+              <Caught resume={resume} lines={lines} at={reveal.at} />
+            </>
           )}
         </Slate>
       )}
     </div>
   );
+}
+
+/** What the score has gained since the last resume, said the way the fixes promise it ("+5"). */
+function Since({ by }: { by: number }) {
+  if (by === 0) return null;
+  return <p className="score__since">{by > 0 ? <><b>+{by}</b> since your last resume</> : `${-by} lower than your last resume`}</p>;
 }
 
 /** The page's shape while it loads: blank paper, and Slate at work. */

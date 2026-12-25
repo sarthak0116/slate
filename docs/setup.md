@@ -64,7 +64,7 @@ TOKEN=$(curl -s -X POST "$SUPABASE_URL/auth/v1/signup" \
   -H "apikey: $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 curl -s localhost:8000/v1/me -H "Authorization: Bearer $TOKEN"
-# {"id":"<uuid>","email":null,"isAnonymous":true}
+# {"id":"<uuid>","email":null,"isAnonymous":true,"welcomed":false,"name":null,"goal":null,"smile":null}
 ```
 
 The `users` table in slate-dev now has one row for that guest.
@@ -98,6 +98,8 @@ NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
+
+`NEXT_PUBLIC_CONTACT_EMAIL` is the address on the privacy and terms pages. Set it before a public build; without it the pages say that it is not set.
 
 `NEXT_PUBLIC_API_URL` defaults to `http://localhost:8000`. The API's `CORS_ORIGINS` must include the web origin (`http://localhost:3000` by default).
 

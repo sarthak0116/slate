@@ -184,7 +184,7 @@ Next.js web (Vercel)          Typer CLI
 
 ### Data model (first cut)
 
-- `users(id, email, created_at)`
+- `users(id, email, created_at, welcomed_at, name, born_on, gender, goal, smile jsonb)`: the answers to the welcome; the date of birth and gender are never sent back
 - `resumes(id, user_id, parent_id, root_id, source_text, source_sha256, parsed jsonb, review_status, created_at)`, immutable rows
 - `resume_skills(resume_id, skill, source, review_status, evidence_text)`
 - `jobs(id, source, source_id, title, company, location, deadline, url, skills text[], updated_at)`
