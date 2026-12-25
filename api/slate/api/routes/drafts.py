@@ -14,14 +14,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse
-from sqlalchemy import Engine
+from sqlalchemy import Engine, or_, select
 from sqlalchemy.orm import Session
 
 from slate.api.auth import Principal, current_user, get_engine, get_llm, require_account
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import drafts, jobs, llm_calls, resumes, targets
-from slate.db.engine import session_scope
+from slate.db.engine import read_scope, session_scope
 from slate.domain.approvals import Status, decide, edit_draft, export_text
 from slate.domain.claims import HONEST_LIMITS
 from slate.domain.drafts import (
@@ -120,7 +120,7 @@ def create_draft(
 ) -> Draft:
     if (body.target_id is None) == (body.job_id is None):
         raise ApiError(422, "invalid_request", "Give exactly one of targetId or jobId.")
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         # Checked early too, so a guest over the limit costs no model call.
         _check_guest_limit(session, principal)
         resume = resumes.get(session, principal.id, body.resume_id)
@@ -144,7 +144,7 @@ def create_draft(
 def list_drafts(
     principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
 ) -> list[Draft]:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         stored = drafts.list_for_user(session, principal.id)
         contexts = _current_contexts(session, principal.id, stored)
         return [_draft_out(s, *context) for s, context in zip(stored, contexts, strict=True)]
@@ -154,7 +154,7 @@ def list_drafts(
 def get_draft(
     draft_id: uuid.UUID, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
 ) -> Draft:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         stored = drafts.get(session, principal.id, draft_id)
         if stored is None:
             raise _not_found("Draft")
@@ -251,7 +251,7 @@ def reword(
 def export(
     draft_id: uuid.UUID, principal: Principal = Depends(require_account), engine: Engine = Depends(get_engine)
 ) -> PlainTextResponse:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         stored = drafts.get(session, principal.id, draft_id)
         if stored is None:
             raise _not_found("Draft")
@@ -270,16 +270,10 @@ def _check_guest_limit(session: Session, principal: Principal) -> None:
 def _require_newest(session: Session, user_id: uuid.UUID, body: CreateDraft) -> None:
     """Refuse an older resume or target version: approval checks the newest one, so a draft built
     on an older version could never be approved."""
-    resume = resumes.get(session, user_id, body.resume_id)
-    assert resume is not None  # checked by the caller
-    newest_resume = resumes.latest(session, user_id, resume.root_id)
-    stale = newest_resume is None or newest_resume.id != resume.id
+    newer = [resumes.has_newer(user_id, body.resume_id)]
     if body.target_id is not None:
-        target = targets.get(session, user_id, body.target_id)
-        assert target is not None  # checked by the caller
-        newest_target = targets.latest(session, user_id, target.target.root_id)
-        stale = stale or newest_target is None or newest_target.target.id != body.target_id
-    if stale:
+        newer.append(targets.has_newer(user_id, body.target_id))
+    if session.scalar(select(or_(*newer))):
         raise ApiError(422, "stale_source", "Use the latest version of this resume or job description.")
 
 

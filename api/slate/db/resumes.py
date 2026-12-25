@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Exists, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 
@@ -89,15 +89,15 @@ def get(session: Session, user_id: uuid.UUID, resume_id: uuid.UUID) -> StoredRes
     return None if row is None else _stored(row)
 
 
-def latest(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> StoredResume | None:
-    """The newest version of a lineage."""
-    row = session.scalars(
-        select(Resume)
-        .where(Resume.user_id == user_id, Resume.root_id == root_id)
-        .order_by(Resume.version.desc())
-        .limit(1)
-    ).first()
-    return None if row is None else _stored(row)
+def has_newer(user_id: uuid.UUID, resume_id: uuid.UUID) -> Exists:
+    """Whether the lineage has a version after this one, as a condition to select."""
+    given = aliased(Resume)
+    return (
+        select(Resume.id)
+        .join(given, (Resume.root_id == given.root_id) & (Resume.user_id == given.user_id))
+        .where(given.id == resume_id, given.user_id == user_id, Resume.version > given.version)
+        .exists()
+    )
 
 
 def newest_of(

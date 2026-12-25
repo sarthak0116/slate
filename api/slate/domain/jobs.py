@@ -14,13 +14,13 @@ place database is used, so a region and a city cannot be told apart.
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from slate.domain.errors import DomainError
-from slate.domain.skills import SOFT_SKILLS, normalize
+from slate.domain.skills import SOFT_SKILLS, listed_key, normalize
 
 Freshness = Literal["active", "stale", "no_longer_listed", "unknown", "closed"]
 # What the latest refresh of the listing's source reported for it.
@@ -66,8 +66,7 @@ class Listing:
     last_seen_at: datetime | None = None
 
 
-@dataclass(frozen=True)
-class Match:
+class Match(NamedTuple):
     match_score: float
     # For ordering only, never shown: see _fit_rank.
     fit_rank: float
@@ -76,8 +75,7 @@ class Match:
     reason: str
 
 
-@dataclass(frozen=True)
-class JobCard:
+class JobCard(NamedTuple):
     source: str
     source_id: str
     title: str
@@ -99,31 +97,51 @@ class JobCard:
 def match(resume_skills: Iterable[str], listing: Listing) -> Match:
     """Split the listing's distinct required skills into matched and missing, then score and explain
     that one split. Both lists keep the listing's own wording and first-seen order."""
-    if isinstance(resume_skills, str):
-        resume_skills = [resume_skills]
-    have = {normalize(s) for s in resume_skills}
-    matched: list[str] = []
-    missing: list[str] = []
-    seen: set[str] = set()
+    return _split(skill_keys(resume_skills), listing).match()
+
+
+def skill_keys(skills: Iterable[str]) -> set[str]:
+    """The skills as `match` compares them."""
+    return {normalize(s) for s in ([skills] if isinstance(skills, str) else skills)}
+
+
+def listing_keys(listing: Listing) -> set[str]:
+    """The distinct skills a listing names, as `match` compares them."""
+    return {key for key in map(listed_key, listing.skills) if key}
+
+
+class _Split(NamedTuple):
+    """A listing's distinct skills, normalized -> its own wording, and how they rank it."""
+
+    fit_rank: float
+    matched: dict[str, str]
+    missing: dict[str, str]
+
+    def match(self) -> Match:
+        ours, theirs = tuple(self.matched.values()), tuple(self.missing.values())
+        total = len(ours) + len(theirs)
+        score = round(len(ours) / total, 2) if total else 0.0
+        return Match(score, self.fit_rank, ours, theirs, _reason(ours, theirs))
+
+
+def _split(have: set[str], listing: Listing) -> _Split:
+    matched: dict[str, str] = {}
+    missing: dict[str, str] = {}
     for skill in listing.skills:
-        key = normalize(skill)
-        if not key or key in seen:
-            continue
-        seen.add(key)
-        (matched if key in have else missing).append(skill.strip())
-    total = len(matched) + len(missing)
-    score = round(len(matched) / total, 2) if total else 0.0
-    return Match(
-        score, _fit_rank(matched, missing), tuple(matched), tuple(missing), _reason(matched, missing)
-    )
+        key = listed_key(skill)
+        if key:
+            # The first wording seen is the one kept.
+            (matched if key in have else missing).setdefault(key, skill.strip())
+    return _Split(_fit_rank(matched, missing), matched, missing)
 
 
-def _fit_rank(matched: Sequence[str], missing: Sequence[str]) -> float:
+def _fit_rank(matched: Collection[str], missing: Collection[str]) -> float:
     """The share of skills matched, held back while there is little to go on: having 2 of 3 ranks above
-    having the only 1 a listing names. Soft skills count for a tenth of a tool."""
+    having the only 1 a listing names. Soft skills count for a tenth of a tool. Takes normalized skills."""
 
-    def weigh(skills: Sequence[str]) -> float:
-        return sum(0.1 if normalize(s) in SOFT_SKILLS else 1.0 for s in skills)
+    def weigh(skills: Collection[str]) -> float:
+        soft = len(SOFT_SKILLS.intersection(skills))
+        return len(skills) - soft + soft * 0.1
 
     have = weigh(matched)
     return round(have / (have + weigh(missing) + 2), 4)
@@ -164,7 +182,9 @@ def location_candidates(location: str) -> tuple[str, ...]:
 
 def phrase_pattern(phrase: str) -> re.Pattern[str]:
     """Finds the normalized phrase as whole tokens only, so "java" never matches "javascript"."""
-    return re.compile(r"(?<![\w+#])" + re.escape(normalize(phrase)) + r"(?![\w+#])")
+    plain = re.escape(normalize(phrase))
+    # The text first, then the check before it: searching for plain text is the faster way in.
+    return re.compile(rf"{plain}(?<![\w+#]{plain})(?![\w+#])")
 
 
 def _require_aware(now: datetime) -> None:
@@ -230,44 +250,47 @@ def search_jobs(
     input order."""
     now = now or datetime.now(UTC)
     _require_aware(now)
-    if isinstance(resume_skills, str):
-        resume_skills = [resume_skills]
-    resume_skills = list(resume_skills)
+    have = skill_keys(resume_skills)
     q = phrase_pattern(query) if normalize(query) else None
     place = location_candidates(location)[:1]
-    cards: list[JobCard] = []
+    found: list[tuple[Listing, Freshness, _Split]] = []
     for item in listings:
-        if q and not any(q.search(normalize(text)) for text in (item.title, *item.skills)):
-            continue
         if place and place[0] not in location_candidates(item.location):
             continue
-        state = freshness(item, now)
-        if state in HIDDEN:
+        if q and not (q.search(normalize(item.title)) or any(map(q.search, map(listed_key, item.skills)))):
             continue
-        m = match(resume_skills, item)
-        cards.append(
-            JobCard(
-                source=item.source,
-                source_id=item.source_id,
-                title=item.title,
-                company=item.company,
-                location=item.location,
-                deadline=item.deadline,
-                url=item.url,
-                match_score=m.match_score,
-                fit_rank=m.fit_rank,
-                matched_skills=m.matched_skills,
-                missing_skills=m.missing_skills,
-                reason=m.reason,
-                freshness=state,
-                level=item.level,
-                source_name=item.source_name,
-                posted_at=item.posted_at,
-            )
-        )
+        state = freshness(item, now)
+        if state not in HIDDEN:
+            found.append((item, state, _split(have, item)))
     if newest_first:
         # Newest first, undated last; ties on (source, source_id) so the order never depends on input.
-        cards.sort(key=lambda c: (c.source, c.source_id))
-        cards.sort(key=lambda c: c.posted_at.timestamp() if c.posted_at else float("-inf"), reverse=True)
-        return tuple(cards[:limit])
-    return tuple(sorted(cards, key=lambda c: (-c.fit_rank, c.source, c.source_id))[:limit])
+        found.sort(key=lambda f: (f[0].source, f[0].source_id))
+        found.sort(
+            key=lambda f: f[0].posted_at.timestamp() if f[0].posted_at else float("-inf"), reverse=True
+        )
+    else:
+        found.sort(key=lambda f: (-f[2].fit_rank, f[0].source, f[0].source_id))
+    # Cards are made after the cut, so the listings beyond it cost no more than their rank.
+    return tuple(_card(*f) for f in found[:limit])
+
+
+def _card(item: Listing, state: Freshness, split: _Split) -> JobCard:
+    m = split.match()
+    return JobCard(
+        source=item.source,
+        source_id=item.source_id,
+        title=item.title,
+        company=item.company,
+        location=item.location,
+        deadline=item.deadline,
+        url=item.url,
+        match_score=m.match_score,
+        fit_rank=m.fit_rank,
+        matched_skills=m.matched_skills,
+        missing_skills=m.missing_skills,
+        reason=m.reason,
+        freshness=state,
+        level=item.level,
+        source_name=item.source_name,
+        posted_at=item.posted_at,
+    )

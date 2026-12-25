@@ -25,3 +25,12 @@ def make_engine(url: str) -> Engine:
 def session_scope(engine: Engine) -> Iterator[Session]:
     with Session(engine) as session, session.begin():
         yield session
+
+
+@contextmanager
+def read_scope(engine: Engine) -> Iterator[Session]:
+    """A session for requests that only read. Each statement commits by itself, which saves the round trips
+    of BEGIN and COMMIT. Under READ COMMITTED, Postgres's default, every statement sees the latest committed
+    rows either way. For anything that writes, locks or must happen as a whole, use session_scope."""
+    with Session(engine.execution_options(isolation_level="AUTOCOMMIT")) as session:
+        yield session

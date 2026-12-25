@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
-from slate.domain.jobs import HIDDEN, Listing, freshness, match
+from slate.domain.jobs import HIDDEN, Listing, freshness, listing_keys, skill_keys
 from slate.domain.requirements import Degree, Requirement, Requirements, degree_in, years_in
 from slate.domain.resume import ParsedResume, total_experience_months
 from slate.domain.roadmap import LearningStep, build_roadmap
@@ -252,13 +252,10 @@ def _fixes(
                     detail = f"{where}. No other role in Slate asks for it yet."
                 fixes.append(Fix("learn", m.title, detail, eta_weeks=m.eta_weeks))
 
-    have = sorted(ev.listed)
-    apply = [
-        (job_id, item)
-        for job_id, item in sorted(visible, key=lambda pair: (pair[1].source, pair[1].source_id))
-        if item.skills and match(have, item).match_score == 1.0
-    ][:MAX_APPLY]
-    for job_id, item in apply:
+    have = skill_keys(ev.listed)
+    apply = [(job_id, item) for job_id, item in visible if (keys := listing_keys(item)) and keys <= have]
+    apply.sort(key=lambda pair: (pair[1].source, pair[1].source_id))
+    for job_id, item in apply[:MAX_APPLY]:
         fixes.append(
             Fix(
                 "apply",

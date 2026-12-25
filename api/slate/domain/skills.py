@@ -6,8 +6,11 @@ mentioned; it is not proof of proficiency or a verified claim.
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
+from itertools import groupby
+from operator import itemgetter
 from typing import Literal
 
 SkillSource = Literal["known_phrase", "skills_list", "user_statement", "model_quote"]
@@ -72,14 +75,17 @@ KNOWN_SKILLS: dict[str, tuple[str, ...]] = {
 }
 
 # Skills that are also everyday words or letters: these patterns replace the plain name, so "excel at",
-# "react quickly" and "ready to go" are not skills. Aliases still match as written.
+# "react quickly" and "ready to go" are not skills. Aliases still match as written. Each starts with the
+# name itself and then looks back at what stands before it, for the reason _phrase_pattern gives.
 _AMBIGUOUS = {
-    "excel": r"(?<!you )(?<!will )(?<!can )(?<!who )(?<!ability to )(?<!strive to )(?<!want to )"
-    r"(?<!opportunity to )excel(?! (?:at|in|as|when|within|under)\b)",
-    "react": r"(?<!quickly )(?<!you )react(?! (?:to|quickly|swiftly|promptly|calmly|fast)\b)",
-    "go": r"(?<!to )(?<!the )(?<!a )(?<!s )(?<!-)go(?=\s*(?:[,/;|)]|$)| (?:programming|developer)\b)",
-    "c": r"(?:(?<=java, )|(?<=python, )|(?<=c\+\+, )|^)c(?=\s*(?:[,;|)]|$))",
-    "r": r"(?:(?<=python, )|(?<=python or )|(?<=python and )|(?<=sql, )|^)r(?=\s*(?:[,;|).]|$)| (?:and|or) )",
+    "excel": r"excel(?<!you excel)(?<!will excel)(?<!can excel)(?<!who excel)(?<!ability to excel)"
+    r"(?<!strive to excel)(?<!want to excel)(?<!opportunity to excel)(?! (?:at|in|as|when|within|under)\b)",
+    "react": r"react(?<!quickly react)(?<!you react)(?! (?:to|quickly|swiftly|promptly|calmly|fast)\b)",
+    "go": r"go(?<!to go)(?<!the go)(?<!a go)(?<!s go)(?<!-go)"
+    r"(?=\s*(?:[,/;|)]|$)| (?:programming|developer)\b)",
+    "c": r"c(?:(?<=java, c)|(?<=python, c)|(?<=c\+\+, c)|(?<=^c))(?=\s*(?:[,;|)]|$))",
+    "r": r"r(?:(?<=python, r)|(?<=python or r)|(?<=python and r)|(?<=sql, r)|(?<=^r))"
+    r"(?=\s*(?:[,;|).]|$)| (?:and|or) )",
 }
 
 # Nearly every listing names some of these, so they say little about which role fits. The same list is
@@ -111,34 +117,67 @@ class UncertainSkill:
     reason: str
 
 
+_DASHES = re.compile(r"[‐-―]")
+
+
 def normalize(text: str) -> str:
     """Case-folded text with every whitespace run (line wraps, nonbreaking spaces) as one space."""
+    if text.isascii():  # nothing to compose and no long dashes
+        return " ".join(text.lower().split())
     text = unicodedata.normalize("NFKC", text).casefold()
-    text = re.sub(r"[‐-―]", "-", text)
-    return re.sub(r"\s+", " ", text).strip()
+    return " ".join(_DASHES.sub("-", text).split())
+
+
+@lru_cache(maxsize=4096)
+def listed_key(skill: str) -> str:
+    """`normalize` for a skill a listing names. Listings share a small set of names, so the answers are
+    kept. Never for a person's own words: those must not stay in memory."""
+    return normalize(skill)
 
 
 def _phrase_pattern(phrase: str) -> re.Pattern[str]:
-    return re.compile(r"(?<![\w+#])" + re.escape(phrase).replace(r"\ ", r"[\s-]+") + r"(?![\w+#])")
+    """The phrase as whole words. The check before it runs after its first word is found, because a
+    pattern that starts with plain text is searched for several times faster."""
+    first, *rest = (re.escape(word) for word in phrase.split(" "))
+    return re.compile(r"[\s-]+".join([rf"{first}(?<![\w+#]{first})", *rest]) + r"(?![\w+#])")
 
 
 def _name_pattern(skill: str) -> re.Pattern[str]:
     if skill in _AMBIGUOUS:
-        return re.compile(r"(?<![\w+#])(?:" + _AMBIGUOUS[skill] + r")(?![\w+#])")
+        return re.compile(_AMBIGUOUS[skill] + rf"(?<![\w+#]{skill})(?![\w+#])")
     return _phrase_pattern(skill)
 
 
-_CATALOG = tuple(
-    (skill, (_name_pattern(skill), *(_phrase_pattern(p) for p in aliases)))
-    for skill, aliases in sorted(KNOWN_SKILLS.items())
-)
+# A run of the characters that the patterns treat as part of a word.
+_WORD = re.compile(r"[\w+#]+")
+
+
+def _catalog_by_word() -> dict[str, list[tuple[str, int, re.Pattern[str]]]]:
+    """Every catalog pattern as (skill, its place among the skill's patterns, pattern), under the longest
+    word of its phrase. A text without that word cannot match the pattern, so it need not be run."""
+    out: dict[str, list[tuple[str, int, re.Pattern[str]]]] = {}
+    for skill, aliases in KNOWN_SKILLS.items():
+        for place, phrase in enumerate((skill, *aliases)):
+            pattern = _phrase_pattern(phrase) if place else _name_pattern(skill)
+            out.setdefault(max(_WORD.findall(phrase), key=len), []).append((skill, place, pattern))
+    return out
+
+
+_CATALOG = _catalog_by_word()
+
+
+def _possible(low: str) -> Iterator[tuple[str, list[re.Pattern[str]]]]:
+    """The skills whose words are in the normalized text, by name, each with the patterns to run."""
+    entries = sorted(entry for word in _CATALOG.keys() & _WORD.findall(low) for entry in _CATALOG[word])
+    for skill, group in groupby(entries, key=itemgetter(0)):
+        yield skill, [pattern for _, _, pattern in group]
 
 
 def find_known_skills(text: str) -> list[SkillEvidence]:
     """Every catalog skill mentioned anywhere in the text, with one matched phrase each, unfiltered."""
     low = normalize(text)
     found = []
-    for skill, patterns in _CATALOG:
+    for skill, patterns in _possible(low):
         for pattern in patterns:
             match = pattern.search(low)
             if match:
@@ -151,7 +190,7 @@ def skills_in_order(text: str) -> list[str]:
     """Canonical names of every catalog skill in the text, in the order the text first mentions them."""
     low = normalize(text)
     first: dict[str, int] = {}
-    for skill, patterns in _CATALOG:
+    for skill, patterns in _possible(low):
         starts = [m.start() for p in patterns if (m := p.search(low))]
         if starts:
             first[skill] = min(starts)
@@ -161,7 +200,7 @@ def skills_in_order(text: str) -> list[str]:
 def canonical_skill(phrase: str) -> str | None:
     """Canonical name of one short skill phrase, or None when it buries a known skill in other words."""
     value = normalize(phrase)
-    for skill, patterns in _CATALOG:
+    for skill, patterns in _possible(value):
         if any(p.fullmatch(value) for p in patterns):
             return skill
     return None if find_known_skills(value) else value
@@ -404,7 +443,7 @@ def extract_skills(text: str) -> tuple[list[SkillEvidence], list[UncertainSkill]
     def flag(e: SkillEvidence) -> None:
         flagged.setdefault(e.skill, UncertainSkill(e.skill, e.source, e.evidence, UNCERTAIN_REASON))
 
-    for skill, patterns in _CATALOG:
+    for skill, patterns in _possible(low):
         for pattern in patterns:
             for match in pattern.finditer(low):
                 if skill in accepted:

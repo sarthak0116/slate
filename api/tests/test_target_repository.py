@@ -34,7 +34,7 @@ def test_revisions_take_the_next_version_of_the_lineage(db: Session) -> None:
     third = targets.create(db, user_id, revise_target(first.target, "Analyst", "ExampleCo", "Excel"))
     assert [second.version, third.version] == [2, 3]
     assert (third.target.parent_id, third.target.root_id) == (first.target.id, first.target.id)
-    assert targets.latest(db, user_id, first.target.root_id) == third
+    assert targets.newest_of(db, user_id, [first.target.id]) == {first.target.id: third}
     assert targets.lineage_ids(db, user_id, first.target.root_id) == {
         first.target.id,
         second.target.id,

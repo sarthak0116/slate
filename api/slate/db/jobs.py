@@ -3,56 +3,97 @@
 
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal, cast
+from typing import Any, Literal, NamedTuple, cast
 
-from sqlalchemy import select, text
+from sqlalchemy import Select, select, text
 from sqlalchemy.orm import Session
 
 from slate.db.models import Job
 from slate.domain.jobs import Listing, Observation
 
 
-@dataclass(frozen=True)
-class StoredListing:
+class StoredListing(NamedTuple):
     id: uuid.UUID
     listing: Listing
 
 
+# The columns instead of the Job entity, so reading hundreds of rows does not build and track an object
+# each. _stored takes them in this order.
+_COLUMNS: Select[*tuple[Any, ...]] = select(
+    Job.id,
+    Job.source,
+    Job.source_id,
+    Job.title,
+    Job.company,
+    Job.location,
+    Job.deadline,
+    Job.url,
+    Job.skills,
+    Job.updated_at,
+    Job.observed,
+    Job.level,
+    Job.source_name,
+    Job.posted_at,
+    Job.last_seen_at,
+)
+
+
 def list_listings(session: Session) -> tuple[StoredListing, ...]:
     """Every listing, ordered by (source, source_id)."""
-    rows = session.scalars(select(Job).order_by(Job.source, Job.source_id))
-    return tuple(StoredListing(row.id, _listing(row)) for row in rows)
+    rows = session.execute(_COLUMNS.order_by(Job.source, Job.source_id))
+    return tuple(_stored(*row) for row in rows)
 
 
 def get(session: Session, job_id: uuid.UUID) -> StoredListing | None:
-    row = session.get(Job, job_id)
-    return None if row is None else StoredListing(row.id, _listing(row))
+    row = session.execute(_COLUMNS.where(Job.id == job_id)).first()
+    return None if row is None else _stored(*row)
 
 
 def get_many(session: Session, job_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, StoredListing]:
     """The listings found, by id, in one query."""
-    rows = session.scalars(select(Job).where(Job.id.in_(list(job_ids))))
-    return {row.id: StoredListing(row.id, _listing(row)) for row in rows}
+    wanted = list(job_ids)
+    if not wanted:
+        return {}
+    rows = session.execute(_COLUMNS.where(Job.id.in_(wanted)))
+    return {row.id: _stored(*row) for row in rows}
 
 
-def _listing(row: Job) -> Listing:
-    return Listing(
-        source=row.source,
-        source_id=row.source_id,
-        title=row.title,
-        company=row.company,
-        location=row.location,
-        deadline=row.deadline,
-        url=row.url,
-        skills=tuple(row.skills),
-        updated_at=row.updated_at,
-        observed=cast(Observation, row.observed),
-        level=cast(Literal["intern", "entry"], row.level),
-        source_name=row.source_name,
-        posted_at=row.posted_at,
-        last_seen_at=row.last_seen_at,
+def _stored(
+    id_: uuid.UUID,
+    source: str,
+    source_id: str,
+    title: str,
+    company: str,
+    location: str,
+    deadline: str | None,
+    url: str,
+    skills: list[str],
+    updated_at: datetime,
+    observed: str,
+    level: str,
+    source_name: str,
+    posted_at: datetime | None,
+    last_seen_at: datetime,
+) -> StoredListing:
+    return StoredListing(
+        id_,
+        Listing(
+            source=source,
+            source_id=source_id,
+            title=title,
+            company=company,
+            location=location,
+            deadline=deadline,
+            url=url,
+            skills=tuple(skills),
+            updated_at=updated_at,
+            observed=cast(Observation, observed),
+            level=cast(Literal["intern", "entry"], level),
+            source_name=source_name,
+            posted_at=posted_at,
+            last_seen_at=last_seen_at,
+        ),
     )
 
 
@@ -73,23 +114,27 @@ def upsert_source(
 ) -> None:
     """Store what one source returned, seen at `now`. A complete source (a company board) lists every
     opening, so its other rows are no longer listed; a partial one (an Adzuna search) proves nothing."""
-    for item in listings:
+    if listings:
+        # One call with every row, so the driver sends them together rather than waiting for each reply.
         session.execute(
             _UPSERT,
-            {
-                "source": source,
-                "source_id": item.source_id,
-                "title": item.title,
-                "company": item.company,
-                "location": item.location,
-                "deadline": item.deadline,
-                "url": item.url,
-                "skills": list(item.skills),
-                "level": item.level,
-                "source_name": item.source_name,
-                "posted_at": item.posted_at,
-                "now": now,
-            },
+            [
+                {
+                    "source": source,
+                    "source_id": item.source_id,
+                    "title": item.title,
+                    "company": item.company,
+                    "location": item.location,
+                    "deadline": item.deadline,
+                    "url": item.url,
+                    "skills": list(item.skills),
+                    "level": item.level,
+                    "source_name": item.source_name,
+                    "posted_at": item.posted_at,
+                    "now": now,
+                }
+                for item in listings
+            ],
         )
     if complete:
         session.execute(

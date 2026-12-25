@@ -135,7 +135,7 @@ def test_resume_review_clears_approved_drafts_on_earlier_versions(db: Session) -
     assert cleared == (on_first.id,)
     assert status(db, user_id, on_first.id) == "draft"
     assert status(db, user_id, on_second.id) == "approved"
-    assert resumes.latest(db, user_id, first.root_id) == second
+    assert resumes.newest_of(db, user_id, [first.id]) == {first.id: second}
 
 
 def test_queries_are_scoped_to_the_owner(db: Session) -> None:

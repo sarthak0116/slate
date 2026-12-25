@@ -31,24 +31,26 @@ def reserve(
     session.execute(text("select pg_advisory_xact_lock(:key)"), {"key": _GLOBAL_LOCK})
     follow_up = purpose == FOLLOW_UP
 
-    def since(window: timedelta, user: uuid.UUID | None) -> int:
-        query = select(func.count()).select_from(LlmCall).where(LlmCall.created_at > func.now() - window)
-        query = query.where(LlmCall.purpose == FOLLOW_UP if follow_up else LlmCall.purpose != FOLLOW_UP)
-        if user is not None:
-            query = query.where(LlmCall.user_id == user)
-        return session.scalar(query) or 0
-
-    day, hour = timedelta(days=1), timedelta(hours=1)
+    day, hour = func.now() - timedelta(days=1), func.now() - timedelta(hours=1)
+    mine = LlmCall.user_id == user_id
+    # One query for every count, because the lock above holds up every other caller until the commit.
+    everyone_today, today, this_hour = session.execute(
+        select(
+            func.count(),
+            func.count().filter(mine),
+            func.count().filter(mine, LlmCall.created_at > hour),
+        ).where(
+            LlmCall.created_at > day,
+            LlmCall.purpose == FOLLOW_UP if follow_up else LlmCall.purpose != FOLLOW_UP,
+        )
+    ).one()
     if follow_up:
-        if since(day, None) >= FOLLOW_UPS_GLOBAL_PER_DAY or since(day, user_id) >= FOLLOW_UPS_PER_DAY:
-            return False
-    elif since(day, None) >= GLOBAL_PER_DAY:
-        return False
-    elif anonymous and since(day, user_id) >= GUEST_PER_DAY:
-        return False
-    elif not anonymous and (
-        since(hour, user_id) >= ACCOUNT_PER_HOUR or since(day, user_id) >= ACCOUNT_PER_DAY
-    ):
+        allowed = everyone_today < FOLLOW_UPS_GLOBAL_PER_DAY and today < FOLLOW_UPS_PER_DAY
+    elif anonymous:
+        allowed = everyone_today < GLOBAL_PER_DAY and today < GUEST_PER_DAY
+    else:
+        allowed = everyone_today < GLOBAL_PER_DAY and today < ACCOUNT_PER_DAY and this_hour < ACCOUNT_PER_HOUR
+    if not allowed:
         return False
     session.add(LlmCall(id=uuid.uuid4(), user_id=user_id, purpose=purpose))
     session.flush()

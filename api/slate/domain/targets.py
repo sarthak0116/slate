@@ -5,6 +5,7 @@ source URL is display metadata only and is never fetched. Target text is never a
 """
 
 import hashlib
+import re
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -113,7 +114,7 @@ def _build(
     label: Label = LABEL,
 ) -> Target:
     target_id = uuid4()
-    if raw_text.strip() == "" or len(raw_text) > RAW_TEXT_MAX or _has_controls(raw_text, allow="\t\n\r"):
+    if raw_text.strip() == "" or len(raw_text) > RAW_TEXT_MAX or _CONTROLS.search(raw_text):
         raise TargetError(
             "invalid_raw_text",
             f"Paste the job description as plain text of at most {RAW_TEXT_MAX} characters.",
@@ -131,10 +132,9 @@ def _build(
     )
 
 
-def _has_controls(text: str, allow: str = "") -> bool:
-    """True for control characters and lone surrogates (which cannot be UTF-8 encoded). Invisible
-    format characters are allowed: soft hyphens and emoji joiners are common in pasted text."""
-    return any(unicodedata.category(c) in ("Cc", "Cs") and c not in allow for c in text)
+# Control characters other than tab and line breaks, and lone surrogates (which cannot be UTF-8 encoded).
+# Invisible format characters are allowed: soft hyphens and emoji joiners are common in pasted text.
+_CONTROLS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
 
 
 def _label(value: str, field: str, max_len: int) -> str:

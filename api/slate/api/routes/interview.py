@@ -18,7 +18,7 @@ from slate.api.auth import (
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import interviews, jobs, llm_calls, resumes, speech_calls, targets
-from slate.db.engine import session_scope
+from slate.db.engine import read_scope, session_scope
 from slate.domain import interview as domain
 from slate.domain.interview_plan import JobContext, plan_by_rules
 from slate.domain.requirements import from_json
@@ -165,7 +165,7 @@ def start_interview(
 ) -> InterviewSession:
     if body.job_id is not None and body.target_id is not None:
         raise ApiError(422, "invalid_request", "Give at most one of jobId and targetId.")
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         job = _job(session, principal.id, body)
         role = body.target_role if job is None else job.title
         role_key = _role_key(body.target_role, job)
@@ -178,11 +178,15 @@ def start_interview(
         past = interviews.ended_for_role(session, principal.id, role_key)
         weak_areas = list(dict.fromkeys(area for p in past for area in domain.build_feedback(p).weak_areas))
         asked = interviews.answered_questions(session, principal.id, role_key)
-        written = llm is not None and llm_calls.reserve(
-            session, principal.id, anonymous=principal.is_anonymous, purpose="interview_questions"
-        )
-    # The model call runs outside any transaction.
-    plan = write_questions(role, job, facts, weak_areas[:5], asked, llm) if written and llm else None
+    plan = None
+    if llm is not None:
+        with session_scope(engine) as session:
+            written = llm_calls.reserve(
+                session, principal.id, anonymous=principal.is_anonymous, purpose="interview_questions"
+            )
+        # The model call runs outside any transaction.
+        if written:
+            plan = write_questions(role, job, facts, weak_areas[:5], asked, llm)
     started = domain.start_session(
         role,
         body.mode,
@@ -241,19 +245,19 @@ def answer_interview(
     engine: Engine = Depends(get_engine),
     llm: LLMClient | None = Depends(get_follow_up_llm),
 ) -> InterviewSession:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         before = _pending(session, principal.id, interview_id, body.position)
-        # Refuses a bad answer before the model is asked anything.
-        domain.answer_question(before, body.answer, body.delivery_metrics)
-        may_write = (
-            llm is not None
-            and domain.follow_up_is_next(before)
-            and llm_calls.reserve(
+    # Refuses a bad answer before the model is asked anything.
+    domain.answer_question(before, body.answer, body.delivery_metrics)
+    follow_up = None
+    if llm is not None and domain.follow_up_is_next(before):
+        with session_scope(engine) as session:
+            may_write = llm_calls.reserve(
                 session, principal.id, anonymous=principal.is_anonymous, purpose=llm_calls.FOLLOW_UP
             )
-        )
-    # The model call runs outside any transaction.
-    follow_up = write_follow_up(before, body.answer.strip(), llm) if may_write and llm else None
+        # The model call runs outside any transaction.
+        if may_write:
+            follow_up = write_follow_up(before, body.answer.strip(), llm)
     with session_scope(engine) as session:
         resumes.lock_user(session, principal.id)
         current = _pending(session, principal.id, interview_id, body.position)
@@ -356,7 +360,7 @@ def end_interview(
 def list_interviews(
     principal: Principal = Depends(require_account), engine: Engine = Depends(get_engine)
 ) -> list[InterviewListItem]:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         items = interviews.list_for_user(session, principal.id)
     return [InterviewListItem.model_validate(item, from_attributes=True) for item in items]
 
@@ -367,7 +371,7 @@ def get_interview(
     principal: Principal = Depends(require_account),
     engine: Engine = Depends(get_engine),
 ) -> InterviewSession:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         stored = interviews.get(session, principal.id, interview_id)
     if stored is None:
         raise _not_found()

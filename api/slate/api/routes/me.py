@@ -10,7 +10,7 @@ from slate.api.auth import Principal, current_user, get_engine
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import users
-from slate.db.engine import session_scope
+from slate.db.engine import read_scope, session_scope
 from slate.db.models import User
 from slate.domain.welcome import latest_today, old_enough
 
@@ -61,7 +61,7 @@ def _me(principal: Principal, row: User | None) -> Me:
 
 @router.get("/me", response_model=Me)
 def me(principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)) -> Me:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         return _me(principal, users.get(session, principal.id))
 
 
