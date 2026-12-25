@@ -44,6 +44,21 @@ test("interview: the last answer shows its review, then the result", async ({ pa
   await expect(page.getByRole("heading", { name: "Your answers" })).toBeVisible();
 });
 
+test("interview: the result is compared with the last one for the role", async ({ page }) => {
+  const now = { id: "11111111-1111-4111-8111-111111111111", role: "Data Analyst", mode: "text", ended: true, averageScore: 2, createdAt: "2026-12-21T10:00:00Z" };
+  const before = { ...now, id: "33333333-3333-4333-8333-333333333333", averageScore: 1.6, createdAt: "2026-12-20T10:00:00Z" };
+  await withAccount(page, "text", [], [], [now, before]);
+  await page.goto("/app/interview");
+  await expect(page.getByText("Data Analyst: 1.6 the first time, 2.0 the last, over 2 sessions.")).toBeVisible();
+
+  await page.goto(`/app/interview?id=${now.id}`);
+  await page.getByLabel("Your answer").fill("I joined two tables and checked the totals.");
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await page.getByRole("button", { name: "End interview" }).click();
+  await expect(page.getByRole("heading", { name: "0.4 more than last time" })).toBeVisible();
+});
+
 test("interview: a refused answer stays in the box", async ({ page }) => {
   await withAccount(page, "text");
   await page.route("**/v1/interview/*/answer", (r) => reply(r, { error: { code: "internal", message: "Something broke." } }, 500));

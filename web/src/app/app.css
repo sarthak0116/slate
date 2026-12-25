@@ -224,6 +224,11 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 .score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
 .slab .score { font-size: clamp(26px, 2.3vw, 33px); letter-spacing: -.03em; }
 .score b { font-size: clamp(76px, 7.2vw, 104px); font-weight: 600; line-height: .86; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+.score__since { font-size: 18px; color: var(--chalk-2); }
+.score__since b { margin-right: 6px; font: 600 34px/1 var(--font-display); letter-spacing: -.04em; color: var(--chalk); font-variant-numeric: tabular-nums; }
+/* The skills on their way from the paper to the slate, while the resume is read. */
+.caught { display: flex; flex-wrap: wrap; gap: 6px 28px; font: 600 clamp(25px, 2.7vw, 40px)/1.2 var(--font-display); letter-spacing: -.035em; }
+.caught li { visibility: hidden; white-space: nowrap; transition: color 120ms; }
 .typed { position: relative; }
 .typed__room { visibility: hidden; }
 .typed__ink { position: absolute; inset: 0; }
@@ -277,7 +282,19 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 .roles__show .mk__ink { stroke: var(--ok); animation: draw-in 300ms ease-in-out both; }
 .sl .roles__search select { width: auto; padding-right: 42px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' fill='none' stroke='%2317302f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2.5c1.5 1.5 3 3.5 5 5 1.5-1.5 3.5-3 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; cursor: pointer; }
 .roles__rows { width: 100%; border-top: 1px solid var(--hair); }
-.role { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; min-height: 78px; padding: 13px 0; border-bottom: 1px solid var(--hair); transition: padding 320ms cubic-bezier(.3, 1.4, .5, 1), background-color 120ms; animation: row-in 460ms cubic-bezier(.3, 1.2, .5, 1) calc(var(--i) * 32ms) backwards; }
+/* A skill tried on: what is picked is in sand, and reaches the slate it was picked on. */
+.roles__tried { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; width: 100%; min-height: 52px; padding: 4px 20px; border-radius: 16px 0 0 16px; background: var(--sand); color: var(--rail-ink); font-size: 17px; line-height: 1.35; --focus: var(--rail-ink); }
+.roles__tried[data-on] { animation: tried-in 320ms cubic-bezier(.3, 1.4, .5, 1); }
+.roles__tried::after { content: ""; position: absolute; left: calc(100% - 1px); top: 0; bottom: 0; width: calc(var(--gap) + 24px); background: var(--sand); }
+.roles__tried select { field-sizing: content; min-height: 44px; padding: 0 24px 0 0; border: 0; font: 600 17px/1.35 var(--font-text); color: inherit; cursor: pointer; appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' fill='none' stroke='%2317302f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2.5c1.5 1.5 3 3.5 5 5 1.5-1.5 3.5-3 5-5'/%3E%3C/svg%3E") no-repeat right center; }
+.roles__tried .word { margin-left: auto; font-size: 16px; text-decoration-color: currentColor; }
+@keyframes tried-in { from { transform: translateX(60px); opacity: 0; } }
+/* Beside the slate, the slate says how many roles that completes, and offers the skills. */
+@media (min-width: 981px) {
+  .roles__tried:not([data-on]) { display: none; }
+  .roles__tried [role="status"] { position: absolute; clip-path: inset(50%); }
+}
+.role { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; min-height: 78px; padding: 13px 0; border-bottom: 1px solid var(--hair); background: var(--ground); transition: padding 320ms cubic-bezier(.3, 1.4, .5, 1), background-color 120ms; animation: row-in 460ms cubic-bezier(.3, 1.2, .5, 1) calc(var(--i) * 32ms) backwards; }
 @keyframes row-in { from { opacity: 0; transform: translateY(26px); } }
 .role h3 { font: 600 19px/1.25 var(--font-text); letter-spacing: -.01em; }
 .role__open { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
@@ -294,6 +311,11 @@ html:root[data-theme="dark"] .slab__stick::before { background: linear-gradient(
 .strokes i:nth-child(even) { rotate: -4deg; }
 .strokes i[data-on] { background: var(--ok); box-shadow: none; }
 @keyframes stroke-up { from { transform: scaleY(0); } }
+.role[data-stays], .role[data-stays] .strokes i { animation: none; }
+/* The one a skill tried on would add: not on the resume, so not solid. */
+.strokes i[data-tried] { background: color-mix(in oklab, var(--ok) 38%, transparent); box-shadow: inset 0 0 0 1.5px var(--ok); }
+.role[data-stays] .strokes i[data-tried] { animation: stroke-try 460ms cubic-bezier(.3, 1.6, .5, 1) 420ms backwards; }
+@keyframes stroke-try { from { transform: scaleY(0); } }
 .role:hover { padding-left: 14px; }
 .role:hover .strokes i { animation: stroke-hop 420ms ease-in-out; }
 .role:hover .strokes i:nth-child(2) { animation-delay: 40ms; }
@@ -322,19 +344,21 @@ html:root[data-theme="dark"] .roles__list .sl-btn--ink { color: var(--rail-ink);
 .scale .mk__ink { stroke: var(--chalk); left: -.8em; width: calc(100% + 1.6em); height: 2.3em; margin-top: -1.15em; animation: draw-in 460ms ease-in-out 260ms both; }
 .holdback { max-width: 60ch; font-size: 18px; line-height: 1.45; }
 .holdback b { color: var(--coral); }
-.plan { display: grid; gap: 14px; width: 100%; max-width: 64ch; }
+.sl .plan { display: grid; gap: 14px; justify-items: stretch; width: 100%; max-width: 64ch; } /* .sl, or the kit's own .plan takes the gap away */
 .plan li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; align-items: baseline; }
 .plan b { font-size: 18px; font-weight: 600; }
 .plan small { font-size: 15px; color: var(--chalk-2); }
 .plan li > span { grid-column: 1 / -1; font-size: 16px; line-height: 1.45; color: var(--chalk-2); }
-.plan.late { gap: 14px; }
-.gaplist { display: grid; gap: 12px; width: 100%; }
-.gaplist li { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto; gap: 16px; align-items: center; font-size: 17px; }
-.gaplist b { font-weight: 600; }
-.gaplist b::first-letter { text-transform: uppercase; }
-.gaplist i { height: 9px; border-radius: 5px; background: var(--chalk); transform-origin: 0 50%; scale: var(--w) 1; animation: gap-in 620ms cubic-bezier(.3, 1.1, .4, 1) calc(420ms + var(--i) * 80ms) backwards; }
+.gaplist { display: grid; width: 100%; }
+.gaplist button { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto; gap: 16px; align-items: center; width: 100%; min-height: 40px; padding: 4px 0; border: 0; background: none; font: 400 17px/1.4 var(--font-text); color: inherit; text-align: left; cursor: pointer; }
+.gaplist b { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: rgb(247 242 230 / .4); }
+.gaplist button:hover b { text-decoration-color: currentColor; }
+.gaplist [aria-pressed="true"] b { text-decoration: none; }
+.gaplist [aria-pressed="true"] i { background: var(--sand); }
+.gaplist .mk__ink { stroke: var(--chalk); left: -.6em; width: calc(100% + 1.2em); height: 2em; margin-top: -1em; animation: draw-in 340ms ease-in-out both; }
+.gaplist i { height: 9px; border-radius: 5px; background: var(--chalk); transform-origin: 0 50%; scale: var(--w) 1; transition: background-color 200ms; animation: gap-in 620ms cubic-bezier(.3, 1.1, .4, 1) calc(420ms + var(--i) * 80ms) backwards; }
 @keyframes gap-in { from { scale: 0 1; } }
-.gaplist span { font-variant-numeric: tabular-nums; color: var(--chalk-2); }
+.gaplist button > span { font-variant-numeric: tabular-nums; color: var(--chalk-2); }
 .jobpaper { --pad: 26px; display: grid; gap: 18px; width: 100%; padding-block: 26px; color: var(--sheet-ink); }
 .jobpaper__two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .jobpaper .word { text-decoration-color: currentColor; }
@@ -369,10 +393,20 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .pl[data-new] { animation: line-new 1.6s ease-out; }
 @keyframes line-new { 0%, 55% { background: var(--sand); } }
 .pl[data-leaving] { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--red); }
-.draft__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 30px; padding-top: 22px; border-top: 1px solid rgb(20 20 20 / .18); font-size: 16px; line-height: 1.4; }
+.draft__foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px 24px; margin-top: 30px; padding-top: 22px; border-top: 1px solid rgb(20 20 20 / .18); font-size: 16px; line-height: 1.4; }
+.draft__foot > :first-child { display: grid; justify-items: start; gap: 16px; padding-bottom: 6px; }
 .draft__foot b { display: block; font-size: 18px; font-weight: 600; }
-.draft__foot .mk { margin: 6px 22px; font: 600 26px/1.2 var(--font-display); letter-spacing: -.03em; }
-.draft__foot .mk__ink { stroke: var(--proof); left: -.7em; width: calc(100% + 1.4em); height: 2em; margin-top: -1em; animation: draw-in 620ms ease-in-out both; }
+/* The stamp stands at the foot of the page. Approved, there is its ink, and the stamp is put away. */
+.stand { position: relative; display: grid; justify-items: center; align-items: end; width: 160px; min-height: 158px; }
+.stand > * { grid-area: 1 / 1; }
+.stand__stamp { width: 124px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 12px 10px rgb(20 20 20 / .2)); transition: translate 200ms var(--ease-out), rotate 200ms var(--ease-out); }
+.stand__stamp svg { display: block; width: 100%; overflow: visible; }
+.stand__stamp:disabled { cursor: default; }
+@media (hover: hover) { .draft__foot:has(.sl-btn:hover) .stand__stamp:enabled, .stand__stamp:enabled:hover { translate: 0 -8px; rotate: -4deg; } }
+.stand[data-approved] .stand__stamp { visibility: hidden; }
+.stand__ink { display: grid; justify-items: center; margin-bottom: 18px; padding: 8px 14px 10px; border: 5px solid var(--proof); border-radius: 14px; font: 700 25px/1.16 var(--font-display); letter-spacing: -.03em; color: var(--proof); transform: rotate(-7deg); visibility: hidden; }
+.stand__ink small { font-size: 15px; line-height: 1; letter-spacing: -.01em; }
+.stand[data-approved] .stand__ink { visibility: visible; }
 .lock { white-space: normal; line-height: 1.2; }
 .lock svg { flex: none; width: 17px; }
 .slab .lock { color: var(--rail-ink); background: var(--chalk); box-shadow: 0 4px 0 color-mix(in oklab, var(--chalk) 62%, var(--board)); }
@@ -398,6 +432,36 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .iv[data-beside] { grid-template-columns: minmax(0, 800fr) minmax(0, 520fr); }
 .iv__side { display: grid; gap: 14px; justify-items: start; min-width: 0; font-size: 17px; line-height: 1.45; }
 .iv__side h2 { font-size: 30px; line-height: 1.1; }
+.slab .bit h2.since { font-size: clamp(25px, 2.3vw, 33px); line-height: 1.1; }
+/* Scores as one line, on a slate ruled from 0 to 5. It is drawn from the first to the last, and each point lands as the line gets to it. */
+.line { --dot: 13px; --step: 24px; --under: var(--ground); --at: 260ms; --draw: 760ms; --above: max(10px, 40px - (1 - var(--high)) * 5 * var(--step)); position: relative; width: 100%; padding: var(--above) 26px 32px 40px; font-variant-numeric: tabular-nums; }
+.slab .line { --step: 29px; --under: var(--board); --at: 1400ms; --above: max(14px, 52px - (1 - var(--high)) * 5 * var(--step)); }
+.line__plot { position: relative; height: calc(var(--step) * 5); }
+.line__plot::before { content: ""; position: absolute; inset: 0 -26px -1px -18px; background: repeating-linear-gradient(currentColor 0 1px, transparent 1px var(--step)); opacity: .22; }
+.line::before, .line::after { position: absolute; left: 0; font-size: 15px; line-height: 1; opacity: .8; translate: 0 -50%; }
+.line::before { content: "5"; top: var(--above); }
+.line::after { content: "0"; bottom: 32px; translate: 0 50%; }
+.line svg:not(.mk__ink) { position: absolute; left: 0; bottom: 0; width: calc(var(--end) * 100%); height: 100%; overflow: visible; animation: along var(--draw) linear var(--at) backwards; }
+.line polyline { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+@keyframes along { from { clip-path: inset(-20px 100% -20px -8px); } to { clip-path: inset(-20px -8px -20px -8px); } }
+.line a { position: absolute; left: calc(var(--x) * 100%); bottom: calc(var(--y) * 100%); display: grid; place-items: center; width: 36px; height: 36px; margin: 0 0 -18px -18px; color: inherit; text-decoration: none; }
+.line[data-many] { --dot: 9px; }
+.line a::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 50%; corner-shape: round; background: currentColor; box-shadow: 0 0 0 calc(var(--dot) / 4.5) var(--under); transition: scale 220ms cubic-bezier(.3, 1.8, .5, 1); animation: land 380ms cubic-bezier(.3, 1.9, .5, 1) calc(var(--at) + var(--t) * var(--draw)) backwards; }
+@keyframes land { from { scale: 0; } }
+.line a:is(:hover, [data-over]) { z-index: 1; }
+.line a:is(:hover, [data-over])::before { scale: 1.45; }
+.line :is(b, time) { position: absolute; white-space: nowrap; opacity: 0; transition: opacity 140ms; }
+.line b { bottom: calc(100% - 4px); padding: 1px 3px; border-radius: 6px; background: var(--under); font: 600 20px/1 var(--font-display); letter-spacing: -.02em; }
+/* The line leaves the first to the right and comes to the last from the left, so their numbers stand on the other side. */
+.line [data-end="first"] b { right: 50%; }
+.line [data-end="last"] b { left: 50%; }
+.line [data-end="last"] b:has(.mk) { left: calc(50% + 8px); }
+.line [data-end] b { background: none; }
+.line time { top: calc(var(--y) * 5 * var(--step) + 28px); font-size: 15px; line-height: 1; }
+.line a:is([data-end], :hover, [data-over]) :is(b, time) { opacity: 1; }
+.line a[data-end] :is(b, time) { animation: late-word 260ms ease-out calc(var(--at) + var(--t) * var(--draw) + 80ms) backwards; }
+@keyframes late-word { from { opacity: 0; } }
+.line .mk__ink { stroke: var(--chalk); left: -.75em; width: calc(100% + 1.5em); height: 1.9em; margin-top: -.95em; animation: draw-in 360ms ease-in-out calc(var(--at) + var(--draw) + 160ms) both; }
 .past { width: 100%; border-top: 1px solid var(--hair); }
 .past li { animation: row-in 460ms cubic-bezier(.3, 1.2, .5, 1) calc(var(--i, 0) * 45ms + 260ms) backwards; }
 .past li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--hair); }
@@ -555,12 +619,24 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
 .slips { display: grid; gap: 22px; margin-top: 36px; }
 .slips li { animation: slip-in 560ms cubic-bezier(.3, 1.35, .5, 1) calc(380ms + var(--i) * 90ms) backwards; }
 @keyframes slip-in { from { transform: translateX(-104%); } }
+/* New roles knock twice once they are out. */
+.slip[data-agent="arrived"] { animation: knock 520ms ease-in-out 1400ms 2; }
+@keyframes knock { 45% { translate: var(--knock, 15px 0); } }
 .slip { position: relative; display: grid; align-content: center; gap: 4px; min-height: 138px; margin-left: -60px; padding: 16px 20px 16px 80px; border-radius: 22px; background: var(--sand); color: var(--rail-ink); font-size: 15px; line-height: 1.4; text-decoration: none; transition: transform 320ms cubic-bezier(.3, 1.5, .5, 1); --focus: var(--proof); }
 .slip b { font: 600 21px/1.15 var(--font-display); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .slip b::first-letter { text-transform: uppercase; }
 .slip__label { font-weight: 600; }
 .slip:is(:hover, :focus-visible) { transform: translateX(16px); }
 .slip:active { transform: translateX(10px); }
+/* The slip on the resume's slate: the role it fits best. */
+.slip--fit { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 24px; width: 100%; min-height: 116px; margin: 0; padding: 20px 26px; font-size: 16px; --ok: var(--proof); --short: var(--red); }
+.slip--fit b { font-size: 24px; }
+.slip--fit[data-lands]:empty { visibility: hidden; } /* it has not landed yet */
+.slip--fit .strokes { grid-area: 1 / 2; justify-self: end; }
+.slip__go { justify-self: end; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.slip--fit[data-lands] { animation: land-slip 620ms cubic-bezier(.3, 1.3, .5, 1) 350ms backwards; }
+.slip--fit[data-lands] .strokes i { --i: 24; }
+@keyframes land-slip { from { opacity: 0; transform: translate(-58%, -30px) rotate(-7deg); } 30% { opacity: 1; } }
 
 /* ------------------------------------------------------------ narrower windows */
 @media (max-width: 1240px) {
@@ -577,10 +653,15 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   .home__desk { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .slips { grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 0; }
   .slips li { animation-name: row-in; }
-  .slip { min-height: 0; height: 100%; margin-left: 0; padding: 18px 20px; }
+  .slip { min-height: 0; height: 100%; margin-left: 0; padding: 18px 20px; --knock: 0 -8px; }
   .slip:is(:hover, :focus-visible) { transform: translateY(-4px); }
   .roles__search { grid-template-columns: minmax(0, 1fr) auto; }
   .roles__search input:first-child { grid-column: 1 / -1; }
+  /* The slate is half the window here, and a long word still has to fit beside the face. */
+  .jobs .slab[data-face="beside"] .slab__pet { width: 76px; }
+  .jobs .slab[data-face="beside"] .slab__head { gap: 18px; }
+  .roles__tried { padding-top: 10px; }
+  .roles__tried label { width: 100%; }
 }
 
 /* ------------------------------------------------------------ one column: the places move to a ledge at the bottom */
@@ -605,7 +686,10 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   button.pl { scroll-margin-top: calc(var(--nav) + 16px); }
   button.pl.is-selected { width: calc(100% + 24px); border-radius: 12px; }
   .is-selected::after, .role[data-open]::after { display: none; }
-  .role[data-open] { border-radius: 16px; }
+  .role[data-open], .roles__tried { border-radius: 16px; }
+  .roles__tried label { width: auto; }
+  .roles__tried::after { display: none; }
+  .roles__tried [role="status"]:not(:empty) { width: 100%; padding-bottom: 10px; }
   .resume .slab { order: -1; }
   .paper:not(.resume__paper) .pl[data-moved] { animation-delay: 200ms; }
   /* A role opens on the slate in place of the list. */
@@ -668,15 +752,22 @@ button.pl.is-selected { width: calc(100% + 12px + var(--pad)); border-radius: 12
   .role__fit { grid-auto-flow: column; justify-content: space-between; justify-items: start; align-items: center; width: 100%; text-align: left; }
   .asks li, .asks--long li { grid-template-columns: 24px minmax(0, 1fr); }
   .asks li > :last-child:not(b, .asks__what) { grid-column: 2; text-align: left; }
-  .gaplist li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; }
+  .gaplist button { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; }
   .gaplist i { grid-area: 2 / 1 / 3 / 3; }
   .jobpaper__two { grid-template-columns: minmax(0, 1fr); }
   .planner { border-width: 10px 10px 22px; border-radius: 44px; }
   .planner__in { padding: 24px 20px 28px; }
   .sheets { padding-left: 14px; }
   .sheets a { flex: none; }
-  .draft__foot .sl-btn { width: 100%; }
+  .draft__foot { column-gap: 8px; }
+  .stand { width: 124px; min-height: 122px; }
+  .stand__stamp { width: 96px; }
+  .stand__ink { margin-bottom: 14px; padding: 6px 10px 8px; border-width: 4px; border-radius: 11px; font-size: 20px; }
+  .stand__ink small { font-size: 13px; }
   .slips { grid-template-columns: minmax(0, 1fr); }
+  .slip--fit { min-height: 158px; padding: 18px 20px; }
+  .slip--fit > :not(.strokes, .slip__go) { grid-column: 1 / -1; }
+  .slip--fit .strokes { grid-area: auto; justify-self: start; }
   .steps { gap: 10px 22px; font-size: 16px; }
   .tally { gap: 7px; }
   .tally svg { width: 10px; height: 46px; }

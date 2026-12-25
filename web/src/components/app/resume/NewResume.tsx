@@ -57,6 +57,7 @@ export function NewResume({
   const read = async (from: File | string) => {
     setSending(true);
     setError(null);
+    scrollTo(0, 0); // on a phone the button is far down, and all that follows starts at the top
     try {
       let resume: Resume;
       if (typeof from !== "string") {
@@ -72,6 +73,7 @@ export function NewResume({
         setReadingText(from);
         resume = await readResume(from);
       }
+      scrollTo(0, 0);
       await onCreated(resume);
     } catch (err) {
       const api = err instanceof ApiError ? err : new ApiError(0, "unknown", "Something went wrong. Try again.");

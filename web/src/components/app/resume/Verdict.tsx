@@ -6,12 +6,10 @@ import { TypedText } from "./TypedText";
 
 const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
 
-/** What the score means: the agent's summary of the resume. */
-export function Summary({ resume, reading, type, onDone }: { resume: Resume; reading: boolean; type: boolean; onDone: () => void }) {
-  const summary = resume.insight?.summary ?? null;
-  if (reading) return <p className="slab__lead">Slate is reading your resume…</p>;
-  if (summary) return <TypedText text={summary} type={type} onDone={onDone} />;
-  return <p className="slab__lead">{resume.insight ? "No summary passed Slate’s checks for this version." : "Slate’s agent didn’t write a summary for this version."}</p>;
+/** What the score means: the agent's summary of the resume, when it wrote one. */
+export function Summary({ resume, type, onDone }: { resume: Resume; type: boolean; onDone: () => void }) {
+  const summary = resume.insight?.summary;
+  return summary ? <TypedText text={summary} type={type} onDone={onDone} /> : null;
 }
 
 /** The fixes worth the most points first, then what already passes. */

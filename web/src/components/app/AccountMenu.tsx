@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { authMessage } from "@/lib/authErrors";
 import { useGrow } from "@/lib/grow";
 import { useMe } from "@/lib/me";
+import { forgetLooks } from "@/lib/seen";
 import { forgetAims } from "@/lib/aim";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { firstName, rememberWelcomed } from "@/lib/welcome";
@@ -200,6 +201,7 @@ export async function signOut() {
   const { error } = await auth.signOut();
   if (error) await auth.signOut({ scope: "local" });
   forgetAims();
+  forgetLooks();
   rememberWelcomed(false);
   window.location.assign(window.location.origin); // not router.push: a full load is the point
 }

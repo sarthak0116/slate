@@ -64,7 +64,7 @@ for (const viewport of SIZES) {
 
       // Slate's read: the score first, then every check as a fix or as already there.
       const verdict = page.getByRole("region", { name: "Slate's read" });
-      await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100, / })).toBeVisible(SLOW);
+      await expect(verdict.getByRole("img", { name: /^Score \d+ out of 100, / }), "the reading is told from the top").toBeInViewport(SLOW);
       // Once reading ends, every check is either a fix or already there.
       await expect(verdict).toHaveAttribute("aria-busy", "false", SLOW);
       await expect(verdict.locator(".passed li, .fix").first()).toBeVisible();

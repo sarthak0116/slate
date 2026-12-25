@@ -3,9 +3,12 @@ import {
   VERDICT_LABEL,
   VERDICT_ORDER,
   applyFilter,
+  bestFit,
   closingThisWeek,
   filterCounts,
+  fitWords,
   isCurrent,
+  isWhole,
   looksLikeLink,
   mostMissing,
   planTicket,
@@ -13,6 +16,7 @@ import {
   shownScore,
   sortCards,
   toCards,
+  withSkill,
   type JobCardDto,
   type RoleCard,
   type TargetDto,
@@ -84,6 +88,23 @@ describe("toCards", () => {
   });
 });
 
+describe("bestFit: where a resume gets the person", () => {
+  const fits = (id: string, fitRank: number | null, matchedSkills: string[], missingSkills: string[]) => toCards([job({ id, fitRank, matchScore: fitRank, matchedSkills, missingSkills })], [])[0];
+  it("is the role that fits best", () => expect(bestFit([fits("a", 0.2, ["sql"], ["excel"]), fits("b", 0.6, ["sql"], [])])!.id).toBe("b"));
+  it("is nothing when no role asks for a skill the resume shows", () => {
+    expect(bestFit([fits("a", 0, [], ["excel"]), fits("b", null, [], [])])).toBeNull();
+    expect(bestFit([])).toBeNull();
+  });
+});
+
+it("says how far a resume covers a role, in words that fit the numbers", () => {
+  const words = (have: number, short: number) => fitWords({ matched: Array(have).fill("a"), missing: Array(short).fill("b") });
+  expect(words(4, 1)).toBe("4 of its 5 skills are on your resume.");
+  expect(words(1, 2)).toBe("1 of its 3 skills is on your resume.");
+  expect(words(3, 0)).toBe("All 3 skills are on your resume.");
+  expect(words(1, 0)).toBe("The one skill it names is on your resume.");
+});
+
 describe("filters", () => {
   const cards = [
     card({ id: "a", level: "intern" }),
@@ -102,7 +123,7 @@ describe("filters", () => {
   });
 
   it("counts every filter", () => {
-    expect(filterCounts(cards, NOW)).toEqual({ all: 4, yours: 1, intern: 1, entry: 2, remote: 1, closing: 1 });
+    expect(filterCounts(cards, NOW)).toEqual({ all: 4, new: 0, yours: 1, intern: 1, entry: 2, remote: 1, closing: 1 });
   });
 });
 
@@ -209,5 +230,34 @@ describe("isCurrent", () => {
     expect(isCurrent(tag, { ...tag, resumeId: "r2" })).toBe(false);
     expect(isCurrent(tag, { ...tag, userId: "u2" })).toBe(false);
     expect(isCurrent(tag, { ...tag, query: "dat" })).toBe(false);
+  });
+});
+
+describe("a skill tried on", () => {
+  const card = (id: string, matchedSkills: string[], missingSkills: string[]) => toCards([job({ id, matchedSkills, missingSkills })], [])[0];
+  const CARDS = [card("two-short", ["sql"], ["excel", "tableau"]), card("one-short", ["sql"], ["Tableau"]), card("whole", ["sql"], []), card("only-that", [], ["tableau"])];
+
+  it("is whole when the resume shows every skill named, and a role that names none is not", () => {
+    expect(CARDS.map(isWhole)).toEqual([false, false, true, false]);
+    expect(isWhole(card("names-none", [], []))).toBe(false);
+  });
+
+  it("puts the roles it completes first and leaves the others in their order", () => {
+    expect(withSkill(CARDS, "tableau").map((c) => c.id)).toEqual(["one-short", "only-that", "two-short", "whole"]);
+  });
+
+  it("counts as shown on each role that asks for it, and only there", () => {
+    const next = withSkill(CARDS, "tableau");
+    expect(next.map((c) => [c.matched.length, c.missing, c.tried])).toEqual([
+      [2, [], true],
+      [1, [], true],
+      [2, ["excel"], true],
+      [1, [], undefined],
+    ]);
+  });
+
+  it("leaves the real roles as they were", () => {
+    withSkill(CARDS, "tableau");
+    expect(CARDS[1].missing).toEqual(["Tableau"]);
   });
 });

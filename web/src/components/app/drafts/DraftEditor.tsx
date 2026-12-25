@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, apiFetch, apiText } from "@/lib/api";
 import { bulletText, changeLine, lineKind, markSkills, movedUp, type DraftDto, type RewordingDto } from "@/lib/drafts";
 import type { Mood } from "@/lib/chalk";
 import { lessMotion } from "@/lib/grow";
 import { skillName, type Resume } from "@/lib/resume";
-import { Marked } from "../../Marks";
 import { AccountOnly } from "../AccountOnly";
 import { Cross, Rule, Tick } from "../Chalked";
 import { paperKind, Words } from "../Sheet";
 import { Slate } from "../Slate";
 import { LineBoard, type Suggestion } from "./LineBoard";
+import { Stamp, type StampHand } from "./Stamp";
 
 const json = (body: unknown): RequestInit => ({
   method: "POST",
@@ -51,6 +51,7 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
   const [error, setError] = useState<string | null>(null);
   const [openedAs] = useState(draft.id);
   const [justApproved, setJustApproved] = useState<string | false>(false);
+  const stamp = useRef<StampHand>(null);
 
   const { resumeId } = draft;
   useEffect(() => {
@@ -99,12 +100,15 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
   const approve = async () => {
     setBusy("approve");
     setError(null);
+    stamp.current?.lift();
     try {
       const next = await apiFetch<DraftDto>("/v1/approvals", token, json({ draftId: draft.id, decision: "approve" }));
+      await stamp.current?.hit();
       setAt(null);
       setJustApproved(next.id);
       onChanged(next);
     } catch (e) {
+      stamp.current?.back();
       setError(failure(e, "Slate couldn't approve this version."));
     } finally {
       setBusy(null);
@@ -180,23 +184,20 @@ export function DraftEditor({ draft, before, tabs, tab, token, guest, fetchResum
             );
           })}
           <footer className="draft__foot">
-            {approved ? (
-              <p><Marked by="circle">Approved</Marked></p>
-            ) : (
-              <>
-                <p>
-                  <b>{draft.status === "rejected" ? "Rejected" : "Not approved yet"}</b>
-                  A PDF needs your approval first.
-                </p>
-                {draft.status === "draft" && (
-                  <AccountOnly action="Approve">
-                    <button type="button" className="sl-btn sl-btn--ink" onClick={approve} disabled={draft.violations.length > 0 || busy !== null}>
-                      {busy === "approve" ? "Approving…" : "Approve this version"}
-                    </button>
-                  </AccountOnly>
-                )}
-              </>
-            )}
+            <div>
+              <p>
+                {!approved && <b>{draft.status === "rejected" ? "Rejected" : "Not approved yet"}</b>}
+                {approved ? "Change a line, and it needs approving again." : "A PDF needs your approval first."}
+              </p>
+              {draft.status === "draft" && (
+                <AccountOnly action="Approve">
+                  <button type="button" className="sl-btn sl-btn--ink" onClick={approve} disabled={draft.violations.length > 0 || busy !== null}>
+                    {busy === "approve" ? "Approving…" : "Approve this version"}
+                  </button>
+                </AccountOnly>
+              )}
+            </div>
+            {draft.status !== "rejected" && <Stamp ref={stamp} approved={approved} disabled={guest || draft.violations.length > 0 || busy !== null} onPress={approve} />}
           </footer>
         </article>
       </div>

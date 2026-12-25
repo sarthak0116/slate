@@ -1,19 +1,25 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useMe } from "@/lib/me";
 import { usePinnedResume } from "@/lib/pinnedResume";
 import {
   FILTERS,
   applyFilter,
   filterCounts,
+  isWhole,
+  mostMissing,
   planTicket,
   sortCards,
+  withSkill,
   type Filter,
   type MilestoneDto,
   type RoleCard,
   type Sort,
 } from "@/lib/roles";
+import { skillName } from "@/lib/resume";
+import { look, useFound } from "@/lib/seen";
 import { roadmap, useRoles } from "@/lib/useRoles";
 import { Marked } from "../../Marks";
 import { Scribble } from "../Chalked";
@@ -23,12 +29,13 @@ import { Trouble } from "../Trouble";
 import { PasteBoard } from "./PasteBoard";
 import { PlanSheet } from "./PlanSheet";
 import { RoleBoard } from "./RoleBoard";
-import { RoleRow } from "./RoleRow";
+import { RoleRows } from "./RoleRows";
 import { RolesBoard } from "./RolesBoard";
 
 const SEARCH_DELAY_MS = 350;
 const PLAN_TITLE: Record<Filter, string> = {
   all: "these roles",
+  new: "these new roles",
   yours: "your jobs",
   intern: "these internships",
   entry: "these entry roles",
@@ -53,33 +60,50 @@ type Sheet = { state: "loading" | "ready" | "error"; milestones: MilestoneDto[];
 export function RolesPlace() {
   const me = useMe();
   const pinned = usePinnedResume();
+  const params = useSearchParams();
   const [queryInput, setQueryInput] = useState("");
   const [locationInput, setLocationInput] = useState("");
   const query = useDebounced(queryInput.trim(), SEARCH_DELAY_MS);
   const location = useDebounced(locationInput.trim(), SEARCH_DELAY_MS);
   const roles = useRoles(query, location);
-  const [picked, setFilter] = useState<Filter | null>(null);
+  const [pick, setPick] = useState<{ sent: string | null; filter: Filter } | null>(null);
   const [sort, setSort] = useState<Sort>("fit");
   const [openId, setOpenId] = useState<string | null>(null);
   const [closedId, setClosedId] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
   const [shown, setShown] = useState(PAGE);
+  const [trying, setTrying] = useState<string | null>(null); // a missing skill, to see the roles with it
   const [sheet, setSheet] = useState<Sheet>(null);
   const [plans] = useState(planTicket); // a closed or replaced sheet ignores its late answer
   const [now] = useState(() => new Date());
 
   const loadedCards = roles.state === "ready" ? roles.cards : null;
-  const cards = useMemo(() => loadedCards ?? [], [loadedCards]);
+  // Without a search, every role there is is in front of them: what was not there the last time is new.
+  const userId = roles.state === "ready" ? roles.userId : null;
+  const searching = roles.state !== "ready" || roles.searching || query !== "" || location !== "";
+  useLayoutEffect(() => {
+    if (userId && loadedCards && !searching) look(userId, loadedCards);
+  }, [userId, loadedCards, searching]);
+  const found = useFound(userId);
+  const cards = useMemo(() => (loadedCards ?? []).map((c) => (found.has(c.id) ? { ...c, isNew: true as const } : c)), [loadedCards, found]);
   const hasResume = roles.state === "ready" && roles.resumeId !== null;
   const counts = useMemo(() => filterCounts(cards, now), [cards, now]);
-  // Until a filter is picked it is what they told Slate they hope for, if there is any of it.
+  // Until a filter is picked: the new ones, when Home sent them here for those, or what they told Slate they hope for. Being
+  // sent here again counts from the start: the place is kept as it was left.
+  const sent = params.get("show");
+  const setFilter = (filter: Filter) => setPick({ sent, filter });
   const goal = me.state === "ready" ? me.me.goal : null;
-  const filter = picked ?? (goal && goal !== "any" && counts[goal] > 0 ? goal : "all");
+  const start: Filter[] = [...(sent === "new" ? ["new" as const] : []), ...(goal && goal !== "any" ? [goal] : [])];
+  const filter = (pick?.sent === sent ? pick.filter : null) ?? start.find((f) => counts[f] > 0) ?? "all";
   const effectiveSort: Sort = hasResume ? sort : sort === "fit" ? "newest" : sort;
-  const inView = useMemo(
+  const asTheyAre = useMemo(
     () => sortCards(applyFilter(cards, filter, now), effectiveSort),
     [cards, filter, now, effectiveSort],
   );
+  const gaps = useMemo(() => (hasResume ? mostMissing(asTheyAre, 5) : []), [asTheyAre, hasResume]);
+  const tried = gaps.some((g) => g.skill === trying) ? trying : null; // another search may not ask for it
+  const inView = useMemo(() => (tried ? withSkill(asTheyAre, tried) : asTheyAre), [asTheyAre, tried]);
+  const more = inView.filter(isWhole).length - asTheyAre.filter(isWhole).length;
   // The open card always shows: a job just added may rank beyond the first page.
   const page = useMemo(() => {
     const first = inView.slice(0, shown);
@@ -94,6 +118,20 @@ export function RolesPlace() {
     }),
     [inView],
   );
+
+  // Sent here for one role, it is told at once. The address then forgets it, so that being sent for it again tells it again.
+  const asked = params.get("role");
+  const [answered, setAnswered] = useState<string | null>(null);
+  if (asked !== answered) {
+    setAnswered(asked);
+    if (asked) {
+      setPasting(false);
+      setOpenId(asked);
+    }
+  }
+  useEffect(() => {
+    if (asked) history.replaceState(null, "", window.location.pathname);
+  }, [asked]);
 
   // In one column the slate takes the place of the list, from the top of the page.
   const telling = openId !== null || pasting;
@@ -157,7 +195,7 @@ export function RolesPlace() {
         </div>
 
         <div className="roles__show" role="group" aria-label="Show">
-            {FILTERS.map((f) => (
+            {FILTERS.filter((f) => f.id !== "new" || counts.new > 0).map((f) => (
               <button
                 key={f.id}
                 type="button"
@@ -172,12 +210,19 @@ export function RolesPlace() {
             ))}
         </div>
 
+        {gaps.length > 0 && (
+          <div className="roles__tried" data-on={tried ? "" : undefined}>
+            <label htmlFor="tried">What if your resume showed</label>
+            <select id="tried" value={tried ?? ""} onChange={(e) => setTrying(e.target.value || null)}>
+              <option value="">one more skill?</option>
+              {gaps.map((g) => <option key={g.skill} value={g.skill}>{skillName(g.skill)}</option>)}
+            </select>
+            {tried && <button type="button" className="word" onClick={() => setTrying(null)}>Take it off</button>}
+            <p role="status">{tried && (more > 0 ? `That completes ${more} more, first in the list.` : "That completes none by itself.")}</p>
+          </div>
+        )}
         {/* A new filter or order deals the rows out again. */}
-        <div className="roles__rows" key={`${filter}:${effectiveSort}`} aria-busy={roles.searching}>
-          {visible.map((card, i) => (
-            <RoleRow key={card.id} card={card} now={now} i={i % PAGE} open={openId === card.id} focus={closedId === card.id} onOpen={() => show(openId === card.id ? null : card.id)} />
-          ))}
-        </div>
+        <RoleRows key={`${filter}:${effectiveSort}`} cards={visible} page={PAGE} now={now} busy={roles.searching} openId={openId} closedId={closedId} onOpen={(id) => show(openId === id ? null : id)} />
 
         {inView.length === 0 && !roles.searching && <Empty cards={cards} query={query} location={location} />}
         {inView.length > shown && (
@@ -199,7 +244,7 @@ export function RolesPlace() {
       ) : open ? (
         <RoleBoard key={open.id} card={open} token={roles.token} resumeId={roles.resumeId} view={view} now={now} onClose={() => show(null)} onAdded={added} />
       ) : (
-        <RolesBoard cards={inView} hasResume={hasResume} onPlan={openPlan} />
+        <RolesBoard cards={asTheyAre} hasResume={hasResume} gaps={gaps} tried={tried} more={more} onTry={setTrying} onPlan={openPlan} />
       )}
 
       {sheet && pinned.state === "ready" && (

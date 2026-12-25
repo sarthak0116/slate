@@ -24,8 +24,11 @@ export function actorFor(style: Style, mood: Mood): Actor {
 
 export const readStyle = (raw: string | null): Style => STYLES.find((s) => s.id === raw)?.id ?? "mix";
 
+/** From here on, out of 5, an interview went well. */
+export const GOOD_SCORE = 3.5;
+
 /** An interview score out of 5, as a mood. */
-export const scoreMood = (score: number): Mood => (score >= 3.5 ? "backed" : score >= 2.5 ? "idle" : "missing");
+export const scoreMood = (score: number): Mood => (score >= GOOD_SCORE ? "backed" : score >= 2.5 ? "idle" : "missing");
 
 /** The skills a role asks for, as a mood: all there, at least half there, or mostly not. */
 export const matchMood = (have: number, missing: number): Mood =>

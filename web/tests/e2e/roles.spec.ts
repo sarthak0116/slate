@@ -45,7 +45,7 @@ async function guestWithResume(page: Page) {
   await expect(page.getByRole("region", { name: "Found on your resume" })).toBeVisible(SLOW);
 }
 
-test("roles: list, filters, a role on the slate, paste a job, fit check and plan", async ({ page }) => {
+test("roles: list, filters, a role on the slate, paste a job, fit check, a skill tried on and plan", async ({ page }) => {
   test.setTimeout(150_000);
   await guestWithResume(page);
   await page.goto("/app/roles");
@@ -88,13 +88,30 @@ test("roles: list, filters, a role on the slate, paste a job, fit check and plan
   await expect(main.getByText("Stretch", { exact: true }).first()).toBeVisible(SLOW);
   await expect(main.getByText("You meet 1 of 2 minimum qualifications")).toBeVisible();
   await expect(main.getByText("What's holding you back:")).toBeVisible();
+  await expect(main.locator(".plan"), "the kit has a .plan too, which must not win").toHaveCSS("row-gap", "14px");
   await expect(main.getByText(/not a hiring prediction/)).toBeVisible();
 
   await main.getByRole("button", { name: "Close" }).click();
   await expect(main.getByText("you pasted this")).toBeVisible();
   await main.getByRole("button", { name: /^Yours 1$/ }).click();
+
+  // Of its three skills only Docker is not on the resume: trying it on completes the role, taking it off undoes that.
+  const mine = main.locator("article.role");
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText("2 of 3");
+  const docker = main.getByRole("button", { name: /^Docker/ });
+  await docker.click();
+  await expect(docker).toHaveAttribute("aria-pressed", "true");
+  await expect(mine).toContainText("3 of 3 with it");
+  await expect(main.getByRole("heading", { name: "Docker completes 1 role" })).toBeVisible();
+  await main.getByRole("button", { name: "Take it off" }).click();
+  await expect(docker).toHaveAttribute("aria-pressed", "false");
+  await expect(mine).toContainText("2 of 3");
+
   await main.getByRole("button", { name: "Plan these skills" }).click();
   await expect(page.getByRole("dialog", { name: /Plan/ })).toContainText(/docker/i, SLOW);
+  const ends = await page.locator("dialog .plan > li").evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().right)));
+  expect(new Set(ends).size, "the weeks stand in one column").toBe(1);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   await expect(main.getByText("Jobs by")).toBeVisible();
