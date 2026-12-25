@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import type { Actor, Mood, Said } from "@/lib/chalk";
+import { follow } from "@/lib/gaze";
 import type { Point } from "@/lib/smile";
 import { FACES, moveBars, moveMouth, ownFace } from "./Chalk";
 
@@ -36,17 +37,7 @@ export const Face = forwardRef<SVGSVGElement, { actor: Actor; mood: Mood; still:
   useEffect(() => {
     const el = gaze.current;
     if (still || !el || !matchMedia("(hover: hover)").matches) return;
-    const x = gsap.quickTo(el, "x", { duration: 0.5, ease: "power3.out" });
-    const y = gsap.quickTo(el, "y", { duration: 0.5, ease: "power3.out" });
-    const look = (e: PointerEvent) => {
-      const r = el.ownerSVGElement!.getBoundingClientRect();
-      const [dx, dy] = [e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)];
-      const far = Math.max(220, Math.hypot(dx, dy));
-      x((dx / far) * 5);
-      y((dy / far) * 4);
-    };
-    addEventListener("pointermove", look, { passive: true });
-    return () => removeEventListener("pointermove", look);
+    return follow(el.ownerSVGElement!, el, { near: 220, reach: [5, 4], duration: 0.5, ease: "power3.out" });
   }, [still]);
 
   return (

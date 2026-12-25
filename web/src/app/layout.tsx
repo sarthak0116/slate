@@ -47,13 +47,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        {/* taste-skill kit, linked as plain files in the order the kit requires (system, cards, motion, layout). */}
-        {/* eslint-disable @next/next/no-css-tags */}
-        <link rel="stylesheet" href="/assets/system.css" />
-        <link rel="stylesheet" href="/assets/ui/cards.css" />
-        <link rel="stylesheet" href="/assets/motion/motion.css" />
-        <link rel="stylesheet" href="/assets/layout/layout.css" />
-        {/* eslint-enable @next/next/no-css-tags */}
+        {/* What these pages reach of the taste-skill kit, as one plain file (scripts/kit.mjs). */}
+        {/* eslint-disable-next-line @next/next/no-css-tags */}
+        <link rel="stylesheet" href="/kit.css" />
         <script dangerouslySetInnerHTML={{ __html: boot }} />
       </head>
       <body>

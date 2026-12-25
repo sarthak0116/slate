@@ -1,13 +1,11 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ChalkMark } from "../Chalk";
 import { ThemeSwitch } from "../ThemeSwitch";
-import { AccountMenu } from "./AccountMenu";
-import { ContextBar } from "./ContextBar";
-import { Places } from "./Places";
 
 /** The sand rail: the name, the five places, the resume and the role in use, the theme and the account.
- *  `account={false}` is the sign-in page's rail: the name and the theme switch only. */
-export function TopBar({ account = true }: { account?: boolean }) {
+ *  Without an `account` it is the sign-in page's rail: the name and the theme switch only, and none of the app's code. */
+export function TopBar({ children, account }: { children?: ReactNode; account?: ReactNode }) {
   return (
     <header className="rail" data-solo={account ? undefined : ""}>
       <div className="rail__row">
@@ -16,11 +14,10 @@ export function TopBar({ account = true }: { account?: boolean }) {
           <ChalkMark />
           <span>Slate</span>
         </Link>
-        {account && <Places />}
-        {account && <ContextBar />}
+        {children}
         <div className="rail__end">
           <ThemeSwitch />
-          {account && <AccountMenu />}
+          {account}
         </div>
       </div>
     </header>

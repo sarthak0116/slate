@@ -15,14 +15,17 @@ const SILENCE = 0.012; // never call anything quieter than this speech, whatever
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
 
-function percentile(sorted: number[], p: number): number {
+/** The frames' loudness, quietest first. A typed array sorts by number without calling back for each pair. */
+const sortedLevels = (frames: Frame[]) => Float64Array.from(frames, (f) => f.level).sort();
+
+function percentile(sorted: ArrayLike<number>, p: number): number {
   if (sorted.length === 0) return 0;
   return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
 }
 
 /** The loudness above which a frame counts as speech: well over the room's own noise, well under the voice. */
 export function speechThreshold(frames: Frame[]): number {
-  const levels = frames.map((f) => f.level).sort((a, b) => a - b);
+  const levels = sortedLevels(frames);
   const loud = percentile(levels, 0.9);
   // Someone who never pauses leaves no room noise to read, so the floor is never taken near the voice itself.
   const floor = Math.min(percentile(levels, 0.1), loud * 0.25);
@@ -41,8 +44,7 @@ export function countFillers(text: string): number {
 }
 
 /** From the first spoken frame to the last: how much of it was speech, and for how long. Null with no speech. */
-export function speechSpan(frames: Frame[]): { ms: number; pauseRatio: number } | null {
-  const line = speechThreshold(frames);
+export function speechSpan(frames: Frame[], line = speechThreshold(frames)): { ms: number; pauseRatio: number } | null {
   const first = frames.findIndex((f) => f.level > line);
   if (first < 0) return null;
   const last = frames.findLastIndex((f) => f.level > line);
@@ -53,9 +55,9 @@ export function speechSpan(frames: Frame[]): { ms: number; pauseRatio: number } 
 
 /** The API's five numbers, inside its bounds. Null when there was too little speech to measure (under a second). */
 export function measure(frames: Frame[], words: string): DeliveryMetrics | null {
-  const span = speechSpan(frames);
-  if (!span || span.ms < 1000) return null;
   const line = speechThreshold(frames);
+  const span = speechSpan(frames, line);
+  if (!span || span.ms < 1000) return null;
   const levels = frames.filter((f) => f.level > line).map((f) => f.level);
   const mean = levels.reduce((a, b) => a + b, 0) / levels.length;
   const spread = Math.sqrt(levels.reduce((a, b) => a + (b - mean) ** 2, 0) / levels.length);
@@ -96,17 +98,16 @@ export function detectPitch(samples: Float32Array, sampleRate: number): number |
   let energy = 0;
   for (let i = 0; i < n; i++) energy += samples[i] * samples[i];
   if (energy / n < SILENCE * SILENCE) return null;
-  const at = (lag: number) => {
-    let sum = 0;
-    let other = 0;
-    for (let i = 0; i < n; i++) {
-      sum += samples[i] * samples[i + lag];
-      other += samples[i + lag] * samples[i + lag];
-    }
-    return sum / Math.sqrt(energy * other || 1);
-  };
+  // The energy of the stretch `lag` samples on: from one lag to the next a sample leaves it and another comes in.
+  let other = 0;
+  for (let i = 0; i < n; i++) other += samples[i + low] * samples[i + low];
   const scores: number[] = [];
-  for (let lag = low; lag <= high; lag++) scores.push(at(lag));
+  for (let lag = low; lag <= high; lag++) {
+    if (lag > low) other += samples[lag + n - 1] * samples[lag + n - 1] - samples[lag - 1] * samples[lag - 1];
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += samples[i] * samples[i + lag];
+    scores.push(sum / Math.sqrt(energy * other || 1));
+  }
   const best = Math.max(...scores);
   if (best < 0.6) return null;
   // The first peak nearly as good as the best one: a later one is the same wave, two or three turns on.
@@ -119,12 +120,15 @@ export function detectPitch(samples: Float32Array, sampleRate: number): number |
 /** `count` bar heights (0-1) for the trace: the loudest frame in each slice. The scale is the voice's own. */
 export function traceBars(frames: Frame[], count: number): number[] {
   if (frames.length === 0) return [];
-  const loud = Math.max(0.04, percentile(frames.map((f) => f.level).sort((a, b) => a - b), 0.97));
+  const loud = Math.max(0.04, percentile(sortedLevels(frames), 0.97));
   const bars: number[] = [];
   const step = Math.max(1, frames.length / count);
   for (let i = 0; i < Math.min(count, frames.length); i++) {
-    const slice = frames.slice(Math.floor(i * step), Math.max(Math.floor(i * step) + 1, Math.floor((i + 1) * step)));
-    bars.push(clamp(Math.max(...slice.map((f) => f.level)) / loud, 0, 1));
+    const from = Math.floor(i * step);
+    const to = Math.min(frames.length, Math.max(from + 1, Math.floor((i + 1) * step)));
+    let most = 0;
+    for (let k = from; k < to; k++) most = Math.max(most, frames[k].level);
+    bars.push(clamp(most / loud, 0, 1));
   }
   return bars;
 }

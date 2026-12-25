@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { MeGate, MeProvider } from "@/lib/me";
 import { PinnedResumeProvider } from "@/lib/pinnedResume";
-import { AccountMenuProvider } from "@/components/app/AccountMenu";
+import { AccountMenu, AccountMenuProvider } from "@/components/app/AccountMenu";
+import { ContextBar } from "@/components/app/ContextBar";
+import { Places } from "@/components/app/Places";
 import { TopBar } from "@/components/app/TopBar";
 import { WelcomeGate } from "@/components/welcome/Gate";
 import "../app.css";
@@ -27,7 +29,10 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
         <AccountMenuProvider>
           <WelcomeGate>
             <div className="sl">
-              <TopBar />
+              <TopBar account={<AccountMenu />}>
+                <Places />
+                <ContextBar />
+              </TopBar>
               <main className="sl-main" id="place" tabIndex={-1}>
                 <MeGate>{children}</MeGate>
               </main>

@@ -240,8 +240,10 @@ export function filterCounts(cards: RoleCard[], now: Date): Record<Filter, numbe
   return out;
 }
 
+const { compare } = new Intl.Collator();
+
 function tie(a: RoleCard, b: RoleCard): number {
-  return a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id);
+  return compare(a.kind, b.kind) || compare(a.id, b.id);
 }
 
 function desc(a: number | null, b: number | null): number {
@@ -261,12 +263,17 @@ function time(value: string | null): number | null {
 }
 
 export function sortCards(cards: RoleCard[], sort: Sort): RoleCard[] {
-  const by: Record<Sort, (a: RoleCard, b: RoleCard) => number> = {
-    fit: (a, b) => desc(a.fitRank, b.fitRank),
-    newest: (a, b) => desc(time(a.postedAt), time(b.postedAt)),
-    deadline: (a, b) => asc(time(a.deadline), time(b.deadline)),
+  const by: Record<Sort, (card: RoleCard) => number | null> = {
+    fit: (c) => c.fitRank,
+    newest: (c) => time(c.postedAt),
+    deadline: (c) => time(c.deadline),
   };
-  return [...cards].sort((a, b) => by[sort](a, b) || tie(a, b));
+  const order = sort === "deadline" ? asc : desc;
+  // Each card's date is read once, not once for each pair compared.
+  return cards
+    .map((card) => ({ card, at: by[sort](card) }))
+    .sort((a, b) => order(a.at, b.at) || tie(a.card, b.card))
+    .map(({ card }) => card);
 }
 
 /** The role the resume fits best, if any role asks for a skill it shows. */

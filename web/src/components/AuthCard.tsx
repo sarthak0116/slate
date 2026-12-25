@@ -3,7 +3,6 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import gsap from "gsap";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createBrowserSupabase } from "@/lib/supabase/client";
 import { authMessage, CAPTCHA_FAILED } from "@/lib/authErrors";
 import { solveCaptcha } from "@/lib/captcha";
 import { lessMotion } from "@/lib/grow";
@@ -12,6 +11,9 @@ import { EMAIL_CODE_LENGTH, emailSignInReducer, initialEmailSignIn } from "@/lib
 
 const codeLabel = `${EMAIL_CODE_LENGTH}-digit code`;
 const codePattern = new RegExp(`^\\d{${EMAIL_CODE_LENGTH}}$`);
+
+/** Supabase is a third of this page's code and is needed only once somebody signs in, so it comes after the page. */
+const signIn = () => import("@/lib/supabase/client").then((m) => m.createBrowserSupabase().auth);
 
 const START_ERRORS: Record<string, string> = {
   guest: "Guest sign-in is not available right now. Sign in with email instead.",
@@ -46,13 +48,16 @@ export function AuthCard() {
     if (!lessMotion()) gsap.fromTo(sheet.current, { rotationY: step === "code" ? -84 : 84, transformPerspective: 1100 }, { rotationY: 0, duration: 0.62, ease: "back.out(1.3)", clearProps: "transform" });
   }, [step]);
 
+  // It is here by the time an email has been written.
+  useEffect(() => void signIn().catch(() => {}), []);
+
   // "Continue as guest" comes back here from /start when there is a CAPTCHA: a solved one starts the guest.
   useEffect(() => {
     if (!wantsGuest || guestStarted.current) return;
     guestStarted.current = true;
     const start = async () => {
       const captchaToken = await solveCaptcha(guestCheck.current!);
-      const { error } = await createBrowserSupabase().auth.signInAnonymously({ options: { captchaToken } });
+      const { error } = await (await signIn()).signInAnonymously({ options: { captchaToken } });
       if (error) {
         setBusy(false);
         return setStatus(error.code === "captcha_failed" ? CAPTCHA_FAILED : START_ERRORS.guest);
@@ -87,7 +92,11 @@ export function AuthCard() {
 
     setBusy(true);
     setStatus("");
-    const supabase = createBrowserSupabase();
+    const auth = await signIn().catch(() => null);
+    if (!auth) {
+      setBusy(false);
+      return setStatus(authMessage({}));
+    }
     if (entry.step === "email") {
       let captchaToken: string | undefined;
       try {
@@ -96,13 +105,13 @@ export function AuthCard() {
         setBusy(false);
         return setStatus(CAPTCHA_FAILED);
       }
-      const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true, captchaToken } });
+      const { error } = await auth.signInWithOtp({ email: address, options: { shouldCreateUser: true, captchaToken } });
       setBusy(false);
       if (error) return setStatus(authMessage(error));
       dispatch({ type: "sent", address });
       return;
     }
-    const { error } = await supabase.auth.verifyOtp({ email: address, token: entry.code.trim(), type: "email" });
+    const { error } = await auth.verifyOtp({ email: address, token: entry.code.trim(), type: "email" });
     if (error) {
       setBusy(false);
       return setStatus(authMessage(error));
@@ -116,7 +125,12 @@ export function AuthCard() {
     if (busy) return;
     setBusy(true);
     setStatus("");
-    const { data, error } = await createBrowserSupabase().auth.signInWithOAuth({
+    const auth = await signIn().catch(() => null);
+    if (!auth) {
+      setBusy(false);
+      return setStatus(authMessage({}));
+    }
+    const { data, error } = await auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback`, skipBrowserRedirect: true },
     });
