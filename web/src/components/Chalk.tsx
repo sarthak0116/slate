@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import gsap from "gsap";
 import { actorFor, nowSaid, onSaid, useChalkStyle, type Actor, type Mood, type Said } from "@/lib/chalk";
+import { follow } from "@/lib/gaze";
 import { lessMotion } from "@/lib/grow";
 import { curve, type Point } from "@/lib/smile";
 import { useMedia } from "./gl/theme";
@@ -290,20 +291,10 @@ export function ChalkFigure({ actor, mood, frames, still = false, roams = false,
   useEffect(() => {
     const el = svg.current;
     if (quiet || !el || !window.matchMedia("(hover: hover)").matches) return;
-    const gaze = el.querySelector(".chalk__gaze");
-    const x = gsap.quickTo(gaze, "x", { duration: 0.4, ease: "power2.out" });
-    const y = gsap.quickTo(gaze, "y", { duration: 0.4, ease: "power2.out" });
-    const look = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      const dx = e.clientX - (r.left + r.width / 2);
-      const dy = e.clientY - (r.top + r.height / 2);
-      const far = Math.max(160, Math.hypot(dx, dy));
-      x((dx / far) * 4);
-      y((dy / far) * 3);
-    };
-    window.addEventListener("pointermove", look, { passive: true });
+    const gaze = el.querySelector(".chalk__gaze")!;
+    const stop = follow(el, gaze, { near: 160, reach: [4, 3], duration: 0.4, ease: "power2.out" });
     return () => {
-      window.removeEventListener("pointermove", look);
+      stop();
       gsap.killTweensOf(gaze);
     };
   }, [quiet]);

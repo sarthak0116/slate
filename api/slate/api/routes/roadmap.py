@@ -9,7 +9,7 @@ from slate.api.auth import Principal, current_user, get_engine
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import jobs, resumes, targets
-from slate.db.engine import session_scope
+from slate.db.engine import read_scope
 from slate.domain.jobs import Listing
 from slate.domain.roadmap import build_roadmap, load_learning
 from slate.domain.targets import as_listing
@@ -70,7 +70,7 @@ def create_roadmap(
 ) -> Roadmap:
     listings: list[Listing] = []
     focus: Listing | None = None
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         resume = resumes.get(session, principal.id, body.resume_id)
         if resume is None:
             raise ApiError(404, "not_found", "Resume not found.")

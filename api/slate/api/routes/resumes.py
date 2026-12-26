@@ -11,7 +11,7 @@ from slate.api.auth import Principal, current_user, get_engine, get_resume_llm
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import drafts, llm_calls, resumes
-from slate.db.engine import session_scope
+from slate.db.engine import read_scope, session_scope
 from slate.domain import resume as domain
 from slate.domain.review import apply_skill_review
 from slate.domain.score import score_resume
@@ -158,7 +158,7 @@ async def pdf_text(file: UploadFile, principal: Principal = Depends(current_user
 def list_resumes(
     principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
 ) -> list[ResumeListItem]:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         items = resumes.list_for_user(session, principal.id)
     return [ResumeListItem.model_validate(item, from_attributes=True) for item in items]
 
@@ -167,7 +167,7 @@ def list_resumes(
 def get_resume(
     resume_id: uuid.UUID, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
 ) -> Resume:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         stored = resumes.get(session, principal.id, resume_id)
     if stored is None:
         raise _not_found()
@@ -226,8 +226,10 @@ def _may_call_model(engine: Engine, principal: Principal) -> bool:
 
 def _resume_out(stored: resumes.StoredResume) -> Resume:
     parsed = stored.parsed
-    skill_lines = evidence_lines(stored.source_text, [e.evidence for e in parsed.skills])
-    uncertain_lines = evidence_lines(stored.source_text, [u.evidence for u in parsed.uncertain_skills])
+    # Both lists in one call, so the text is split into lines and normalized once.
+    evidence = [e.evidence for e in parsed.skills] + [u.evidence for u in parsed.uncertain_skills]
+    lines = evidence_lines(stored.source_text, evidence)
+    skill_lines, uncertain_lines = lines[: len(parsed.skills)], lines[len(parsed.skills) :]
 
     def preview(p: domain.SectionPreview) -> SectionPreview:
         return SectionPreview(status=p.status, source_lines=list(p.source_lines))

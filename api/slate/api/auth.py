@@ -108,7 +108,9 @@ def verify_token(token: str, settings: Settings, jwks: JwksSource | None) -> Pri
     return Principal(user_id, email if isinstance(email, str) else None, claims.get("is_anonymous") is True)
 
 
-def get_settings(request: Request) -> Settings:
+# The dependencies below that only hand over an object are async, so FastAPI calls them directly. It runs
+# each plain one in a worker thread, and the hop there and back costs more than the work.
+async def get_settings(request: Request) -> Settings:
     state = request.app.state
     if state.settings is None:
         state.settings = Settings()
@@ -116,7 +118,7 @@ def get_settings(request: Request) -> Settings:
     return settings
 
 
-def get_engine(request: Request, settings: Settings = Depends(get_settings)) -> Engine:
+async def get_engine(request: Request, settings: Settings = Depends(get_settings)) -> Engine:
     state = request.app.state
     if state.engine is None:
         state.engine = make_engine(settings.database_url)
@@ -124,27 +126,27 @@ def get_engine(request: Request, settings: Settings = Depends(get_settings)) -> 
     return engine
 
 
-def get_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
+async def get_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
     """None without a key. Tests override this dependency with a FakeLLM."""
     return make_llm_client(settings)
 
 
-def get_resume_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
+async def get_resume_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
     """The model for resume extraction, kept apart from drafting's so each can be swapped alone."""
     return make_llm_client(settings, settings.gemini_resume_model)
 
 
-def get_follow_up_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
+async def get_follow_up_llm(settings: Settings = Depends(get_settings)) -> LLMClient | None:
     """The model for the next interview question. The person is waiting, so the rules soon take over."""
     return make_llm_client(settings, settings.gemini_resume_model, timeout=6)
 
 
-def get_speaker(settings: Settings = Depends(get_settings)) -> Speaker | None:
+async def get_speaker(settings: Settings = Depends(get_settings)) -> Speaker | None:
     """None when Chalk has no natural voice. Tests override this dependency with a FakeSpeaker."""
     return make_speaker(settings)
 
 
-def get_jwks(request: Request, settings: Settings = Depends(get_settings)) -> JwksSource | None:
+async def get_jwks(request: Request, settings: Settings = Depends(get_settings)) -> JwksSource | None:
     state = request.app.state
     if state.jwks is None and settings.supabase_url:
         url = (
@@ -195,7 +197,7 @@ def _recent_users(request: Request) -> RecentUsers:
     return recent
 
 
-def require_account(principal: Principal = Depends(current_user)) -> Principal:
+async def require_account(principal: Principal = Depends(current_user)) -> Principal:
     if principal.is_anonymous:
         raise ApiError(403, "account_required", "Create an account to use this.")
     return principal

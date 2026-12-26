@@ -9,7 +9,7 @@ from slate.api.auth import Principal, current_user, get_engine
 from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import jobs, resumes
-from slate.db.engine import session_scope
+from slate.db.engine import read_scope
 from slate.domain.jobs import Freshness, search_jobs
 
 router = APIRouter(tags=["jobs"])
@@ -44,7 +44,7 @@ def search(
     principal: Principal = Depends(current_user),
     engine: Engine = Depends(get_engine),
 ) -> list[JobCard]:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         skills: list[str] = []
         if resume_id is not None:
             resume = resumes.get(session, principal.id, resume_id)

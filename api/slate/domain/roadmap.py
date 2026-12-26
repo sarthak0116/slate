@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib.resources import files
 
-from slate.domain.jobs import Listing
+from slate.domain.jobs import Listing, listing_keys
 from slate.domain.skills import normalize as normalize_skill
 
 
@@ -49,7 +49,7 @@ def build_roadmap(
     have = {normalize_skill(s) for s in resume_skills}
 
     def wants(item: Listing) -> set[str]:
-        return {skill for skill in (normalize_skill(s) for s in item.skills) if skill} - have
+        return listing_keys(item) - have
 
     demand = Counter(skill for item in listings for skill in wants(item))
     chosen = wants(focus) if focus is not None else set(demand)

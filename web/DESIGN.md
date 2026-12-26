@@ -93,7 +93,7 @@ Three materials carry everything, and each has one meaning:
 - **Paper** is what is yours, in ink: a resume, a draft, a pasted job, your answer. It stays light in both themes.
 - **Sand wood** is for finding your way: the rail, its menus, the ledge on a phone, and the bar that ties what you picked to the board.
 
-Code: `src/app/slate.css` holds what the landing page, sign-in and the app share (palette, buttons, chalk marks, rail, Chalk as something to press). `src/app/app.css` has the app and sign-in, `src/app/landing.css` the landing page. The taste-skill kit in `public/assets/` is vendored and never edited; from it these pages keep the reset, the squircle corners and the height of the header.
+Code: `src/app/slate.css` holds what the landing page, sign-in and the app share (palette, buttons, chalk marks, rail, Chalk as something to press). `src/app/app.css` has the app and sign-in, `src/app/landing.css` the landing page. The taste-skill kit in `public/assets/` is vendored and never edited, and the pages link only the part of its CSS that they reach (`public/kit.css`, written by `node scripts/kit.mjs`); from it these pages keep the reset, the squircle corners and the height of the header.
 
 ## Colors
 

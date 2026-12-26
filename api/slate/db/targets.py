@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import func, select
+from sqlalchemy import Exists, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 
@@ -73,22 +73,25 @@ def get(session: Session, user_id: uuid.UUID, target_id: uuid.UUID) -> StoredTar
     return None if row is None else _stored(row)
 
 
-def latest(session: Session, user_id: uuid.UUID, root_id: uuid.UUID) -> StoredTarget | None:
-    """The newest version of a lineage."""
-    row = session.scalars(
-        select(TargetRow)
-        .where(TargetRow.user_id == user_id, TargetRow.root_id == root_id)
-        .order_by(TargetRow.version.desc())
-        .limit(1)
-    ).first()
-    return None if row is None else _stored(row)
+def has_newer(user_id: uuid.UUID, target_id: uuid.UUID) -> Exists:
+    """Whether the lineage has a version after this one, as a condition to select."""
+    given = aliased(TargetRow)
+    return (
+        select(TargetRow.id)
+        .join(given, (TargetRow.root_id == given.root_id) & (TargetRow.user_id == given.user_id))
+        .where(given.id == target_id, given.user_id == user_id, TargetRow.version > given.version)
+        .exists()
+    )
 
 
 def get_many(
     session: Session, user_id: uuid.UUID, target_ids: Iterable[uuid.UUID]
 ) -> dict[uuid.UUID, StoredTarget]:
     """The versions found, by id, in one query."""
-    statement = select(TargetRow).where(TargetRow.id.in_(list(target_ids)), TargetRow.user_id == user_id)
+    wanted = list(target_ids)
+    if not wanted:
+        return {}
+    statement = select(TargetRow).where(TargetRow.id.in_(wanted), TargetRow.user_id == user_id)
     return {row.id: _stored(row) for row in session.scalars(statement)}
 
 
@@ -96,11 +99,14 @@ def newest_of(
     session: Session, user_id: uuid.UUID, target_ids: Iterable[uuid.UUID]
 ) -> dict[uuid.UUID, StoredTarget]:
     """For each version, the newest version of its lineage, in one query."""
+    wanted = list(target_ids)
+    if not wanted:
+        return {}
     given = aliased(TargetRow)
     statement = (
         select(given.id, TargetRow)
         .join(TargetRow, (TargetRow.root_id == given.root_id) & (TargetRow.user_id == given.user_id))
-        .where(given.id.in_(list(target_ids)), given.user_id == user_id)
+        .where(given.id.in_(wanted), given.user_id == user_id)
         .order_by(given.id, TargetRow.version.desc())
         .ext(distinct_on(given.id))
     )

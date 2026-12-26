@@ -20,7 +20,7 @@ export const viewport: Viewport = {
 export default function SignIn() {
   return (
     <div className="sl">
-      <TopBar account={false} />
+      <TopBar />
       <main id="place" tabIndex={-1} className="sl-main">
         <div>
           <Suspense>

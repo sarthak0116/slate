@@ -12,7 +12,7 @@ from slate.api.errors import ApiError
 from slate.api.schemas import ApiModel
 from slate.db import drafts, link_checks, llm_calls, resumes, targets
 from slate.db import jobs as job_repo
-from slate.db.engine import session_scope
+from slate.db.engine import read_scope, session_scope
 from slate.domain import jobs
 from slate.domain import targets as domain
 from slate.domain.fit_check import NOTE, check_fit
@@ -74,7 +74,7 @@ class LinkBody(ApiModel):
     url: Annotated[str, Field(min_length=1, max_length=2048)]
 
 
-def get_link_reader() -> Callable[[str], ReadPosting]:
+async def get_link_reader() -> Callable[[str], ReadPosting]:
     return read_link
 
 
@@ -159,7 +159,7 @@ def list_targets(
     principal: Principal = Depends(current_user),
     engine: Engine = Depends(get_engine),
 ) -> list[TargetListEntry]:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         items = targets.list_for_user(session, principal.id)
         out = [TargetListEntry.model_validate(item, from_attributes=True) for item in items]
         if resume_id is None:
@@ -189,7 +189,7 @@ def list_targets(
 def get_target(
     target_id: uuid.UUID, principal: Principal = Depends(current_user), engine: Engine = Depends(get_engine)
 ) -> Target:
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         stored = targets.get(session, principal.id, target_id)
     if stored is None:
         raise _not_found()
@@ -259,7 +259,7 @@ def check_target(
     engine: Engine = Depends(get_engine),
 ) -> FitCheckOut:
     """How the resume version fits this posting's own requirements. Not a hiring prediction."""
-    with session_scope(engine) as session:
+    with read_scope(engine) as session:
         stored = targets.get(session, principal.id, target_id)
         if stored is None:
             raise _not_found()

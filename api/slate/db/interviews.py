@@ -66,9 +66,7 @@ def create(
     session.flush()
     session.add_all(_turn_row(row.id, i, turn) for i, turn in enumerate(interview.turns))
     session.flush()
-    stored = get(session, user_id, row.id)
-    assert stored is not None
-    return stored
+    return StoredInterview(row.id, resume_id, row.created_at, None, interview)
 
 
 def get(session: Session, user_id: uuid.UUID, interview_id: uuid.UUID) -> StoredInterview | None:
@@ -173,11 +171,14 @@ def record_answer(
         values["ended_at"] = func.now()
     else:
         session.add(_turn_row(interview_id, position + 1, answered.turns[-1]))
-    session.execute(update(InterviewSession).where(InterviewSession.id.in_(owned)).values(values))
+    saved = session.execute(
+        update(InterviewSession)
+        .where(InterviewSession.id.in_(owned))
+        .values(values)
+        .returning(InterviewSession.resume_id, InterviewSession.created_at, InterviewSession.ended_at)
+    ).one()
     session.flush()
-    stored = get(session, user_id, interview_id)
-    assert stored is not None
-    return stored
+    return StoredInterview(interview_id, saved.resume_id, saved.created_at, saved.ended_at, answered)
 
 
 def end(session: Session, user_id: uuid.UUID, interview_id: uuid.UUID) -> StoredInterview | None:
